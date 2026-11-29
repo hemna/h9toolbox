@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.googletagmanager.com; style-src 'self'; connect-src https://www.googletagmanager.com https://*.google-analytics.com https://*.google.com; img-src 'self' data: https://www.googletagmanager.com https://*.google-analytics.com; object-src 'none'; base-uri 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.googletagmanager.com; style-src 'self'; connect-src 'self' https://share.h9toolbox.com https://www.googletagmanager.com https://*.google-analytics.com https://*.google.com; img-src 'self' data: https://www.googletagmanager.com https://*.google-analytics.com; object-src 'none'; base-uri 'self'">
+  <meta name="h9-channel-share-api" content="">
   <meta name="theme-color" content="#111f2c">
   <meta name="description" content="Program your TIDRADIO TD-H9 over Bluetooth or USB-C in Chrome or Edge. Edit channels and radio settings, import CSV, and save backups with H9 Toolbox. No account required.">
   <meta name="robots" content="index, follow">
@@ -20,12 +21,12 @@
   <title>TIDRADIO TD-H9 Radio Programmer | H9 Toolbox</title>
   <link rel="icon" href="../favicon.ico" type="image/x-icon">
   <script src="../https-redirect.js"></script>
-  <script src="../analytics.js"></script>
+  <script src="../analytics.js?v=channel-share" data-private-channel-links></script>
   <link rel="stylesheet" href="../styles.css">
   <link rel="stylesheet" href="../landing.css?v=20261108c">
   <link rel="stylesheet" href="../firmware-update/update.css?v=20261119f">
   <link rel="stylesheet" href="../boot-logo/logo.css?v=20261108c">
-  <link rel="stylesheet" href="./programmer.css?v=20261120">
+  <link rel="stylesheet" href="./programmer.css?v=channel-share">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"H9 Toolbox TD-H9 Radio Programmer","url":"https://h9toolbox.com/programmer/","description":"Program a TIDRADIO TD-H9 over Bluetooth or USB-C in Chrome or Edge: read and back up the radio, edit channels and radio settings, import and export CSV and JSON, and write changes. On H9 Toolbox Firmware it reads faster and can change the boot logo.","applicationCategory":"UtilitiesApplication","operatingSystem":"Windows, macOS, Linux, ChromeOS (desktop Chrome or Edge)","browserRequirements":"Requires Web Bluetooth or Web Serial (desktop Chrome or Edge)","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"featureList":["Read and back up the radio over Bluetooth or USB-C","Edit channels and radio settings","Channel CSV import and export","Readable and lossless JSON","Writes only changed blocks with readback","Fast reads and boot logo changes on H9 Toolbox Firmware"],"about":{"@type":"Product","name":"TIDRADIO TD-H9","brand":{"@type":"Brand","name":"TIDRADIO"},"category":"Handheld two-way radio"},"publisher":{"@type":"Organization","name":"H9 Toolbox","url":"https://h9toolbox.com/","sameAs":["https://github.com/melidosian/h9toolbox"]}}</script>
 </head>
 <body>
@@ -53,6 +54,16 @@
           <li><span class="guide-number">4</span><span>Settings</span></li>
           <li><span class="guide-number">5</span><span>Write</span></li>
         </ol>
+
+          <section class="channel-share-panel incoming-channel-share" id="incomingChannelShare" aria-labelledby="incomingChannelShareTitle" hidden>
+            <h2 class="channel-share-title" id="incomingChannelShareTitle">Open shared channels</h2>
+            <p class="fine" id="incomingChannelShareSummary" role="status"></p>
+            <ul class="channel-share-preview" id="incomingChannelSharePreview" aria-label="Shared channel preview" role="list"></ul>
+            <div class="controls">
+              <button id="applySharedChannels" class="button primary-button" type="button" disabled>Import shared channels</button>
+              <button id="dismissSharedChannels" class="button ghost" type="button">Dismiss</button>
+            </div>
+          </section>
 
           <section class="guide-slide" aria-labelledby="radio-title">
             <p class="guide-count">Step 1 of 5</p>
@@ -101,7 +112,24 @@
             <div class="card-head"><h2 id="channels-title" tabindex="-1">Channels</h2><span class="chip" id="channelCount">0 loaded</span></div>
             <p class="subtext">Create, edit, and remove memory channels. Changes stay in the image until you write them to the radio.</p>
             <div class="channel-tools"><input id="search" type="search" placeholder="Find channel or frequency" aria-label="Find channel" disabled><div class="channel-tool-actions"><label class="toggle"><input id="showAll" type="checkbox" disabled> Show empty</label><input id="newChannelNumber" type="number" min="1" max="199" placeholder="Next free" aria-label="New channel number; leave blank for next free" disabled><button id="createChannel" class="button primary-button" disabled>Create channel</button></div></div>
-              <div class="channel-import-actions"><div class="controls"><label class="button ghost file-label">Import channels CSV<input id="openChannels" type="file" accept=".csv,text/csv,.json,application/json"></label><button id="exportChannels" class="button ghost" disabled>Export channels CSV</button><label class="toggle"><input id="replaceChannels" type="checkbox"> Replace all channels</label></div><p class="fine">CSV includes every editable channel option. Import merges by channel number; Replace all also clears occupied slots missing from the file after confirmation. Older channel JSON exports can still be opened.</p></div>
+            <div class="channel-import-actions">
+              <div class="controls">
+                <label class="button ghost file-label">Import channels CSV<input id="openChannels" type="file" accept=".csv,text/csv,.json,application/json"></label>
+                <button id="exportChannels" class="button ghost" disabled>Export channels CSV</button>
+                <button id="shareChannels" class="button ghost" type="button" aria-controls="shareChannelPanel" aria-describedby="channelShareAccess" aria-expanded="false" disabled>Share channels</button>
+                <label class="toggle"><input id="replaceChannels" type="checkbox"> Replace all channels</label>
+              </div>
+              <p class="fine" id="channelShareAccess">Anyone with the link can view these channels.</p>
+              <p class="fine">CSV includes every editable channel option. Import merges by channel number; Replace all also clears occupied slots missing from the file after confirmation. Older channel JSON exports can still be opened.</p>
+            </div>
+            <section class="channel-share-panel" id="shareChannelPanel" aria-labelledby="shareChannelTitle" hidden>
+              <h3 class="channel-share-title" id="shareChannelTitle"><label for="shareChannelLink">Channel share link</label></h3>
+              <div class="channel-share-link">
+                <input id="shareChannelLink" type="url" readonly spellcheck="false" aria-describedby="shareChannelStatus">
+                <button id="copyChannelLink" class="button ghost" type="button" disabled>Copy link</button>
+              </div>
+              <p class="fine" id="shareChannelStatus" role="status"></p>
+            </section>
             <div class="table-wrap"><table><thead><tr><th>CH</th><th>Name</th><th>RX MHz</th><th>TX MHz</th><th>Mode</th><th>Tones</th><th>Power</th><th>Scan</th><th></th></tr></thead><tbody id="channelRows"><tr><td colspan="9" class="empty">Read from the radio or open a backup to see channels.</td></tr></tbody></table></div>
             <div class="edit-panel" id="editPanel" hidden>
               <div class="edit-title"><h3 id="editHeading">Edit channel</h3><button id="cancelEdit" class="text-button">Cancel</button></div>
@@ -184,12 +212,12 @@
         <details class="advanced"><summary>Which browsers support programming?</summary><p>Use desktop Chrome or Edge over HTTPS for Bluetooth and USB-C. Writing over USB-C requires H9 Toolbox Firmware with verified USB-C writes. Bluetooth also supports writing on earlier firmware.</p></details>
         <details class="advanced"><summary>Can I edit channels without connecting a radio?</summary><p>Yes. Open a previously saved TD-H9 .img backup or a lossless JSON archive to work offline. You can edit channels and mapped settings, import or export channel CSV files, and download the working .img.</p></details>
         <details class="advanced"><summary>Which channel settings can I change?</summary><p>Edit receive and transmit frequencies, channel names, FM or AM modulation, bandwidth, CTCSS and DCS tones, transmit power, scan inclusion, and other mapped channel options for channels 1–199. The radio settings editor also covers mapped display, button, Bluetooth, GNSS, and APRS options. Undocumented bytes are preserved.</p></details>
-        <details class="advanced"><summary>Do I need an account, and where is my radio data stored?</summary><p>No account or ODmaster login is needed. Radio images, channels, and settings stay in browser memory unless you download them. Google Analytics measures visits and site interactions on h9toolbox.com, but does not receive radio images, channels, or settings.</p></details>
+        <details class="advanced"><summary>Do I need an account, and where is my radio data stored?</summary><p>No account or ODmaster login is needed. Radio data stays in your browser while you edit. Share links include the channels you share and work for anyone with the link. When enabled, the short-link service holds an encrypted copy of those channels for 30 days. Google Analytics measures visits and site interactions on h9toolbox.com, but does not receive radio images, channels, or settings. Shared links skip Analytics.</p></details>
         <details class="advanced"><summary>Should I save a backup before writing changes?</summary><p>Yes. Keep an untouched .img backup so you can return to your original configuration. Review your channels and settings before writing. H9 Toolbox checks the radio against the original image, writes only changed blocks, and reads each changed block back to verify it.</p></details>
       </details>
     </main>
     <footer><div class="footer-links">H9 Toolbox <span>Independent TD-H9 programming tool · <a href="https://github.com/melidosian/h9toolbox" target="_blank" rel="noopener noreferrer">GitHub repository</a> · <a href="https://chirpmyradio.com/issues/12216" target="_blank" rel="noopener noreferrer">Protocol reference</a></span></div><p class="ai-disclosure"><strong>AI disclosure:</strong> H9 Toolbox was entirely and responsibly AI generated under human direction. Save an untouched backup and review your settings before writing.<br><strong>Analytics:</strong> Google Analytics measures visits and site interactions on h9toolbox.com. H9 Toolbox does not send radio images, channels, or settings to Analytics.</p></footer>
   </div>
-  <script type="module" src="../app.js?v=20261126dualwatch"></script>
+  <script type="module" src="../app.js?v=channel-share"></script>
 </body>
 </html>

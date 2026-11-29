@@ -109,6 +109,22 @@ The radio settings editor maps basic radio behavior, VFO/scan, display/buttons, 
 
 ## Channel CSV and portable JSON
 
+Use **Share channels** in the Channels step to copy a link to your populated
+channels, including long names. A recipient can preview the list without
+connecting a radio. To import, they open a working image in the same radio
+mode and confirm any occupied slots that the import will replace. Import
+stages the changes for the normal write step.
+
+Self-contained links work on GitHub Pages. Hosts that want a short link for
+every channel bank can enable the optional service, which stores an encrypted
+copy for 30 days. [Channel share service setup](services/channel-share/README.md)
+
+`/programmer/?preset=gmrs` opens the built-in U.S. GMRS plan for GMRS-mode
+images. It previews the 22 standard positions and eight repeater pairs in
+slots 1–30. Slots 8–14 are receive-only. Repeater tones are left off so they
+can be set for the local system. The preset needs no share service.
+[U.S. GMRS channel plan](https://www.ecfr.gov/current/title-47/chapter-I/subchapter-D/part-95/subpart-E/section-95.1763)
+
 `Export channels CSV` saves populated channels and every editable channel option in a spreadsheet-friendly file, without radio settings or raw memory blocks. `Import channels CSV` applies it to a loaded image. It merges by channel number unless **Replace all channels** is selected; that option also clears occupied slots omitted from the CSV. To clear one channel, set its `action` column to `clear`. The app lists counts and asks before replacing or removing occupied channels. Older channels JSON exports are still accepted on import. Import only changes the working image until Write changes is used. Saving the original `.img` is recommended but is not required to write.
 
 The CSV has columns for radio mode, channel number, action, name, RX/TX frequency, modulation, TX/RX tones and DCS polarity, power, scan and enabled flags, offset direction, PTT ID, scramble, busy lock, and hopping. Keep `radio_mode` equal to the loaded image mode. Boolean columns accept `true`/`false`, `yes`/`no`, `on`/`off`, or `1`/`0`. Tone types are `off`, `ctcss`, `dcs`, or `raw`; raw tones can only be preserved on their original channel.

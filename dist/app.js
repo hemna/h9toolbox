@@ -4,6 +4,7 @@ import { SETTING_HELP } from './settings-help.mjs?v=20261126dualwatch';
 import { exportPortable, importPortable } from './portable.mjs?v=20261126dualwatch';
 import { parseMHz, standardOffset, planTransmit } from './channel-plan.mjs';
 import { exportChannels, inspectChannelImport, importChannels } from './channels-file.mjs';
+import { channelShareApi, createChannelShare, openChannelShare, parseChannelShareUrl } from './channel-share.mjs';
 import { serializeChannelsCsv, parseChannelsCsv } from './channels-csv.mjs';
 import { checkLongName, longNameChanges, readCloneCapabilities, readLongName, writeLongName } from './channel-labels.mjs';
 import { readBlockReply } from './protocol.mjs';
@@ -58,6 +59,8 @@ let toolbox = null;
 let logoTool = null;
 let logoBusy = false;
 let currentStep = 0;
+let sharedChannels = null;
+let creatingChannelShare = false;
 
 function refreshNavigation(connected) {
   const onLastStep = currentStep === slides.length - 1;
@@ -144,6 +147,8 @@ function refresh() {
   $('newChannelNumber').disabled = busy || !edited;
   $('exportChannels').disabled = busy || !edited;
   $('openChannels').disabled = busy || !edited;
+  $('shareChannels').disabled = busy || creatingChannelShare || !edited;
+  refreshIncomingShare();
   $('applySettings').disabled = busy || !edited;
   $('riskAcknowledged').disabled = busy || !edited;
   const count = edited && baseline ? changedBlocks().length : 0;
@@ -559,6 +564,144 @@ function downloadChannels() {
     status(`${document.channels.length} channel${document.channels.length === 1 ? '' : 's'} exported as CSV. Radio settings and raw memory are not included.`);
   } catch (error) { status(error.message, true); }
 }
+
+function configuredShareApi() {
+  return channelShareApi(document.querySelector('meta[name="h9-channel-share-api"]')?.content.trim(), location.href);
+}
+
+async function shareChannels() {
+  if (!edited || busy || creatingChannelShare) return;
+  const panel = $('shareChannelPanel');
+  const link = $('shareChannelLink');
+  const copy = $('copyChannelLink');
+  const message = $('shareChannelStatus');
+  panel.hidden = false;
+  $('shareChannels').setAttribute('aria-expanded', 'true');
+  link.value = '';
+  copy.disabled = true;
+  message.textContent = 'Creating a channel link…';
+  creatingChannelShare = true;
+  refresh();
+  try {
+    const channels = exportChannels(edited, editedLongNames);
+    if (!channels.channels.length) throw new Error('Add a channel before creating a share link.');
+    const result = await createChannelShare(channels, location.href, configuredShareApi());
+    link.value = result.url;
+    copy.disabled = false;
+    const count = channels.channels.length;
+    const included = `${count} channel${count === 1 ? '' : 's'} included.`;
+    if (result.short) message.textContent = `${included} Short link expires in 30 days.`;
+    else if (result.url.length > 2000) message.textContent = `${included} This link may be too long for some messaging apps. Use CSV if it gets cut off.`;
+    else message.textContent = `${included} This link has no expiration.`;
+    if (result.serviceUnavailable) message.textContent = `The short-link service is unavailable. A full link is ready. ${message.textContent}`;
+  } catch (error) {
+    message.textContent = error.message;
+  } finally {
+    creatingChannelShare = false;
+    refresh();
+  }
+}
+
+async function copyChannelLink() {
+  const input = $('shareChannelLink');
+  const message = $('shareChannelStatus');
+  if (!input.value) return;
+  try {
+    await navigator.clipboard.writeText(input.value);
+    message.textContent = 'Channel link copied.';
+  } catch {
+    input.focus();
+    input.select();
+    message.textContent = 'Copy the selected link.';
+  }
+}
+
+function refreshIncomingShare() {
+  const apply = $('applySharedChannels');
+  apply.disabled = true;
+  if (!sharedChannels) return;
+  const count = sharedChannels.channels.length;
+  const label = `${count} shared channel${count === 1 ? '' : 's'} · ${sharedChannels.mode} mode.`;
+  let action;
+  if (!edited) action = `Read your radio or open a ${sharedChannels.mode} backup to import these channels.`;
+  else if (modeName(edited) !== sharedChannels.mode) action = `Open a ${sharedChannels.mode} image to import these channels.`;
+  else {
+    apply.disabled = busy;
+    action = 'Review the list, then import into your working image.';
+  }
+  const summary = $('incomingChannelShareSummary');
+  const text = `${label} ${action}`;
+  if (summary.textContent !== text) summary.textContent = text;
+}
+
+async function reviewChannelShare() {
+  const page = location.href;
+  const panel = $('incomingChannelShare');
+  const summary = $('incomingChannelShareSummary');
+  const preview = $('incomingChannelSharePreview');
+  sharedChannels = null;
+  panel.hidden = true;
+  preview.replaceChildren();
+  refreshIncomingShare();
+  try {
+    const link = parseChannelShareUrl(page);
+    if (!link) return;
+    $('incomingChannelShareTitle').textContent = link.preset === 'gmrs' ? 'U.S. GMRS channel preset' : 'Open shared channels';
+    panel.hidden = false;
+    summary.textContent = 'Opening shared channels…';
+    const channels = await openChannelShare(link, link.id ? configuredShareApi() : '');
+    if (location.href !== page) return;
+    const items = channels.channels.map(channel => {
+      const item = document.createElement('li');
+      const name = channel.longName || channel.name || 'Unnamed channel';
+      item.textContent = `${channel.n} · ${name} · ${channel.rx} MHz${channel.tx ? '' : ' · RX only'}`;
+      return item;
+    });
+    preview.replaceChildren(...items);
+    sharedChannels = channels;
+    refreshIncomingShare();
+  } catch (error) {
+    if (location.href !== page) return;
+    panel.hidden = false;
+    summary.textContent = error.message;
+  }
+}
+
+function dismissChannelShare() {
+  sharedChannels = null;
+  $('incomingChannelShare').hidden = true;
+  $('incomingChannelSharePreview').replaceChildren();
+  refreshIncomingShare();
+  const url = new URL(location.href);
+  url.searchParams.delete('share');
+  if (url.searchParams.get('preset') === 'gmrs') url.searchParams.delete('preset');
+  url.hash = '';
+  history.replaceState(history.state, '', url);
+}
+
+function stageChannelImport(result) {
+  edited = result.image;
+  editedLongNames = result.longNames;
+  selectedChannel = null;
+  $('editPanel').hidden = true;
+  $('riskAcknowledged').checked = false;
+  $('search').value = '';
+  renderChannels();
+}
+
+async function applySharedChannels() {
+  if (!edited || !sharedChannels) return;
+  await work(async () => {
+    const plan = inspectChannelImport(edited, sharedChannels, editedLongNames);
+    if (plan.conflicts.length && !window.confirm(`Import will replace ${plan.conflicts.length} occupied channel${plan.conflicts.length === 1 ? '' : 's'} in the working image. Continue?`)) return;
+    const result = importChannels(edited, sharedChannels, editedLongNames);
+    dismissChannelShare();
+    stageChannelImport(result);
+    showStep(2);
+    status(`Shared channels imported into the working image. ${result.additions.length} added, ${result.conflicts.length} replaced, ${result.unchanged.length} unchanged.`);
+  });
+}
+
 async function openChannels(event) {
   const file = event.target.files?.[0]; if (!file) return;
   await work(async () => {
@@ -573,14 +716,8 @@ async function openChannels(event) {
     const plan = inspectChannelImport(edited, document, editedLongNames);
     if ((plan.conflicts.length || plan.removals.length) && !window.confirm(`Import will replace ${plan.conflicts.length} occupied channel${plan.conflicts.length === 1 ? '' : 's'} and remove ${plan.removals.length} channel${plan.removals.length === 1 ? '' : 's'}${document.replaceAll === true ? ' because Replace all channels is selected' : ''}. Continue?`)) return;
     const result = importChannels(edited, document, editedLongNames);
-    edited = result.image;
-    editedLongNames = result.longNames;
     $('replaceChannels').checked = false;
-    selectedChannel = null;
-    $('editPanel').hidden = true;
-    $('riskAcknowledged').checked = false;
-    $('search').value = '';
-    renderChannels();
+    stageChannelImport(result);
     status(`Imported ${document.channels.length} channel entr${document.channels.length === 1 ? 'y' : 'ies'}: ${result.additions.length} added, ${result.conflicts.length} replaced, ${result.removals.length} removed, ${result.unchanged.length} unchanged. Radio has not been changed.`);
   });
   event.target.value = '';
@@ -990,6 +1127,11 @@ $('exportJson').addEventListener('click', () => downloadJson(false));
 $('exportArchive').addEventListener('click', () => downloadJson(true));
 $('exportImg').addEventListener('click', exportImg);
 $('exportChannels').addEventListener('click', downloadChannels);
+$('shareChannels').addEventListener('click', shareChannels);
+$('copyChannelLink').addEventListener('click', copyChannelLink);
+$('applySharedChannels').addEventListener('click', applySharedChannels);
+$('dismissSharedChannels').addEventListener('click', dismissChannelShare);
+window.addEventListener('hashchange', reviewChannelShare);
 $('openFile').addEventListener('change', openFile);
 $('openChannels').addEventListener('change', openChannels);
 function closeInfoTips() {
@@ -1036,6 +1178,7 @@ $('editScramble').replaceChildren(new Option('Off', '0'), ...Array.from({ length
 $('riskAcknowledged').addEventListener('change', refresh);
 $('write').addEventListener('click', writeChanges);
 refresh();
+reviewChannelShare();
 
 logoTool = mountLogoTool($('logoTool'), {
   onStatus: (message, error) => status(message, error),
