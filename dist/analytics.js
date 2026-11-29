@@ -1,4 +1,7 @@
-if (location.protocol === 'https:' && location.hostname === 'h9toolbox.com') {
+const privateChannelShare = document.currentScript?.hasAttribute('data-private-channel-links') &&
+  new URLSearchParams(location.search).get('share') === '1';
+
+if (location.protocol === 'https:' && location.hostname === 'h9toolbox.com' && !privateChannelShare) {
   const measurementId = 'G-RY9PD879YS';
   window.dataLayer = window.dataLayer || [];
   window.gtag = function () { window.dataLayer.push(arguments); };
