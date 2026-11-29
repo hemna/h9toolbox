@@ -4,7 +4,7 @@ import { SETTING_HELP } from './settings-help.mjs?v=20261126dualwatch';
 import { exportPortable, importPortable } from './portable.mjs?v=20261126dualwatch';
 import { parseMHz, standardOffset, planTransmit } from './channel-plan.mjs';
 import { exportChannels, inspectChannelImport, importChannels } from './channels-file.mjs';
-import { channelShareApi, createChannelShare, openChannelShare, parseChannelShareUrl } from './channel-share.mjs';
+import { channelShareApi, createChannelShare, openChannelShare, parseChannelShareUrl } from './channel-share.mjs?v=gmrs-simplex';
 import { serializeChannelsCsv, parseChannelsCsv } from './channels-csv.mjs';
 import { checkLongName, longNameChanges, readCloneCapabilities, readLongName, writeLongName } from './channel-labels.mjs';
 import { readBlockReply } from './protocol.mjs';

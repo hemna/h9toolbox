@@ -30,9 +30,8 @@ test('GMRS preset matches the published bands and merges slots 1–30', () => {
     ['467.56250','467.58750','467.61250','467.63750','467.66250','467.68750','467.71250']);
   assert.deepEqual(channels.slice(14, 22).map(row => row.rx),
     ['462.55000','462.57500','462.60000','462.62500','462.65000','462.67500','462.70000','462.72500']);
-  for (const row of channels.slice(0, 7).concat(channels.slice(14, 22))) assert.equal(row.tx, row.rx);
-  for (const row of channels.slice(7, 14)) {
-    assert.equal(row.tx, '');
+  for (const row of channels.slice(0, 22)) {
+    assert.equal(row.tx, row.rx);
     assert.equal(row.mode, 'NFM');
   }
   assert.deepEqual(channels.slice(22).map(row => [row.rx, row.tx]),
