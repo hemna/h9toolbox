@@ -1,5 +1,5 @@
 import { CHANNEL_SHARE_MAX_PAYLOAD_LENGTH, decodeChannelShare, encodeChannelShare } from './channel-share-codec.mjs';
-import { gmrsPreset } from './gmrs-preset.mjs';
+import { gmrsPreset } from './gmrs-preset.mjs?v=gmrs-simplex';
 
 const SHORT_PART = /^[A-Za-z0-9_-]{22}$/;
 const SERIALIZED = /^[A-Za-z0-9_-]+$/;
