@@ -1,5 +1,10 @@
 # Changelog
 
+## H9 Toolbox Firmware v0.1.9
+
+- Hold **7** on the radio screen to open the factory Spectrum. Press **Back** to return to the radio.
+- **SAT PASS → ISS-TV** tracks the SSTV downlink with Doppler correction and defaults to VFO A. Use a separate Robot 36 decoder for the received audio.
+
 ## H9 Toolbox Firmware v0.1.8
 
 - **Menu** opens the built-in Toolbox menu immediately after a fresh

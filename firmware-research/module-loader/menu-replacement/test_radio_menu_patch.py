@@ -16,24 +16,51 @@ def assemble(source):
 
 
 class NativeMenuPatch(unittest.TestCase):
-    def test_replaces_only_root_and_guards_far_payload(self):
+    def test_replaces_menu_restores_spectrum_and_guards_far_payload(self):
         stock = bytearray(b"\xff" * 0xC0000)
         for site, target in menu.UI_POINTERS:
             stock[site:site + 4] = (menu.IMAGE_BASE + target).to_bytes(4, "little")
+        for site, original in menu.SPECTRUM_STOCK_CALLS:
+            stock[site:site + 4] = original
+        for start, end in ((menu.SPECTRUM_ENTRY, menu.SPECTRUM_ENTRY_END),
+                           (menu.SPECTRUM_RUN, menu.SPECTRUM_RUN_END),
+                           (menu.SPECTRUM_DRAW, menu.SPECTRUM_DRAW_END)):
+            stock[start:end] = bytes(end - start)
         image = bytearray(stock)
         with patch.object(menu, "STOCK_SHA256", sha256(stock).hexdigest()):
             report = menu.apply(stock, image, 0x1EA7B40, 0x1EA7C00, 0x1EE5000, 20000, 0x8A42, assemble)
-        cursor = 0
+        expected = bytearray(stock)
+        expected[menu.ROOT_START:menu.ROOT_END] = image[menu.ROOT_START:menu.ROOT_END]
         for _, start, end in menu.REMOVED_UI:
-            self.assertEqual(image[cursor:start], stock[cursor:start])
-            cursor = end
-            if start != menu.ROOT_START:
-                self.assertEqual(image[start:start + 8], assemble(f"r3 = {menu.IMAGE_BASE + menu.ROOT_START:#x}\n goto r3\n"))
-                self.assertEqual(image[start + 8:end], bytes(end-start-8))
-        self.assertEqual(image[cursor:], stock[cursor:])
+            if start == menu.ROOT_START:
+                continue
+            target = menu.SPECTRUM_ENTRY if start == menu.SETTING_GETTER else menu.ROOT_START
+            trampoline = assemble(f"r3 = {menu.IMAGE_BASE + target:#x}\n goto r3\n")
+            expected[start:end] = trampoline + bytes(end - start - len(trampoline))
+        spectrum = menu.spectrum_patches(stock, stock, assemble)
+        for site, code in spectrum:
+            expected[site:site + len(code)] = code
+        self.assertEqual(image, expected)
+        self.assertEqual(image[menu.SPECTRUM_POLL_CALL:menu.SPECTRUM_POLL_CALL + 4],
+                         build.call_bytes(menu.SPECTRUM_RUN, menu.SPECTRUM_POLL_CALL))
+        self.assertEqual(image[menu.SPECTRUM_BACK_CALL:menu.SPECTRUM_BACK_CALL + 4],
+                         build.call_bytes(0x5E0CA, menu.SPECTRUM_BACK_CALL))
         self.assertEqual(report["root_removed_bytes"], 104)
         self.assertEqual(report["removed_bytes"], sum(end-start for _,start,end in menu.REMOVED_UI))
         decode = objdump.decoder_for(table.load(), mcpu="r3").decode
+        enter = image[menu.SPECTRUM_ENTRY:menu.SPECTRUM_ENTRY_END]
+        fallback = assemble(f"r3 = {menu.IMAGE_BASE + menu.ROOT_START:#x}\n goto r3\n")
+        fallback_offset = len(enter) - len(fallback)
+        self.assertEqual(enter[fallback_offset:], fallback)
+        cursor = 0
+        guards = []
+        while cursor < fallback_offset:
+            _, _, size, op = decode(enter, cursor)
+            if op.startswith("if "):
+                self.assertEqual(cursor + size + int(op.split()[-1]), fallback_offset)
+                guards.append(op.split(" goto ")[0])
+            cursor += size
+        self.assertEqual(guards, ["if (r0 != 28)", "if (r1 != 3)", "if (r1 != 4)"])
         body = image[menu.ROOT_START:menu.ROOT_END]
         offset = 0
         instructions, offsets = [], []

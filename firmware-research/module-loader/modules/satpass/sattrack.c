@@ -88,7 +88,6 @@ static void draw(const struct satdata *data, const struct satshare *sh, unsigned
     orbit_look(sat, &gmst, o, t - DOPPLER_HALF, &before);
     orbit_look(sat, &gmst, o, t + DOPPLER_HALF, &after);
     int32_t shift_dn = doppler_shift(f->down10, after.range - before.range);
-    int32_t shift_up = doppler_shift(f->up10, after.range - before.range);
     char s[28], *d;
 
     d = put(s, sat->name); *d++ = ' '; d = num(d, n + 1, 1); *d++ = '/'; num(d, sh->count, 1);
@@ -103,15 +102,19 @@ static void draw(const struct satdata *data, const struct satshare *sh, unsigned
     d = put(s, "RANGE "); d = num(d, (uint32_t)a.range / 256u, 1); put(d, " KM");
     row(37, s, DIM);
 
-    /* SEND on top (with its tone), LISTEN below */
-    d = put(s, "SEND   "); mhz(d, (uint32_t)((int32_t)f->up10 + shift_up));
-    row(52, s, UI_ACCENT);
-    d = put(s, "  BASE "); d = mhz(d, f->up10); *d++ = ' '; *d++ = shift_up > 0 ? '+' : '-';
-    khz(d, shift_up);
-    row(62, s, DIM);
-    if (f->tone10) { d = put(s, "  TONE "); d = num(d, f->tone10 / 10u, 1); *d++ = '.'; d = num(d, f->tone10 % 10u, 1); put(d, " HZ"); }
-    else put(s, "  NO TONE");
-    row(72, s, UI_TEXT);
+    if (f->up10) {
+        int32_t shift_up = doppler_shift(f->up10, after.range - before.range);
+        d = put(s, "SEND   "); mhz(d, (uint32_t)((int32_t)f->up10 + shift_up));
+        row(52, s, UI_ACCENT);
+        d = put(s, "  BASE "); d = mhz(d, f->up10); *d++ = ' '; *d++ = shift_up > 0 ? '+' : '-';
+        khz(d, shift_up);
+        row(62, s, DIM);
+        if (f->tone10) { d = put(s, "  TONE "); d = num(d, f->tone10 / 10u, 1); *d++ = '.'; d = num(d, f->tone10 % 10u, 1); put(d, " HZ"); }
+        else put(s, "  NO TONE");
+        row(72, s, UI_TEXT);
+    } else {
+        row(52, "RECEIVE ONLY", UI_ACCENT);
+    }
     d = put(s, "LISTEN "); mhz(d, (uint32_t)((int32_t)f->down10 - shift_dn));
     row(88, s, UI_OK);
     d = put(s, "  BASE "); d = mhz(d, f->down10); *d++ = ' '; *d++ = shift_dn > 0 ? '-' : '+';
@@ -146,34 +149,36 @@ static void start_tracking(const struct h9_api *api, const struct satshare *s, u
  * PF1). Menu starts, Back cancels, 1 starts the test. */
 static void confirm(const struct h9_api *api, const struct satdata *data, const struct satshare *s, unsigned n, unsigned *done)
 {
-    unsigned transmit = 1, swap = 1, open = 1, only = 1, ptt2 = 1;   /* defaults: B listens, A sends (on), squelch open, this pass only, PF1 = PTT2 */
+    struct satentry entry;
+    satdata_get(data, s->dur_sat[n] >> 12, &entry);
+    unsigned has_uplink = entry.freq.up10 != 0;
+    unsigned transmit = has_uplink, swap = has_uplink, open = 1, only = 1, ptt2 = has_uplink;
     char b[28], *d;
     gfx_fill(0, 0, H9_WIDTH, H9_HEIGHT, BG);
     gfx_wait_release();
     for (;;) {
-        struct satentry entry;
-        satdata_get(data, s->dur_sat[n] >> 12, &entry);
         d = put(b, "VFO TRACKING "); d = put(d, entry.sat.name);
         row(2, b, UI_ACCENT);
         /* VFO A on top, VFO B below, whatever each one does */
-        const char *send = transmit ? "SEND (UP) ON" : "SEND (UP) OFF";
+        const char *send = !has_uplink ? "UNUSED" : transmit ? "SEND (UP) ON" : "SEND (UP) OFF";
         d = put(b, "VFO A = "); put(d, swap ? send : "LISTEN (DOWN)");
         row(16, b, swap ? (transmit ? UI_DANGER : DIM) : UI_OK);
         d = put(b, "VFO B = "); put(d, swap ? "LISTEN (DOWN)" : send);
         row(28, b, swap ? UI_OK : (transmit ? UI_DANGER : DIM));
-        row(40, "UP: SEND  DOWN: SWAP A/B", DIM);
+        row(40, has_uplink ? "UP: SEND  DOWN: SWAP A/B" : "DOWN: SWAP A/B", DIM);
         row(50, open ? "2: SQUELCH OPEN IN PASS ON" : "2: SQUELCH OPEN IN PASS OFF", open ? UI_OK : DIM);
         row(62, only ? "3: ONLY THIS PASS  ON" : "3: ONLY THIS PASS  OFF", only ? UI_OK : DIM);
-        row(73, ptt2 ? "4: PF1 = PTT2 (TX ON A) ON" : "4: PF1 = PTT2 (TX ON A) OFF", ptt2 ? UI_OK : DIM);
+        row(73, !has_uplink ? "RECEIVE ONLY" : ptt2 ? "4: PF1 = PTT2 (TX ON A) ON" : "4: PF1 = PTT2 (TX ON A) OFF",
+            ptt2 ? UI_OK : DIM);
         row(84, api->version >= 2 ? "HOLD BACK = STOP" : "RESTARTS. HOLD BACK = STOP", UI_TEXT);
         row(95, "1 = TEST NOW (ABOVE CHOICES)", UI_OK);
         ui_footer("MENU START   BACK CANCEL");
         unsigned k = gfx_wait_key();
-        if (k == H9_KEY_UP) transmit ^= 1;
+        if (k == H9_KEY_UP && has_uplink) transmit ^= 1;
         else if (k == H9_KEY_DOWN) swap ^= 1;
         else if (k == H9_KEY_2) open ^= 1;
         else if (k == H9_KEY_3) only ^= 1;
-        else if (k == H9_KEY_4) ptt2 ^= 1;
+        else if (k == H9_KEY_4 && has_uplink) ptt2 ^= 1;
         else if (k == H9_KEY_MENU) { start_tracking(api, s, n, (transmit ? 2u : 0u) | (swap ? 16u : 0u) | (open ? 32u : 0u) | (ptt2 ? 512u : 0u), only); *done = 1; return; }
         else if (k == H9_KEY_1) { start_tracking(api, s, n, 8u | (transmit ? 2u : 0u) | (swap ? 16u : 0u) | (open ? 32u : 0u) | (ptt2 ? 512u : 0u), only); *done = 1; return; }   /* test now: acts at once, at the rise frequencies, with the choices above */
         else if (k == H9_KEY_BACK) return;

@@ -126,8 +126,8 @@
       "id": "sat_pass",
       "name": "SAT PASS",
       "title": "FM Satellite Passes",
-      "description": "Predicts the next five passes of FM voice satellites over your GPS position, draws each pass on a sky plot, shows live Doppler-corrected frequencies, and can follow a pass by itself: it keeps VFO B on the downlink and VFO A on the uplink, sets the satellite's access tone, holds the squelch open and puts PF1 on PTT2, while the radio runs normally. Choose the satellites and refresh their orbital data in Satellite settings.",
-      "version": "0.25",
+      "description": "Predict the next five FM satellite passes, view a sky plot, and tune for Doppler shift. ISS-TV tracks the SSTV downlink in receive-only mode and defaults to VFO A. Refresh orbital data in Satellite settings.",
+      "version": "0.26",
       "category": "Radio",
       "modules": [
         "SAT PASS",
@@ -146,6 +146,7 @@
         "After you start, the radio goes back to its normal screen and follows the pass (on older firmware it restarts first). The status bar shows AOS (time to rise) or LOS (time left). Hold Back to stop: your VFO frequencies, tones, squelch and PF1 key are put back."
       ],
       "notes": [
+        "For ISS-TV, use the downlink announced by ARISS for the event. Decode the received audio with a Robot 36 decoder on a computer or phone.",
         "Times use the radio's own time zone setting.",
         "Check amsat.org/status first: several FM satellites are intermittent or silent.",
         "You are responsible for transmitting: low power, a suitable antenna, your licence. Try the uplink on a dummy load first.",

@@ -121,14 +121,15 @@ test('the GitHub Pages build publishes v0.1.7 as the default firmware with its a
   await verifyBuilds(availableCombinedBuilds(false));
   await assert.rejects(stat(join(site, 'dist/apps/catalog/0.1.8')));
   await assert.rejects(stat(join(site, 'dist/firmware-update/dev/h9-toolbox-firmware-v0.1.8.fw')));
+  await assert.rejects(stat(join(site, 'dist/firmware-update/dev/h9-toolbox-firmware-v0.1.9.fw')));
   await promisify(execFile)('bash', ['scripts/build-dev-site.sh'], {
     cwd: site, env: { ...process.env, CF_PAGES_COMMIT_SHA: 'test' },
   });
-  assert.match(await readFile(join(site, 'dist/firmware-update/index.html'), 'utf8'), /data-33cm-firmware/);
-  assert.match(await readFile(join(site, 'dist/apps/index.html'), 'utf8'), /data-33cm-catalog/);
-  assert.match(await readFile(join(site, 'dist/firmware-update/index.html'), 'utf8'), /Load H9 Toolbox v0\.1\.8/);
-  assert.match(await readFile(join(site, 'dist/firmware/index.html'), 'utf8'), /V0\.1\.8/);
-  await verifyBuilds(availableCombinedBuilds(true).filter(build => build.version === '0.1.8'));
+  assert.match(await readFile(join(site, 'dist/firmware-update/index.html'), 'utf8'), /data-33cm-firmware="0.1.9"/);
+  assert.match(await readFile(join(site, 'dist/apps/index.html'), 'utf8'), /data-33cm-catalog="0.1.9"/);
+  assert.match(await readFile(join(site, 'dist/firmware-update/index.html'), 'utf8'), /Load H9 Toolbox v0\.1\.9/);
+  assert.match(await readFile(join(site, 'dist/firmware/index.html'), 'utf8'), /V0\.1\.9/);
+  await verifyBuilds(availableCombinedBuilds(true, '0.1.9').filter(build => ['0.1.8', '0.1.9'].includes(build.version)));
 });
 
 test('installer options resolve separately from the modem updater and require release support for 33 cm', () => {

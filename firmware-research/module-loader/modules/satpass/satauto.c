@@ -183,9 +183,18 @@ static void tracker(const struct h9_api *api)
     uint32_t now = sh->now + (tick - sh->tick) / 100u;
     unsigned n = 0;
     while (n < sh->count && sh->aos[n] + (sh->dur_sat[n] & 0xFFF) + 30 < now) n++;
-    pf1_ptt2(sh, 1);                   /* from the first call after the restart until the last pass is over */
     if (n >= sh->count) { sh->res_magic = 0; sh->st_flags |= 4; pf1_ptt2(sh, 0); squelch(sh, 0); show_timer(sh, now, 0, 0); vfo_restore_pending(api->read); STOCK_REFRESH(); return; }  /* every listed pass is over: your squelch and VFOs back */
     uint32_t aos = sh->aos[n], los = aos + (sh->dur_sat[n] & 0xFFF);
+    struct satdata data;
+    struct satentry entry;
+    struct gmst_ref gmst;
+    if (!satdata_open(api, &data)) return;            /* the satellite table is missing: leave the radio alone */
+    unsigned id = sh->dur_sat[n] >> 12;
+    id = id < data.head.count ? id : 0;
+    satdata_get(&data, id, &entry);
+    const struct satfreq *f = &entry.freq;
+    unsigned send = f->up10 && (sh->st_flags & 2);
+    pf1_ptt2(sh, f->up10 != 0);
     show_timer(sh, now, aos, los);
     squelch(sh, (sh->st_flags & 8) || (now >= aos && now <= los));   /* open from the rise to the set (flag 8: test now) */
     if (((sh->st_flags & 8) == 0 && now + LEAD < aos) || (RF_READ(0x30) & TX_ON)) { sh->st_flags |= 4; return; }   /* flag 8: test now, whatever the time */
@@ -194,16 +203,8 @@ static void tracker(const struct h9_api *api)
      * value back, write ours again (and count it, for VFO PROBE) */
     unsigned lis = (sh->st_flags >> 4) & 1, snd = lis ^ 1;   /* flag 16: listen on VFO B, send on VFO A */
     if (sh->st_down && get_vfo(lis) != sh->st_down) sh->st_reverts++;
-    if ((sh->st_flags & 2) && sh->st_up && get_vfo(snd) != sh->st_up) sh->st_reverts++;
-    struct satdata data;
-    struct satentry entry;
-    struct gmst_ref gmst;
-    if (!satdata_open(api, &data)) return;            /* the satellite table is missing: leave the radio alone */
-    unsigned id = sh->dur_sat[n] >> 12;
-    id = id < data.head.count ? id : 0;
-    satdata_get(&data, id, &entry);
+    if (send && sh->st_up && get_vfo(snd) != sh->st_up) sh->st_reverts++;
     satdata_gmst(&data, &gmst);
-    const struct satfreq *f = &entry.freq;
     uint32_t t = now < aos ? aos : now > los ? los : now;
     struct observer o;
     struct look before, after;
@@ -211,9 +212,8 @@ static void tracker(const struct h9_api *api)
     orbit_look(&entry.sat, &gmst, &o, t - DOPPLER_HALF, &before);
     orbit_look(&entry.sat, &gmst, &o, t + DOPPLER_HALF, &after);
     int32_t span = after.range - before.range;
-    if ((sh->st_flags & 2) && sh->spare != id + 1) { set_tx_tone(snd, vfo_tone_code(f->tone10)); sh->spare = (uint8_t)(id + 1); }   /* the satellite's access tone, once per satellite */
+    if (send && sh->spare != id + 1) { set_tx_tone(snd, vfo_tone_code(f->tone10)); sh->spare = (uint8_t)(id + 1); }   /* the satellite's access tone, once per satellite */
     uint32_t down = (uint32_t)((int32_t)f->down10 - doppler_shift(f->down10, span));
-    uint32_t up = (uint32_t)((int32_t)f->up10 + doppler_shift(f->up10, span));
     /* put the same value back when stock overwrote it; a new one only when the shift has moved */
     unsigned retuned = 0;
     if (sh->st_down && get_vfo(lis) != sh->st_down) retuned = put_vfo(lis, sh->st_down, 1);
@@ -222,7 +222,8 @@ static void tracker(const struct h9_api *api)
      * state machine sees the squelch change from closed to open: with the squelch held open that never
      * happens, so the sound stayed off after every frequency change. Open it as stock does. */
     if (retuned && (sh->st_flags & 64)) STOCK_OPEN();
-    if (sh->st_flags & 2) {
+    if (send) {
+        uint32_t up = (uint32_t)((int32_t)f->up10 + doppler_shift(f->up10, span));
         if (sh->st_up && get_vfo(snd) != sh->st_up) put_vfo(snd, sh->st_up, 0);
         else if (!sh->st_up || moved(up, sh->st_up)) { put_vfo(snd, up, 0); sh->st_up = up; }
     }

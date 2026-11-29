@@ -4,7 +4,7 @@ import { extractPinnedStockFirmware, loadStockReference, stockReferenceForScan, 
 import { backedUpFar, FarFirmwareHid, planFarFirmware, planFarFirmwareWithoutBackup, writeFarFirmware } from './far-region.mjs?v=20261126sectors';
 import { loadAprsStage, planStageRegion, writeStageRegion } from './aprs-stage.mjs?v=20261126sectors';
 import { createFlashMap } from './flash-map.mjs?v=20261126sectors';
-import { availableCombinedBuilds, selectCombinedBuild } from './combined-builds.mjs?v=20261127naming';
+import { availableCombinedBuilds, selectCombinedBuild } from './combined-builds.mjs?v=20261128spectrum';
 
 const $ = id => document.getElementById(id);
 const slides = [...document.querySelectorAll('.guide-slide')];
@@ -41,6 +41,9 @@ const requestedRelease = new URLSearchParams(location.search).get('release') ?? 
 const useLegacyDevBuild = firmwareOption.hasAttribute('data-legacy-dev-firmware') && requestedRelease === '0.1.5';
 const useRc = firmwareOption.hasAttribute('data-release-firmware') && !useLegacyDevBuild;
 const allow33cm = useRc && firmwareOption.hasAttribute('data-33cm-firmware');
+const latestBandVersion = firmwareOption.getAttribute('data-33cm-firmware') || '0.1.8';
+const requestedVersion = requestedRelease.replace(/-no-modem$/, '');
+const bandVersion = requestedVersion === '0.1.8' ? requestedVersion : latestBandVersion;
 const usePackagedRelease = useRc || useLegacyDevBuild;
 const previewBuild = selectCombinedBuild();
 const packagedBuild = useRc ? previewBuild : legacyDevBuild;
@@ -52,20 +55,21 @@ function selectedCombinedBuild() {
     band33cm: $('band33cm').checked,
     includeModem: $('includeModem').checked,
     allow33cm,
+    bandVersion,
   });
 }
 if (useRc) {
-  const defaultVersion = allow33cm ? '0.1.8' : firmwareOption.hasAttribute('data-next-firmware') ? '0.1.7' : '0.1.6';
-  const requestedVersion = requestedRelease.replace(/-no-modem$/, '') || defaultVersion;
+  const defaultVersion = allow33cm ? latestBandVersion : firmwareOption.hasAttribute('data-next-firmware') ? '0.1.7' : '0.1.6';
+  const initialVersion = requestedVersion || defaultVersion;
   for (const id of ['buildProfiles', 'coreFeatures', 'radioFeatures', 'packetFeatures']) $(id).hidden = false;
   if (allow33cm) {
     $('standardBuildOption').hidden = false;
     $('fullBuildDescription').textContent = 'All options, including experimental 33 cm controls.';
   }
-  $('band33cm').checked = allow33cm && requestedVersion === '0.1.8';
-  $('quickControls').checked = $('band33cm').checked || requestedVersion === '0.1.7';
+  $('band33cm').checked = allow33cm && initialVersion === bandVersion;
+  $('quickControls').checked = $('band33cm').checked || initialVersion === '0.1.7';
   $('includeModem').checked = requestedRelease !== '0.1.6-rc.4' &&
-    !(requestedRelease.endsWith('-no-modem') && ($('quickControls').checked || requestedVersion === '0.1.6'));
+    !(requestedRelease.endsWith('-no-modem') && ($('quickControls').checked || initialVersion === '0.1.6'));
   if ($('quickControls').checked && $('includeModem').checked) {
     $(!$('band33cm').checked && allow33cm ? 'standardBuild' : 'fullBuild').checked = true;
   } else if (!$('quickControls').checked && !$('includeModem').checked) {
@@ -339,7 +343,7 @@ async function loadHostedBuild() {
   let packaged = null;
   if (usePackagedRelease) {
     const otherDevBuilds = [earlierDevBuild, priorDevBuild, ...(useRc
-      ? [...availableCombinedBuilds(allow33cm).filter(build => build.id !== previewBuild.id), legacyDevBuild]
+      ? [...availableCombinedBuilds(allow33cm, latestBandVersion).filter(build => build.id !== previewBuild.id), legacyDevBuild]
       : [])];
     const [current, ...others] = await Promise.all([packagedBuild, ...otherDevBuilds].map(loadPackagedImage));
     packaged = current;
@@ -591,7 +595,7 @@ async function createBackup() {
     if (backupCancelled) throw new BackupStoppedError();
   }
   const includeFar = useRc && target?.kind === 'build';
-  const farImages = includeFar ? await Promise.all(availableCombinedBuilds(allow33cm)
+  const farImages = includeFar ? await Promise.all(availableCombinedBuilds(allow33cm, latestBandVersion)
     .map(build => loadReleaseFile(build.farFile, build.farSha256))) : null;
   if (backupCancelled) throw new BackupStoppedError();
   status('Checking firmware against verified images and reading back any different sectors. Keep USB connected.');

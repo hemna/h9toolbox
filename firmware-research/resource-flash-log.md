@@ -6162,3 +6162,51 @@ result yet.**
 - Simulated all eight images with a changed final managed sector. The
   optional backup recovered both firmware regions byte for byte in 2,271
   checksum requests per image. Physical-radio testing was not performed.
+
+### 2026-11-28 Factory Spectrum shortcut on unified firmware
+
+- Factory 1.0.38 dispatches hold-7 as event 28 at app+0x81E86. It selects
+  Scan row 5 and view 15, whose callback at app+0x6F358 routed to the Toolbox
+  menu in v0.1.8. The Spectrum loop at app+0x83FBC was still present.
+- The revised callback replays the stock list clear, Spectrum setup and
+  title/footer drawing for that event. The existing stock poll enters the
+  OEM loop. Its Back path consumes the event before stock RF cleanup, then
+  the wrapper restores view zero and its draw callback. The Toolbox menu
+  still opens its own sweep from VFO & Scan.
+- Built and decoded the modem-enabled trial. The package differs from
+  published v0.1.8 in 188 application bytes, all in the six expected
+  patch ranges. The boot region and far payload match the published
+  package. The combined builder verified the reconstructed modem image
+  and its package round trip. Trial package SHA-256
+  38f491f3e7c11c1947b587d297ac1067ba0c713084f22da3998dadcbcbf0d3bd.
+  Menu, scan and patch tests passed offline. Keypad entry, Back and normal
+  receive after exiting still need a radio check.
+
+### 2026-11-29 Factory Spectrum only
+
+- Removed the Toolbox sweep action from VFO & Scan and from the unified
+  firmware. Stock-menu coverage maps Spectrum to the hold-7 shortcut.
+  CTCSS/DCS seek, frequency capture and saved-range scan still build.
+- Host and patch tests passed. The rebuilt modem-enabled package retained
+  the factory Spectrum hooks and the default bundle has no Spectrum app.
+  Trial package SHA-256
+  bf529eb1b481da8b118287121ca8627bb38f78fdcec7ab3a9cd6ab5c76051ad2.
+  Physical H9 verification is pending.
+
+### Robot 36 SSTV audio and ISS Doppler tracking
+
+- PySSTV encoded a 320 × 240 test card to Robot 36 audio. An independent
+  host decoder recovered one complete color image at both 48 kHz and
+  12 kHz. The WAV was generated on the host. Capturing demodulated audio
+  samples on the TD-H9's main processor remains unverified.
+- The ISS-TV preset uses the downlink advertised for ARISS Series 35,
+  437.550 MHz FM with Robot 36. Use fresh orbital elements and the
+  frequency and mode announced for each future event. Doppler correction
+  adjusts the radio's RF tuning before its FM demodulator supplies audio
+  to the decoder.
+- SAT TRACK now defaults to VFO A and omits send controls for satellites
+  with no uplink. The resident tracker leaves the other VFO, TX tone and
+  PF1 alone even if old tracking flags request those changes. Its host
+  test replayed an archived ISS pass over Chicago and verified tuning
+  about 10 kHz above nominal at rise and 10 kHz below at set.
+  Continuous reception across retunes still needs an RF bench check.

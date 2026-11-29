@@ -24,7 +24,7 @@ struct press { unsigned at, key; };
 static const struct press *keys;
 static uint16_t registers[128], original_regs[128];
 static uint8_t image[0x6000];
-static unsigned rf_writes, retunes, writes, fail_on_write, save_counter, sample_tone, saw_spectrum, saw_tone;
+static unsigned rf_writes, retunes, writes, fail_on_write, save_counter, sample_tone, saw_tone;
 static unsigned captured_frequency, captured_code, counter_samples;
 
 static int read_image(unsigned offset, void *out, unsigned length)
@@ -73,7 +73,6 @@ unsigned gfx_text(unsigned x, unsigned y, const char *text, unsigned max, unsign
     (void)fg; (void)bg;
     unsigned n = 0; while (n < max && text[n]) ++n;
     assert(x + n * 6 * scale <= 160 && y + 8 * scale <= 128);
-    saw_spectrum |= !strcmp(text, "SPECTRUM");
     saw_tone |= !strcmp(text, "88.5 Hz");
     return x + n * 6 * scale;
 }
@@ -166,21 +165,9 @@ int main(void)
     assert(radio_scan(RADIO_SCAN_FREQUENCY) == RADIO_IO_ERROR);
     for (unsigned i = 0; i < 16; ++i) assert(image[0x1950+i] == 0xa5);
     assert(image[0xca2] == 0xa5); restored();
-    const struct press sweep_cancel[] = {{110,H9_KEY_BACK},{0,0}};
-    reset(sweep_cancel);
-    assert(radio_scan(RADIO_SCAN_SPECTRUM) == 0 && saw_spectrum && retunes > 80 && !writes);
-    restored();
-    const struct press listen_cancel[] = {{90,H9_KEY_MENU},{110,H9_KEY_BACK},{130,H9_KEY_BACK},{0,0}};
-    reset(listen_cancel);
-    assert(radio_scan(RADIO_SCAN_SPECTRUM) == 0 && !writes);
-    restored();
-    const struct press listen_use[] = {{90,H9_KEY_MENU},{110,H9_KEY_MENU},{0,0}};
-    reset(listen_use);
-    assert(radio_scan(RADIO_SCAN_SPECTRUM) == -1 && writes == 2);
-    assert(!(image[0xca2] & 3) && !(image[0x195e] & 3));
-    assert(image[0x1958] == 255 && image[0x1959] == 255);
-    restored();
-    reset(cancel); registers[0x30] |= TX_ON;
-    assert(radio_scan(RADIO_SCAN_SPECTRUM) == RADIO_CONFLICT && !rf_writes && !retunes && !writes);
-    puts("Scan: all CTCSS/DCS codes and phases, counter capture, spectrum, cancellation, audio restore and rollback passed.");
+    reset(cancel);
+    assert(radio_scan(RADIO_SCAN_RANGER + 1) == RADIO_INVALID && !rf_writes && !retunes && !writes);
+    registers[0x30] |= TX_ON;
+    assert(radio_scan(RADIO_SCAN_FREQUENCY) == RADIO_CONFLICT && !rf_writes && !retunes && !writes);
+    puts("Scan: all CTCSS/DCS codes and phases, counter capture, cancellation, audio restore and rollback passed.");
 }

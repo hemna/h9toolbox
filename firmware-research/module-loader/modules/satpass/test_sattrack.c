@@ -77,10 +77,26 @@ void h9_reset(void) {}
 static int failures;
 #define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); failures++; } } while (0)
 
-/* PO-101 (table index 4) over Chicago: rise 1794309009, 597 s (see orbit_cli) */
+/* PO-101 over Chicago: rise 1794309009, 597 s (see orbit_cli) */
 #define AOS 1794309009u
 #define PO101_DOWN 14590000u
 #define PO101_UP 43750000u
+
+static unsigned po101_id;
+
+static unsigned satellite_id(uint32_t down)
+{
+    struct satdata data;
+    if (satdata_open(host_apip, &data)) {
+        for (unsigned id = 0; id < data.head.count; id++) {
+            struct satentry entry;
+            satdata_get(&data, id, &entry);
+            if (entry.freq.down10 == down) return id;
+        }
+    }
+    fprintf(stderr, "Missing satellite downlink %u in test data\n", down);
+    exit(2);
+}
 
 static void scene(uint32_t now_unix, unsigned flags)
 {
@@ -91,8 +107,8 @@ static void scene(uint32_t now_unix, unsigned flags)
     host_share.lon = (int32_t)(-87630000LL * 4294967296LL / 360000000LL);
     host_share.now = now_unix; host_share.tick = 1000;
     host_share.count = 2;
-    host_share.aos[0] = AOS; host_share.dur_sat[0] = (uint16_t)(4 << 12 | 597);
-    host_share.aos[1] = AOS + 6000; host_share.dur_sat[1] = (uint16_t)(4 << 12 | 500);
+    host_share.aos[0] = AOS; host_share.dur_sat[0] = (uint16_t)(po101_id << 12 | 597);
+    host_share.aos[1] = AOS + 6000; host_share.dur_sat[1] = (uint16_t)(po101_id << 12 | 500);
     radio.a = 14580000; radio.b = 43500000; radio.rx = radio.a;   /* the user's own VFOs; A selected */
     host_share.res_magic = RES_MAGIC;
     host_share.st_flags = flags;
@@ -102,6 +118,24 @@ int main(void)
 {
     host_other_read = host_read;
     host_apip = host_satdata_api(getenv("SATDATA") ? getenv("SATDATA") : "build/satdata.bin");
+    po101_id = satellite_id(PO101_DOWN);
+
+    /* Archived ISS-TV pass over Chicago. Even stale send and PF1 flags
+     * must not modify the other VFO or its tone when there is no uplink. */
+    const uint32_t iss_down = 43755000u, iss_aos = 1794356880u;
+    unsigned iss_id = satellite_id(iss_down);
+    for (unsigned receding = 0; receding <= 1; receding++) {
+        scene(iss_aos + receding * 645, 2 | 512);
+        host_share.count = 1;
+        host_share.aos[0] = iss_aos;
+        host_share.dur_sat[0] = (uint16_t)(iss_id << 12 | 646);
+        tracker(host_apip);
+        CHECK(receding ? radio.a < iss_down - 900 && radio.a > iss_down - 1100
+                       : radio.a > iss_down + 900 && radio.a < iss_down + 1100);
+        CHECK(retunes == 1 && radio.b == 43500000 && host_share.st_up == 0);
+        CHECK(nsaves == 1 && saves[0].len == 4 && host_pf1 == 5);
+    }
+
     /* 400 s into the pass, A selected, listen only: receding, so below the base frequency */
     scene(AOS + 400, 0);
     tracker(host_apip);

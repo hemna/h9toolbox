@@ -11,10 +11,10 @@ storage and radio control routines until their replacements are verified.
 
 `--far-menu --unified-menu` builds the unified entry, settings and radio tools.
 The coverage check accounts for all 110 active stock rows. It maps 105
-to an implemented setting, action or Toolbox app and marks the five
+to a setting, action, Toolbox app or factory shortcut and marks the five
 radio SMS controls as retired. The nine CW rows remain disabled in this
 dev build. The result has 122 stored fields, two inline APRS controls,
-four APRS message entries and 16 native action rows.
+four APRS message entries and 15 native action rows.
 
 The top level starts with Radio Settings, Channel Settings and APRS.
 Radio Settings contains general settings and radio sections. Channel Settings
@@ -86,10 +86,13 @@ The DTMF and fixed position fields
 use the native image formats verified against the TD-H9 CHIRP driver.
 
 The action rows implement CTCSS/DCS seek, frequency capture, range scan,
-spectrum, Bluetooth pairing, radio/modem information, the three stock
+Bluetooth pairing, radio/modem information, the three stock
 manual QR codes and confirmed resets. Bluetooth name and PIN are read-only,
 as in the stock UI. Destructive reset actions require confirmation. Tests exercise guard refusal and
 cancellation as well as the normal save paths.
+
+From the radio screen, hold **7** to open the factory Spectrum and press
+**Back** to return to the radio.
 
 Saved settings are applied when leaving the menu or opening an action.
 The apply sequence follows the native post-reset reload. It reinitializes RF

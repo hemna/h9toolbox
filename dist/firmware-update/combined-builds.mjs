@@ -47,12 +47,28 @@ const builds = {
       farSha256: '0a171b874a01b448f1897169652f13315f668b10ae4ed88111fb745fd7b3a865',
     },
   ],
+  '0.1.9': [
+    {
+      id: '0.1.9-no-modem', file: 'dev/h9-toolbox-firmware-v0.1.9-no-modem.fw',
+      packageSha256: '59b9b37849fe3c3e505efbfe216b2efd8118d8b0ea245e60d0afb3b9b444a79f',
+      imageSha256: 'a913e615f5f238da96a1f6fe787a49080d30757890d73c23db78966370119c61',
+      farFile: 'dev/h9-toolbox-v0.1.9-no-modem-far.bin',
+      farSha256: '5cf3c421ffa63bc58d14793edf2d6064f5504f4ab44bd361ac7b3006c1ddfdfa',
+    },
+    {
+      id: '0.1.9', file: 'dev/h9-toolbox-firmware-v0.1.9.fw',
+      packageSha256: '37ab003adfc3162fcfcbc97c25af15ab783cb24d5b00630e188e6a2931744598',
+      imageSha256: 'bc8013dbb275166f2a3f512fea5ab189a0d9368d829b07231c75d9ae7d09ac88',
+      farFile: 'dev/h9-toolbox-v0.1.9-far.bin',
+      farSha256: '3d0e3fb8a8d8dd04bce9f1c7dda67bdbc5361acfadd3b8a7d2802344e0fa2768',
+    },
+  ],
 };
 
-export function selectCombinedBuild({ quickControls = false, band33cm = false, includeModem = true, allow33cm = false } = {}) {
+export function selectCombinedBuild({ quickControls = false, band33cm = false, includeModem = true, allow33cm = false, bandVersion = '0.1.8' } = {}) {
   if (band33cm && !allow33cm) throw new Error('Experimental 33 cm controls are unavailable in this firmware release.');
   if (band33cm && !quickControls) throw new Error('Experimental 33 cm controls require Quick Change.');
-  const version = band33cm ? '0.1.8' : quickControls ? '0.1.7' : '0.1.6';
+  const version = band33cm ? bandVersion : quickControls ? '0.1.7' : '0.1.6';
   return {
     ...builds[version][Number(includeModem)],
     version,
@@ -61,8 +77,9 @@ export function selectCombinedBuild({ quickControls = false, band33cm = false, i
   };
 }
 
-export function availableCombinedBuilds(allow33cm) {
+export function availableCombinedBuilds(allow33cm, bandVersion = '0.1.8') {
   const options = [{}, { quickControls: true }];
   if (allow33cm) options.push({ quickControls: true, band33cm: true, allow33cm });
+  if (allow33cm && bandVersion !== '0.1.8') options.push({ quickControls: true, band33cm: true, allow33cm, bandVersion });
   return options.flatMap(option => [true, false].map(includeModem => selectCombinedBuild({ ...option, includeModem })));
 }

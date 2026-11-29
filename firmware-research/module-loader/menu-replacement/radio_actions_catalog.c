@@ -16,5 +16,4 @@ const struct radio_action_info radio_actions[RADIO_ACTION_COUNT] = {
     {"toneScan", "SEEK CTCSS / DCS", "VFO & scan", "Identify received sub-audio"},
     {"frequencyScan", "SCAN FREQUENCY", "VFO & scan", "Capture a nearby frequency"},
     {"rangeScan", "SCAN SAVED RANGE", "VFO & scan", "Capture within saved limits"},
-    {"spectrum", "SPECTRUM", "VFO & scan", "Sweep, listen and use peak"},
 };

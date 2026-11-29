@@ -29,7 +29,7 @@ int radio_action(const struct h9_api *loader, unsigned action, uint16_t accent)
     if (action == RADIO_ACT_BT_INFO) return radio_bt_info();
     if (action == RADIO_ACT_BT_PAIRING) return radio_bt_pairing();
     if (action == RADIO_ACT_BT_RESET) return confirm_bt_reset(loader);
-    if (action >= RADIO_ACT_TONE_SCAN && action <= RADIO_ACT_SPECTRUM) {
+    if (action >= RADIO_ACT_TONE_SCAN && action <= RADIO_ACT_RANGE_SCAN) {
         unsigned mode = action - RADIO_ACT_TONE_SCAN;
         return radio_with_rf(loader, scan, &mode);
     }

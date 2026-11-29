@@ -25,8 +25,10 @@ const requestedCatalog = new URLSearchParams(location.search).get('catalog');
 const useLegacyDevCatalog = catalogElement.hasAttribute('data-legacy-dev-catalog') && requestedCatalog === 'smartbeacon';
 const usePreviewCatalog = catalogElement.hasAttribute('data-release-catalog') && !useLegacyDevCatalog;
 const combinedCatalogs = ['0.1.6', 'rc5', '0.1.7'];
-if (catalogElement.hasAttribute('data-33cm-catalog')) combinedCatalogs.push('0.1.8');
-const defaultCatalog = combinedCatalogs.includes('0.1.8') ? '0.1.8'
+const bandCatalog = catalogElement.getAttribute('data-33cm-catalog');
+if (bandCatalog !== null) combinedCatalogs.push('0.1.8');
+if (bandCatalog && bandCatalog !== '0.1.8') combinedCatalogs.push(bandCatalog);
+const defaultCatalog = bandCatalog !== null ? bandCatalog || '0.1.8'
   : catalogElement.hasAttribute('data-next-catalog') ? '0.1.7' : 'rc5';
 const selectedCatalog = combinedCatalogs.includes(requestedCatalog) ? requestedCatalog : defaultCatalog;
 const benchCatalog = usePreviewCatalog ? selectedCatalog === '0.1.6' ? 'rc5' : selectedCatalog : 'smartbeacon';

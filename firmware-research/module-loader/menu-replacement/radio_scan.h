@@ -3,7 +3,7 @@
 #include <stdint.h>
 
 enum radio_scan_mode {
-    RADIO_SCAN_TONE, RADIO_SCAN_FREQUENCY, RADIO_SCAN_RANGER, RADIO_SCAN_SPECTRUM
+    RADIO_SCAN_TONE, RADIO_SCAN_FREQUENCY, RADIO_SCAN_RANGER
 };
 /* Mode RANGER uses the saved lower/upper bounds. The native Freq Ranger row
  * itself is represented by those two inline settings in the unified menu. */

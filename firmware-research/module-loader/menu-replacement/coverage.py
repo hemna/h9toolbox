@@ -32,7 +32,7 @@ BINDINGS = {
     2: [settings("calUhf","calVhf"),settings("amVolume")],
     3: [action("radioInfo"),action("aprsInfo"),action("manual")],
     4: [settings("scanMode"),action("toneScan"),settings("scanHang"),action("frequencyScan"),
-        settings("rangerLow","rangerHigh"),action("spectrum")],
+        settings("rangerLow","rangerHigh"),{"shortcut": "hold 7"}],
     5: [settings("btOn"),settings("btMode"),action("btInfo"),action("btPairing"),settings("odPtt"),settings("odMode"),
         settings("btInternalMic"),settings("btInternalSpeaker"),settings("btMic"),settings("btSpeaker"),action("btInfo"),action("btReset")],
     6: [RETIRED_RF_SMS, message("new", "APRS SEND"), message("inbox", "APRS MSG"),

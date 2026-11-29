@@ -827,6 +827,7 @@ def build_firmware(stock: bytes, stock_package: Path, out: Path, aprs_mute: bool
         expected |= {(site + 0x5100) & ~0xFFF for site, _, _ in RESIDENT_TX_CALLS}
     if menu_patch:
         expected |= {(site + 0x5100) & ~0xFFF for site in (STOCK_DISPATCH, BACK_ACTION_CALL)}
+        expected |= {(site + 0x5100) & ~0xFFF for site, _ in radio_menu_patch.SPECTRUM_STOCK_CALLS}
         for _, start, end in radio_menu_patch.REMOVED_UI:
             expected.update(range((start + 0x5100) & ~0xFFF, ((end - 1 + 0x5100) & ~0xFFF) + 0x1000, 0x1000))
     if label_patch:
