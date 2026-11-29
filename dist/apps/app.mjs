@@ -2,6 +2,7 @@
 // bundle to the modules slot over Bluetooth or USB-C (dist/doom/upload.mjs).
 import { readCloneCapabilities } from '../channel-labels.mjs';
 import { MissingResourceServiceError, crc16 } from '../boot-logo/resource.mjs?v=20261127status';
+import { availableBandVersions } from '../firmware-update/combined-builds.mjs?v=20261128robot36';
 import { connectBluetooth, connectUsb } from '../boot-logo/radio.mjs?v=20261127status';
 import { mountLogoTool } from '../boot-logo/logo-tool.mjs?v=usb3';
 import { SLOTS, readPack, restore, uploadPack } from '../doom/upload.mjs?v=usb1';
@@ -26,8 +27,7 @@ const useLegacyDevCatalog = catalogElement.hasAttribute('data-legacy-dev-catalog
 const usePreviewCatalog = catalogElement.hasAttribute('data-release-catalog') && !useLegacyDevCatalog;
 const combinedCatalogs = ['0.1.6', 'rc5', '0.1.7'];
 const bandCatalog = catalogElement.getAttribute('data-33cm-catalog');
-if (bandCatalog !== null) combinedCatalogs.push('0.1.8');
-if (bandCatalog && bandCatalog !== '0.1.8') combinedCatalogs.push(bandCatalog);
+if (bandCatalog !== null) combinedCatalogs.push(...availableBandVersions(bandCatalog || '0.1.8'));
 const defaultCatalog = bandCatalog !== null ? bandCatalog || '0.1.8'
   : catalogElement.hasAttribute('data-next-catalog') ? '0.1.7' : 'rc5';
 const selectedCatalog = combinedCatalogs.includes(requestedCatalog) ? requestedCatalog : defaultCatalog;

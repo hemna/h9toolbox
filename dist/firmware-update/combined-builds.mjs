@@ -63,7 +63,29 @@ const builds = {
       farSha256: '3d0e3fb8a8d8dd04bce9f1c7dda67bdbc5361acfadd3b8a7d2802344e0fa2768',
     },
   ],
+  '0.1.10-rc.2': [
+    {
+      id: '0.1.10-rc.2-no-modem', file: 'dev/h9-toolbox-firmware-v0.1.10-rc.2-no-modem.fw',
+      packageSha256: '39cb3442da4fea56d68988572a5203eb63034d3a683f04842105c131e2c49de4',
+      imageSha256: 'fc601f7e0d77bd37497043956050d095dc61f595e683674f0ea1e48b074575d5',
+      farFile: 'dev/h9-toolbox-v0.1.10-rc.2-no-modem-far.bin',
+      farSha256: 'd3d1f73ed30ee42caad030362faac61bd934f0c0c1de9076f5c51767e0e89e2e',
+    },
+    {
+      id: '0.1.10-rc.2', file: 'dev/h9-toolbox-firmware-v0.1.10-rc.2.fw',
+      packageSha256: '3556511e5ba482371c2d239db31f9f3719150cd66e85262a4ebfbc6b252c5a17',
+      imageSha256: 'dde444e8a54e8170ff36da5217b25b1a84ee9ab7a4a6bb09033484c023b0e919',
+      farFile: 'dev/h9-toolbox-v0.1.10-rc.2-far.bin',
+      farSha256: '0994774bb36c32c480cd1e569f3216be61cd939577f337c1a415eb22807afab3',
+    },
+  ],
 };
+
+const bandVersions = ['0.1.8', '0.1.9', '0.1.10-rc.2'];
+
+export function availableBandVersions(latest) {
+  return bandVersions.slice(0, bandVersions.indexOf(latest) + 1);
+}
 
 export function selectCombinedBuild({ quickControls = false, band33cm = false, includeModem = true, allow33cm = false, bandVersion = '0.1.8' } = {}) {
   if (band33cm && !allow33cm) throw new Error('Experimental 33 cm controls are unavailable in this firmware release.');
@@ -79,7 +101,9 @@ export function selectCombinedBuild({ quickControls = false, band33cm = false, i
 
 export function availableCombinedBuilds(allow33cm, bandVersion = '0.1.8') {
   const options = [{}, { quickControls: true }];
-  if (allow33cm) options.push({ quickControls: true, band33cm: true, allow33cm });
-  if (allow33cm && bandVersion !== '0.1.8') options.push({ quickControls: true, band33cm: true, allow33cm, bandVersion });
+  if (allow33cm) {
+    for (const version of availableBandVersions(bandVersion))
+      options.push({ quickControls: true, band33cm: true, allow33cm, bandVersion: version });
+  }
   return options.flatMap(option => [true, false].map(includeModem => selectCombinedBuild({ ...option, includeModem })));
 }

@@ -9,6 +9,8 @@ import { BUILD, decodePackage, sha256 } from '../dist/firmware-update/firmware.m
 import { availableCombinedBuilds, selectCombinedBuild } from '../dist/firmware-update/combined-builds.mjs';
 
 const root = new URL('../', import.meta.url);
+const robot36Release = '0.1.10-rc.2';
+const stagedBandReleases = ['0.1.8', '0.1.9', robot36Release];
 function numericVersion(version) {
   assert.match(version, /^\d{1,3}\.\d{1,3}\.\d{1,3}$/);
   const parts = version.split('.').map(Number);
@@ -46,7 +48,7 @@ test('the updater retains the pinned v0.1.5 recovery package', async () => {
   assert.equal(BUILD.packageFile, `h9-toolbox-firmware-v${BUILD.version}.fw`);
 });
 
-test('the GitHub Pages build publishes v0.1.7 as the default firmware with its app catalog', async t => {
+test('production keeps v0.1.7 while staging adds Robot 36 firmware and apps', async t => {
   const workflow = await readFile(new URL('.github/workflows/pages.yml', root), 'utf8');
   assert.match(workflow, /run: bash scripts\/build-site\.sh/);
   const site = await mkdtemp(join(tmpdir(), 'h9-pages-'));
@@ -78,7 +80,7 @@ test('the GitHub Pages build publishes v0.1.7 as the default firmware with its a
   assert.match(stdout, /--device.*--output/s);
   const apps = await readFile(join(site, 'dist/apps/index.html'), 'utf8');
   assert.match(apps, /id="catalog" data-release-catalog data-next-catalog/);
-  assert.doesNotMatch(apps, /data-legacy-dev-catalog/);
+  assert.doesNotMatch(apps, /data-legacy-dev-catalog|data-33cm-catalog/);
   const catalog = JSON.parse(await readFile(join(site, 'dist/apps/catalog/rc5/catalog.json'), 'utf8'));
   assert.ok(catalog.apps.some(app => app.id === 'aprs'));
   for (const file of ['h9-toolbox-firmware-v0.1.6-rc.4.fw', 'h9-toolbox-v0.1.6-rc.4-far.bin',
@@ -110,6 +112,15 @@ test('the GitHub Pages build publishes v0.1.7 as the default firmware with its a
       const catalogDir = build.catalog === '0.1.6' ? 'rc5' : build.catalog;
       const matching = JSON.parse(await readFile(join(site, 'dist/apps/catalog', catalogDir, 'catalog.json'), 'utf8'));
       assert.ok(matching.apps.some(app => app.id === 'aprs'));
+      const robot36 = matching.apps.find(app => app.id === 'robot_36');
+      if (build.version === robot36Release) {
+        assert.deepEqual(robot36?.modules.map(module => module.name), ['ROBOT 36']);
+        const satPass = matching.apps.find(app => app.id === 'sat_pass');
+        assert.ok(satPass?.modules.some(module => module.name === '.SAT TRACK'));
+        assert.match(satPass.notes.join(' '), /press 5 on the ISS-TV Track screen/);
+      } else {
+        assert.equal(robot36, undefined);
+      }
       assert.match(matching.menu.notes.join(' '), new RegExp(build.version.replaceAll('.', '\\.')));
       for (const item of [matching.menu, ...matching.apps])
         assert.equal(await sha256(await readFile(join(site, 'dist/apps/catalog', catalogDir, item.file))), item.sha256);
@@ -119,17 +130,28 @@ test('the GitHub Pages build publishes v0.1.7 as the default firmware with its a
     }
   }
   await verifyBuilds(availableCombinedBuilds(false));
-  await assert.rejects(stat(join(site, 'dist/apps/catalog/0.1.8')));
-  await assert.rejects(stat(join(site, 'dist/firmware-update/dev/h9-toolbox-firmware-v0.1.8.fw')));
-  await assert.rejects(stat(join(site, 'dist/firmware-update/dev/h9-toolbox-firmware-v0.1.9.fw')));
+  for (const version of stagedBandReleases) {
+    await assert.rejects(stat(join(site, 'dist/apps/catalog', version)), { code: 'ENOENT' });
+    for (const suffix of ['', '-no-modem']) {
+      await assert.rejects(stat(join(site, 'dist/firmware-update/dev', `h9-toolbox-firmware-v${version}${suffix}.fw`)), { code: 'ENOENT' });
+      await assert.rejects(stat(join(site, 'dist/firmware-update/dev', `h9-toolbox-v${version}${suffix}-far.bin`)), { code: 'ENOENT' });
+    }
+  }
   await promisify(execFile)('bash', ['scripts/build-dev-site.sh'], {
     cwd: site, env: { ...process.env, CF_PAGES_COMMIT_SHA: 'test' },
   });
-  assert.match(await readFile(join(site, 'dist/firmware-update/index.html'), 'utf8'), /data-33cm-firmware="0.1.9"/);
-  assert.match(await readFile(join(site, 'dist/apps/index.html'), 'utf8'), /data-33cm-catalog="0.1.9"/);
-  assert.match(await readFile(join(site, 'dist/firmware-update/index.html'), 'utf8'), /Load H9 Toolbox v0\.1\.9/);
-  assert.match(await readFile(join(site, 'dist/firmware/index.html'), 'utf8'), /V0\.1\.9/);
-  await verifyBuilds(availableCombinedBuilds(true, '0.1.9').filter(build => ['0.1.8', '0.1.9'].includes(build.version)));
+  const stagedUpdater = await readFile(join(site, 'dist/firmware-update/index.html'), 'utf8');
+  assert.ok(stagedUpdater.includes(`data-33cm-firmware="${robot36Release}"`));
+  assert.ok(stagedUpdater.includes(`Load H9 Toolbox v${robot36Release}`));
+  const stagedApps = await readFile(join(site, 'dist/apps/index.html'), 'utf8');
+  assert.ok(stagedApps.includes(`data-33cm-catalog="${robot36Release}"`));
+  const stagedFirmware = await readFile(join(site, 'dist/firmware/index.html'), 'utf8');
+  assert.ok(stagedFirmware.includes(`V${robot36Release}`));
+  const stagedBuilds = availableCombinedBuilds(true, robot36Release)
+    .filter(build => stagedBandReleases.includes(build.version));
+  assert.deepEqual(stagedBuilds.map(build => build.id).sort(),
+    stagedBandReleases.flatMap(version => [version, `${version}-no-modem`]).sort());
+  await verifyBuilds(stagedBuilds);
 });
 
 test('installer options resolve separately from the modem updater and require release support for 33 cm', () => {
@@ -137,6 +159,8 @@ test('installer options resolve separately from the modem updater and require re
   assert.equal(selectCombinedBuild({ quickControls: true }).id, '0.1.7');
   assert.equal(selectCombinedBuild({ quickControls: true, includeModem: false }).id, '0.1.7-no-modem');
   assert.equal(selectCombinedBuild({ quickControls: true, band33cm: true, allow33cm: true, includeModem: false }).id, '0.1.8-no-modem');
+  assert.equal(selectCombinedBuild({ quickControls: true, band33cm: true, allow33cm: true, bandVersion: '0.1.9' }).id, '0.1.9');
+  assert.equal(selectCombinedBuild({ quickControls: true, band33cm: true, allow33cm: true, bandVersion: robot36Release }).id, robot36Release);
   assert.throws(() => selectCombinedBuild({ quickControls: true, band33cm: true }), /unavailable in this firmware release/);
   assert.throws(() => selectCombinedBuild({ band33cm: true, allow33cm: true }), /Quick Change/);
 });

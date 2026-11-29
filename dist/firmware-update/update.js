@@ -4,7 +4,7 @@ import { extractPinnedStockFirmware, loadStockReference, stockReferenceForScan, 
 import { backedUpFar, FarFirmwareHid, planFarFirmware, planFarFirmwareWithoutBackup, writeFarFirmware } from './far-region.mjs?v=20261126sectors';
 import { loadAprsStage, planStageRegion, writeStageRegion } from './aprs-stage.mjs?v=20261126sectors';
 import { createFlashMap } from './flash-map.mjs?v=20261126sectors';
-import { availableCombinedBuilds, selectCombinedBuild } from './combined-builds.mjs?v=20261128spectrum';
+import { availableBandVersions, availableCombinedBuilds, selectCombinedBuild } from './combined-builds.mjs?v=20261128robot36';
 
 const $ = id => document.getElementById(id);
 const slides = [...document.querySelectorAll('.guide-slide')];
@@ -43,7 +43,8 @@ const useRc = firmwareOption.hasAttribute('data-release-firmware') && !useLegacy
 const allow33cm = useRc && firmwareOption.hasAttribute('data-33cm-firmware');
 const latestBandVersion = firmwareOption.getAttribute('data-33cm-firmware') || '0.1.8';
 const requestedVersion = requestedRelease.replace(/-no-modem$/, '');
-const bandVersion = requestedVersion === '0.1.8' ? requestedVersion : latestBandVersion;
+const bandVersion = availableBandVersions(latestBandVersion).includes(requestedVersion)
+  ? requestedVersion : latestBandVersion;
 const usePackagedRelease = useRc || useLegacyDevBuild;
 const previewBuild = selectCombinedBuild();
 const packagedBuild = useRc ? previewBuild : legacyDevBuild;

@@ -1,5 +1,11 @@
 # Changelog
 
+## H9 Toolbox Firmware v0.1.10-rc.2
+
+- **Menu → Apps → Robot 36** decodes Robot 36 SSTV on the radio and displays a 160 × 120 color image. Press **1** to test audio capture using the radio's internal tone generator.
+- In **SAT PASS → ISS-TV → Track**, press **5** to open Robot 36 with Doppler correction.
+- This candidate has passed offline tests. Live RF decoding still needs a physical TD-H9 check.
+
 ## H9 Toolbox Firmware v0.1.9
 
 - Hold **7** on the radio screen to open the factory Spectrum. Press **Back** to return to the radio.
