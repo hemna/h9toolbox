@@ -120,9 +120,9 @@ every channel bank can enable the optional service, which stores an encrypted
 copy for 30 days. [Channel share service setup](services/channel-share/README.md)
 
 `/programmer/?preset=gmrs` opens the built-in U.S. GMRS plan for GMRS-mode
-images. It previews the 22 standard positions and eight repeater pairs in
-slots 1–30. Slots 8–14 are receive-only. Repeater tones are left off so they
-can be set for the local system. The preset needs no share service.
+images. It previews the 22 standard simplex channels and eight repeater
+pairs in slots 1–30. Repeater tones are left off so they can be set for the
+local system. The preset needs no share service.
 [U.S. GMRS channel plan](https://www.ecfr.gov/current/title-47/chapter-I/subchapter-D/part-95/subpart-E/section-95.1763)
 
 `Export channels CSV` saves populated channels and every editable channel option in a spreadsheet-friendly file, without radio settings or raw memory blocks. `Import channels CSV` applies it to a loaded image. It merges by channel number unless **Replace all channels** is selected; that option also clears occupied slots omitted from the CSV. To clear one channel, set its `action` column to `clear`. The app lists counts and asks before replacing or removing occupied channels. Older channels JSON exports are still accepted on import. Import only changes the working image until Write changes is used. Saving the original `.img` is recommended but is not required to write.
