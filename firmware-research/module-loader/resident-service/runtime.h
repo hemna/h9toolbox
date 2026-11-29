@@ -25,7 +25,9 @@ struct h9_runtime_prefix {
     const struct h9_runtime_api *api;
     volatile uint8_t mute;
     uint8_t inspected;
+    uint8_t features; /* uses one of the original two padding bytes */
 };
+enum { H9_RUNTIME_RECEIVE = 1 };
 
 struct h9_runtime_api {
     uint32_t abi;
@@ -38,6 +40,8 @@ struct h9_runtime_api {
     unsigned (*emit_frame)(void);
     unsigned (*airtime)(void);
     void (*stock_tx)(const void *, unsigned, void (*)(const void *, unsigned));
+    /* Hold the receiver for a foreground app and exclude stock and scheduled TX. */
+    unsigned (*receive)(unsigned hold);
 #endif
 };
 

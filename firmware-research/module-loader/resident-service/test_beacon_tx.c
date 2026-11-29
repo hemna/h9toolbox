@@ -172,6 +172,18 @@ static void reset(void)
 int main(void)
 {
     reset();
+    assert(h9_beacon_receive(&board, 1));
+    assert(!h9_beacon_receive(&board, 1));
+    h9_beacon_tx_stock(&board, "pk", 2, external);
+    assert(h9_beacon_tx_try(&board, &request) == H9_BS_BUSY);
+    assert(!stock_calls && !native_calls && !keyed);
+    h9_beacon_receive(&board, 0);
+    TX_FLAG = 1;
+    assert(!h9_beacon_receive(&board, 1) && !board.active);
+    TX_FLAG = 0;
+    assert(h9_beacon_tx_try(&board, &request) == H9_TX_SUBMITTED);
+
+    reset();
     rf_irq = 1;  /* An unrelated receiver interrupt does not indicate a carrier. */
     consume_during_beacon = entered_during_stock = 1;
     h9_beacon_tx_stock(&board, "pk", 2, external);

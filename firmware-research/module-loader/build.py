@@ -332,9 +332,9 @@ def build_modules(out: Path, toolchain: Path, resident: bool = False, *,
         flags += ("-DH9_FLASH_HELPERS",)
 
     def c_module(name: str, source: Path, *extra: Path, extra_flags: tuple[str, ...] = (),
-                 category: str = "") -> dict:
+                 category: str = "", native: tuple[Path, ...] = ()) -> dict:
         objs = [compile_c(src, out, toolchain, flags=flags + extra_flags) for src in (source, *extra)]
-        prog = link([*objs, *lib], LOAD, entry, out, "mod_" + source.stem)
+        prog = link([*objs, *native, *lib], LOAD, entry, out, "mod_" + source.stem)
         return {"name": name, "body": text_of(prog, LOAD), "bss": 0, "entry": prog.entry - LOAD,
                 **({"category": category} if category else {})}
 
@@ -438,6 +438,18 @@ def build_modules(out: Path, toolchain: Path, resident: bool = False, *,
     for m in (satpass, satplot, sattrack, satauto):
         if len(m["body"]) > sat_limit:
             raise SystemExit(f"{m['name']} code ({len(m['body'])} B) overlaps the shared SAT PASS / APRS state ({sat_limit} B max)")
+    sstv = []
+    if unified_menu and auto_tx:
+        # Keep the SAT TRACK handoff at 0x2B820 and decoder state at 0x2B3D0.
+        if len(sattrack["body"]) > 0x2B820 - LOAD:
+            raise SystemExit(".SAT TRACK overlaps the Robot 36 pass handoff")
+        sstv_dir = ROOT / "modules" / "robot36"
+        robot36 = c_module("ROBOT 36", sstv_dir / "robot36_app.c", sstv_dir / "robot36.c",
+                           sstv_dir / "robot36_audio.c",
+                           native=(assemble(radio_dir / "radio_scan_io.s", out),))
+        if len(robot36["body"]) > 0x2B3D0 - LOAD:
+            raise SystemExit(f"ROBOT 36 code ({len(robot36['body'])} B) overlaps its decoder state")
+        sstv.append(robot36)
     # GPS information app (reads the saved fix; stays below APRS's state too).
     gps = c_module("GPS", ROOT / "modules" / "gps" / "gps.c", ROOT / "modules" / "common" / "fix_store.c")
     if len(gps["body"]) > aprs_limit:
@@ -474,7 +486,7 @@ def build_modules(out: Path, toolchain: Path, resident: bool = False, *,
     test_bundle = bundle([reset_test])
     parse_bundle(test_bundle)
     (out / "test-ml-reset-bundle.bin").write_bytes(test_bundle)
-    return [menu, bb, *screens, aprs, satpass, satplot, sattrack, satauto, satdata, gps, vfo_probe, maze, about], flash, far_menu_body
+    return [menu, bb, *screens, aprs, satpass, satplot, sattrack, satauto, satdata, *sstv, gps, vfo_probe, maze, about], flash, far_menu_body
 
 
 def call_bytes(target: int, site: int) -> bytes:

@@ -140,15 +140,27 @@ static unsigned make_packet(struct h9_beacon_attempt *a, const struct h9_bs_stat
     return 0;
 }
 
-static unsigned acquire(struct h9_beacon_tx *tx)
+enum { BEACON_OWNER = 1, RECEIVE_OWNER };
+
+static unsigned acquire(struct h9_beacon_tx *tx, unsigned owner)
 {
     /* Brief critical section shared with AF01 and remote PTT. Neither the
      * stock operations nor the RF packet wait holds interrupts off. */
     LOCK_IRQ();
     unsigned free = !tx->active && !tx->stock_calls;
-    if (free) tx->active = 1;
+    if (free) tx->active = (uint8_t)owner;
     UNLOCK_IRQ();
     return free;
+}
+
+unsigned h9_beacon_receive(struct h9_beacon_tx *tx, unsigned hold)
+{
+    if (hold) {
+        if (tx->fault || TX_FLAG || !acquire(tx, RECEIVE_OWNER)) return 0;
+        if (!TX_FLAG && !(RF_READ(0x30) & RF_TX)) return 1;
+    }
+    if (tx->active == RECEIVE_OWNER) tx->active = 0;
+    return 0;
 }
 
 static void select_side(unsigned side, unsigned route)
@@ -225,7 +237,7 @@ unsigned h9_beacon_tx_try(struct h9_beacon_tx *tx, const struct h9_runtime_statu
                                    .rx = vfo_word(request->settings.tx_side, 0) };
     why = make_packet(&a, &request->beacon);
     if (why) return why;
-    if (!acquire(tx)) return H9_BS_BUSY;
+    if (!acquire(tx, BEACON_OWNER)) return H9_BS_BUSY;
     why = vfo_refusal(a.config);
     if (!why && (TX_FLAG || ROUTE_BYTE > 1 || !rf_idle())) why = H9_BS_BUSY;
     if (!why && uses_stock_aprs()) why = H9_BS_STOCK_CONTROL;

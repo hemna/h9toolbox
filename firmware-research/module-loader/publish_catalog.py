@@ -79,11 +79,24 @@ def smartbeacon_catalog(meta: dict, bundle_path: Path, data: bytes, built: dict)
                 notes=["Automatic beacons need a fresh GPS fix and send from the normal channel screen.",
                        "Persistent messages need the matching firmware guard and unclaimed sectors at 0x3FA000–0x3FBFFF. The radio reports when storage is unavailable."],
             )
+        if app["id"] == "sat_pass" and "ROBOT 36" in built:
+            app["notes"] = [*app["notes"], "With Robot 36 installed, press 5 on the ISS-TV Track screen to decode on the radio."]
         apps.append(app)
     apps.append({
         "id": "about", "name": "ABOUT", "title": "About", "version": "1.1",
         "category": "Setup", "description": "Show the installed firmware version and build options.",
     })
+    if "ROBOT 36" in built:
+        apps.append({
+            "id": "robot_36", "name": "ROBOT 36", "title": "Robot 36",
+            "version": "0.1", "category": "Radio",
+            "description": "Decode received Robot 36 SSTV images on the radio's display.",
+            "controls": [
+                "Tune the FM downlink, open Robot 36 and press Menu to receive.",
+                "For ISS Doppler correction, select ISS-TV in SAT PASS and press 5 on its Track screen.",
+            ],
+            "notes": ["Requires firmware with Robot 36 audio capture support."],
+        })
     return {"profile": "smartbeacon", "menu": menu, "apps": apps}
 
 

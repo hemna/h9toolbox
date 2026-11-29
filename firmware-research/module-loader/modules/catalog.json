@@ -146,7 +146,7 @@
         "After you start, the radio goes back to its normal screen and follows the pass (on older firmware it restarts first). The status bar shows AOS (time to rise) or LOS (time left). Hold Back to stop: your VFO frequencies, tones, squelch and PF1 key are put back."
       ],
       "notes": [
-        "For ISS-TV, use the downlink announced by ARISS for the event. Decode the received audio with a Robot 36 decoder on a computer or phone.",
+        "For ISS-TV, use the downlink announced by ARISS for the event.",
         "Times use the radio's own time zone setting.",
         "Check amsat.org/status first: several FM satellites are intermittent or silent.",
         "You are responsible for transmitting: low power, a suitable antenna, your licence. Try the uplink on a dummy load first.",

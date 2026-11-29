@@ -6210,3 +6210,23 @@ result yet.**
   test replayed an archived ISS pass over Chicago and verified tuning
   about 10 kHz above nominal at rise and 10 kHz below at set.
   Continuous reception across retunes still needs an RF bench check.
+
+### On-device Robot 36 receive
+
+- The Pi32 Robot 36 module detects VIS 8, decodes alternating chroma and
+  streams a 160 × 120 RGB565 image to the H9 LCD. Host UBSan replay
+  verified full frames at 8,000, 9,524, 11,025, 12,000 and 16,000 samples/s,
+  plus VIS rejection, scanline timing and image colors.
+- The stock BR23 ADC DMA callback supplies 16 kHz PCM. The direct
+  candidate is PA1/LINE0 R. PB7–PB10 belong to the resource-flash bus and
+  PA0 is driven. The alternate input uses the radio's PC6 microphone
+  with its own speaker. The app's key 1 AF test uses the BK4819's internal
+  1200 Hz tone without keying the transmitter. See the
+  [audio trace](module-loader/modules/robot36/AUDIO.md) for stock addresses.
+- A receive lease blocks the existing guarded stock and automatic TX
+  paths. Capture releases the stock DMA callback and restores the radio
+  when leaving. SAT TRACK hands the app a sampled ISS Doppler schedule.
+  It centers the next frame and avoids retunes during VIS and image audio.
+- Built the v0.1.10-rc.1 main/far pair and verified modem-stage packaging.
+  The Robot 36 module is 5,140 bytes, below its 5,328-byte code limit.
+  No physical H9 was available to confirm the audio route or live decode.

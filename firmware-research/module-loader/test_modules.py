@@ -30,6 +30,7 @@ EXTRA = {
     "test_toolbox_settings_pair.c": [f"{COMMON}/toolbox_settings_pair.c"],
     "test_mail_pair.c": [f"{COMMON}/mail_pair.c", f"{COMMON}/toolbox_settings_pair.c"],
     "test_sattrack.c": ["modules/satpass/orbit.c"],
+    "test_robot36.c": ["modules/robot36/robot36.c", "-lm"],
 }
 
 

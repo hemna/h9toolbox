@@ -9,7 +9,8 @@
  * change of the slant range over eight seconds centred on now (orbit_look's
  * range), scaled by f / c (doppler.h). Before the rise the figures are those at the rise.
  * SEND (uplink and its tone) is on top, LISTEN (downlink) below. Up / Down switch pass; Back
- * returns to SAT PASS (the list).
+ * returns to SAT PASS (the list). The ISS-TV receive-only pass can also start
+ * the Robot 36 decoder with a precomputed Doppler schedule.
  *
  * Menu opens the VFO TRACKING start screen (what will be written, which side listens, whether
  * the other side sends); starting it hands over to the hidden module .SAT TRACKER (satauto.c), which
@@ -23,6 +24,10 @@
 #include "orbit.h"
 #include "satshare.h"
 #include "satdata.h"
+#include "../robot36/robot36_pass.h"
+
+_Static_assert(ROBOT36_PASS_ADDR + ROBOT36_PASS_BYTES == H9_SHARED_TOP - 0x600u - SAT_SHARED_BYTES,
+               "Robot 36 pass mailbox must end at SAT_SHARED");
 
 #ifndef TICK   /* host renders supply their own */
 #define TICK (*(const volatile uint32_t *)0x1D8B0)   /* 100 Hz */
@@ -73,7 +78,32 @@ static char *mmss(char *d, uint32_t s)
     return num(d, s % 60, 2);
 }
 
-static void draw(const struct satdata *data, const struct satshare *sh, unsigned n, const struct observer *o, uint32_t now)
+static int robot36_installed(const struct h9_api *api)
+{
+    static const char name[H9_NAME_BYTES] = ROBOT36_MODULE_NAME;
+    uint8_t header[H9_BUNDLE_HEADER];
+    api->read(header, api->bundle, sizeof header);
+    unsigned count = header[10] | (unsigned)header[11] << 8;
+    for (unsigned i = 1; i < count && i < 64; i++) {
+        struct h9_entry entry;
+        api->read(&entry, api->bundle + H9_BUNDLE_HEADER + H9_BUNDLE_ENTRY * i, sizeof entry);
+        unsigned k = 0;
+        while (k < H9_NAME_BYTES && entry.name[k] == name[k]) k++;
+        if (k == H9_NAME_BYTES) return 1;
+    }
+    return 0;
+}
+
+static int iss_tv(const struct satentry *entry)
+{
+    static const char name[8] = "ISS-TV";
+    for (unsigned i = 0; i < sizeof name; i++)
+        if (entry->sat.name[i] != name[i]) return 0;
+    return !entry->freq.up10 && entry->freq.down10 >= 1800000u && entry->freq.down10 <= 60000000u;
+}
+
+static void draw(const struct satdata *data, const struct satshare *sh, unsigned n,
+                 const struct observer *o, uint32_t now, int decoder_installed)
 {
     uint32_t aos = sh->aos[n], los = aos + (sh->dur_sat[n] & 0xFFF);
     struct satentry entry;
@@ -120,8 +150,45 @@ static void draw(const struct satdata *data, const struct satshare *sh, unsigned
     d = put(s, "  BASE "); d = mhz(d, f->down10); *d++ = ' '; *d++ = shift_dn > 0 ? '-' : '+';
     khz(d, shift_dn);
     row(98, s, DIM);
+    row(108, decoder_installed && iss_tv(&entry) && now <= los ? "5: DECODE ROBOT 36" : "", UI_HINT);
     sat_tabs(2);
     gfx_text(96, UI_FOOT_Y, "MENU VFO", 8, 1, UI_HINT, BG);
+}
+
+static int start_robot36(const struct satdata *data, const struct satshare *s,
+                         unsigned n, const struct observer *o, uint32_t tick)
+{
+    struct satentry entry;
+    satdata_get(data, s->dur_sat[n] >> 12, &entry);
+    uint32_t aos = s->aos[n];
+    unsigned duration = s->dur_sat[n] & 0xFFFu;
+    if (!iss_tv(&entry) || !duration || s->now + (tick - s->tick) / 100u > aos + duration)
+        return 0;
+
+    unsigned interval = (duration + ROBOT36_PASS_STEPS - 1u) / ROBOT36_PASS_STEPS;
+    struct gmst_ref gmst;
+    satdata_gmst(data, &gmst);
+    volatile struct robot36_pass *plan = ROBOT36_PASS;
+    plan->magic = 0;
+    plan->rise_tick = s->tick + (aos - s->now) * ROBOT36_TICKS_PER_SECOND;
+    plan->down10 = entry.freq.down10;
+    plan->duration = (uint16_t)duration;
+    plan->interval = (uint16_t)interval;
+    for (unsigned i = 0; i <= ROBOT36_PASS_STEPS; i++) {
+        uint32_t t = aos + i * interval;
+        struct look before, after;
+        orbit_look(&entry.sat, &gmst, o, t - DOPPLER_HALF, &before);
+        orbit_look(&entry.sat, &gmst, o, t + DOPPLER_HALF, &after);
+        plan->correction10[i] = (int16_t)-doppler_shift(plan->down10, after.range - before.range);
+    }
+    plan->issued_tick = TICK;
+    plan->magic = ROBOT36_PASS_MAGIC;
+
+    static const char name[H9_NAME_BYTES] = ROBOT36_MODULE_NAME;
+    volatile struct h9_request *rq = H9_REQUEST;
+    for (unsigned i = 0; i < sizeof name; i++) rq->name[i] = name[i];
+    rq->magic = H9_REQUEST_MAGIC;
+    return 1;
 }
 
 /* Leave the choices where .SAT TRACKER finds them and ask the loader for it (it arms and returns to the radio; older loaders restart it). */
@@ -196,6 +263,7 @@ unsigned module_main(const struct h9_api *api, unsigned self)
     if (!satdata_open(api, &data)) return 0;
     struct observer o;
     orbit_observer(&o, s.lat, s.lon);
+    int decoder_installed = robot36_installed(api);
     unsigned n = s.sel < s.count ? s.sel : 0;
     gfx_fill(0, 0, H9_WIDTH, H9_HEIGHT, BG);
     gfx_wait_release();
@@ -203,11 +271,12 @@ unsigned module_main(const struct h9_api *api, unsigned self)
     struct h9_key_ramp keys = {0};
     for (;;) {
         uint32_t tick = TICK;
-        if (!last || tick - last >= 100) { draw(&data, &s, n, &o, s.now + (tick - s.tick) / 100u); last = tick; }
+        if (!last || tick - last >= 100) { draw(&data, &s, n, &o, s.now + (tick - s.tick) / 100u, decoder_installed); last = tick; }
         unsigned k = h9_key_ramp(&keys, h9_key(), tick, 1);
         if (k == H9_KEY_UP && n) { n--; last = 0; }
         else if (k == H9_KEY_DOWN && n + 1 < s.count) { n++; last = 0; }
         else if (k == H9_KEY_BACK) break;
+        else if (k == H9_KEY_5 && decoder_installed && start_robot36(&data, &s, n, &o, tick)) return 0;
         else if (k == H9_KEY_MENU) {
             unsigned done = 0;
             confirm(api, &data, &s, n, &done);
