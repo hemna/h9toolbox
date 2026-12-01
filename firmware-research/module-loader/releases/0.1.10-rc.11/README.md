@@ -10,6 +10,16 @@ the transmit channel name and frequency and scrolls long labels. Built-in
 messages and beacons use frequencies the radio's transmit checks allow,
 including outside 2 m. See the [changelog](../../../../CHANGELOG.md).
 
+The App Manager update also offers Tracker, Bootscreen, Snake, Mines,
+Reversi and 8 Ball Pool, contributed by dkxce. Install Tracker and update
+APRS to navigate to a positioned station with **6 NAV** from Station Info
+or Map. This catalog update uses the existing RC11 firmware.
+
+The expanded catalog includes the TDH9Apps game adaptations, Waypoints,
+Picture Viewer, and the lock tools. Choose which apps to install within
+the 124 KiB app slot. Passlock provides a session PIN. The stock keypad
+lock remains available on the channel screen.
+
 The host tests cover transmit review, scrolling, and a simulated 70 cm
 beacon. Over-the-air testing on the radio is pending. Run
 `sha256sum -c SHA256SUMS` to verify the release files.

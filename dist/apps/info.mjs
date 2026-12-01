@@ -145,6 +145,18 @@ export function mountInfo(ctx) {
       dialog.append(strip, el('p', 'note', 'Screens drawn by each app\'s own code from sample data (a simulation, not a photo of a radio).'));
     }
     if (item.description && item.description !== item.summary) dialog.append(el('p', '', item.description));
+    if (item.credits) {
+      const { author, source, license, licenseFile } = item.credits;
+      const credit = el('p', 'note');
+      const sourceLink = el('a', '', `${author} (source)`);
+      sourceLink.href = source;
+      sourceLink.target = '_blank';
+      sourceLink.rel = 'noopener noreferrer';
+      const licenseLink = el('a', '', `${license} license`);
+      licenseLink.href = new URL(licenseFile, ctx.catalog().base);
+      credit.append('Original app by ', sourceLink, ' · ', licenseLink);
+      dialog.append(credit);
+    }
     if (item.controls?.length) { dialog.append(el('h3', '', 'How to use it'), list(item.controls, 'info-list')); }
     if (item.notes?.length) { dialog.append(el('h3', '', 'Good to know'), list(item.notes, 'info-list')); }
     const parts = item.modules?.length ?? 1;

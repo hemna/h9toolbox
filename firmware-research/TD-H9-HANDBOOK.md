@@ -70,7 +70,8 @@ resource-service tables start at app+`0xA7E50`) [HW].
 | Range | Use |
 |---|---|
 | `0x3A7000â€“0x3FFFFF` | Voice partition tail: erased, never written by stock [HW]. |
-| `0x3B6000` to `0x3F5FFF` | Robot 36 image storage. Six 40 KiB slots with per-image directories. Games stop before this range. |
+| `0x3B6000` to `0x3F1FFF` | Robot 36 image storage. Six 40 KiB slots with per-image directories. Games stop before this range. |
+| `0x3F2000` to `0x3F3FFF` | Waypoints. Two alternating snapshots with CRC and commit records, inside the S2 write guard. An older game directory can deny access. |
 | `0x3FA000â€“0x3FBFFF` | Candidate two-sector APRS mailbox journal; guarded offline, pending radio validation. The game uploader now stops before it. |
 | `0x717000â€“0x7FFFFF` | Font partition tail: erased, never written by stock [HW]. |
 | `0x3FF000` | Last GPS fix (H9 Toolbox module loader's background recorder, `module-loader/modules/common/fix_store.h`); the game slot stops before it. |

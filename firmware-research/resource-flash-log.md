@@ -6507,3 +6507,54 @@ result yet.**
 - Native tests passed. The four RC10 presets and their modem-updater pairs
   built with a shared app catalog and passed offline readback. Over-the-air
   testing is pending.
+
+### Contributed apps and APRS navigation on RC11
+
+- Ported dkxce's MIT-licensed Tracker, Bootscreen, Snake, Mines, Reversi
+  and 8 Ball Pool from TDH9Apps commit `4dc737b4`. The games now declare
+  their linked and aligned BSS to the loader. Their bounds apply to code
+  and BSS together. Host checks covered Mines flood fill, Snake board
+  completion, Reversi move selection and Pool arithmetic and rendering.
+- Tracker reserves `0x2B368–0x2B817` for up to 100 points and working
+  state. This leaves Robot 36, SAT PASS and APRS state above it. Tracker
+  screens and all contributed games fit below that range. Larger
+  unrelated modules can overwrite the track. Tracker uses the foreground
+  modem feed and records while its screens are open.
+- APRS Info and Map pass signed 24-bit station coordinates through the
+  eight name bytes after `TRACKER\0` in the existing run-next mailbox.
+  The published far menu matches through the first NUL, preserves the
+  payload and leaves the GPS recorder's spare words alone. APRS restores
+  the previous receive side and speaker before starting Tracker. Tracker
+  consumes the payload once and returns to the originating APRS page.
+- Rebuilt the default RC11 no-modem main package and padded far payload
+  and matched both published artifacts byte for byte. APRS Beacon
+  retained CRC `8105`. The catalog packs all 32 modules in 118,248 bytes
+  of the 126,976-byte resource slot. The contribution adds no resource
+  writes outside the App Manager's existing bundle. On-radio checks
+  are pending.
+
+### Expanded RC11 contributed app catalog
+
+- Added seven games and five tools. Fuse Maze, Blast Grid, Relay Tanks,
+  Shaft Runner, and Stack Shift use original goals, graphics, and levels.
+  Sea Fight and Radio Pool use the Toolbox APRS route and show the
+  callsign and transmit frequency before the user starts a radio game.
+  Link frames are direct and checked against the peer, room, session and
+  sequence. Exiting restores the prior RF side, route and speaker.
+- Waypoints uses two guarded snapshot sectors at `0x3F2000` and
+  `0x3F3000`. It checks game-directory ownership, verifies writes before
+  committing, and keeps the prior snapshot available if a save is
+  interrupted. Its two modules leave room for a 32-byte edit request
+  beneath Tracker's state. Picture Viewer reads Robot 36 images, the
+  boot logo, and compatible older DKXCEPI packs without claiming their
+  flash space. Passlock uses a session PIN in RAM.
+- The starter bundle occupies 118,556 bytes. The full catalog would
+  require 157,881 bytes, above the 126,976-byte slot. The build records
+  the extra modules and their checksums in the starter bundle's
+  manifest. The catalog publisher verifies and groups the downloads,
+  and App Manager checks the selected bundle against the radio limit.
+- The expanded catalog uses the same RC11 firmware and far image.
+  The rebuilt default no-modem pair matches the released files byte
+  for byte. Host tests cover waypoint power cuts and coordinate
+  handoffs, radio link frame validation and route restoration, local
+  games, and PIN handling. Radio and two-device RF checks are pending.

@@ -9,7 +9,7 @@ import { PackChecksumError, SLOTS, readPack, restore, uploadPack } from '../doom
 import { buildBundle, checkModule, parseBundle, usage } from './bundle.mjs?v=am4';
 import { describeChanges } from './changes.mjs?v=am3';
 import { appState, fetchApp, loadCatalog, menuState, partsOf, selectAppCatalog, withApp, withModule, withModules, withUpdatedMenu, withoutApp } from './catalog.mjs?v=am6';
-import { mountInfo } from './info.mjs?v=am5';
+import { mountInfo } from './info.mjs?v=am6';
 
 // No stale files: the service worker (sw.js) fetches everything uncached.
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' }).catch(() => {});

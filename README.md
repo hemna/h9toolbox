@@ -70,6 +70,13 @@ APRS modem uses its own recovery procedure. [TD-H9 recovery guide](https://dev.h
 
 The `htcommander` repository is a separate project with its own TD-H9 integration.
 
+## Contributors
+
+Thanks to dkxce for the MIT-licensed code and ideas behind Tracker,
+Waypoints, Bootscreen, Picture Viewer, the lock tools and the expanded
+on-radio game catalog.
+[TDH9Apps source](https://github.com/dkxce/TDH9Apps) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+
 ## Hosting
 
 GitHub Pages builds `main` with `scripts/build-site.sh` for
@@ -85,7 +92,7 @@ The production site uses Google Analytics 4 for page views and automatic
 interaction events. The tag runs only on `h9toolbox.com`. H9 Toolbox keeps
 radio images, channels, and settings out of Analytics.
 
-**AI disclosure:** H9 Toolbox was entirely and responsibly AI generated under human direction.
+**AI disclosure:** H9 Toolbox uses AI-generated code under human direction and includes credited third-party contributions.
 
 ## Bluetooth programmer
 

@@ -7,6 +7,8 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { BUILD, decodePackage, sha256 } from '../dist/firmware-update/firmware.mjs';
 import { availableCombinedBuilds, selectCombinedBuild } from '../dist/firmware-update/combined-builds.mjs';
+import { buildBundle, CHIP_SLOT } from '../dist/apps/bundle.mjs';
+import { fetchApp } from '../dist/apps/catalog.mjs';
 
 const root = new URL('../', import.meta.url);
 const previousRobot36Release = '0.1.10-rc.2';
@@ -187,6 +189,58 @@ test('production keeps v0.1.7 while staging publishes the v0.1.10 release candid
     join(site, 'dist/firmware-update/h9-kiss-bridge.zip'), site]);
   assert.deepEqual(await readFile(join(site, 'H9-KISS-Bridge/bridge.py')),
     await readFile(join(site, 'firmware-research/kiss-tnc/host/bridge.py')));
+});
+
+test('RC11 App Manager offers each contributed app and checks the radio capacity', async () => {
+  const base = new URL(`firmware-research/module-loader/releases/${featureRelease}/apps/`, root);
+  const catalog = { ...JSON.parse(await readFile(new URL('catalog.json', base), 'utf8')), base };
+  const fetcher = async url => new Response(await readFile(url));
+  const apps = new Map(catalog.apps.map(app => [app.id, app]));
+  const firstBatch = ['tracker', 'bootscreen', 'snake', 'mines', 'reversi', 'pool'];
+  const expansion = ['fuse_maze', 'blast_grid', 'relay_tanks', 'shaft_runner', 'stack_shift',
+    'sea_fight', 'radio_pool', 'waypoints', 'picture_viewer', 'passlock', 'lock_status', 'lock_research'];
+  for (const id of [...firstBatch, ...expansion]) {
+    const app = apps.get(id);
+    assert.equal(app.credits.author, 'dkxce');
+    assert.equal(app.credits.license, 'MIT');
+    assert.match(await readFile(new URL(app.credits.licenseFile, base), 'utf8'), /MIT License/);
+  }
+  assert.equal(apps.get('aprs').version, '1.1');
+  assert.match(apps.get('aprs').controls.join(' '), /6 \(NAV\)/);
+  assert.equal(apps.get('aprs').modules.find(part => part.name === 'APRS BEACON').crc16, '8105');
+  assert.match(apps.get('tracker').controls.join(' '), /Open Waypoints/);
+
+
+  const downloads = new Map(await Promise.all(
+    [catalog.menu, ...catalog.apps].map(async app => [app.id, await fetchApp(catalog, app, fetcher)])
+  ));
+  const modules = [...downloads.values()].flat();
+  const starter = [catalog.menu, ...catalog.apps.filter(app => !expansion.includes(app.id))]
+    .flatMap(app => downloads.get(app.id));
+  assert.ok(buildBundle(starter).length <= CHIP_SLOT);
+  assert.throws(() => buildBundle(modules), /modules slot/);
+  for (const id of expansion) {
+    assert.ok(buildBundle([...downloads.get('menu'), ...downloads.get('tracker'), ...downloads.get(id)]).length <= CHIP_SLOT);
+  }
+  for (const module of modules.filter(part => ['.SF RADIO', '.PL RADIO'].includes(part.name))) {
+    assert.ok(module.body.length + module.bss <= 0x2B818 - 0x29F00);
+  }
+  assert.deepEqual(downloads.get('waypoints').map(part => part.name), ['WAYPOINTS', '.WPT EDIT']);
+  for (const module of downloads.get('waypoints')) {
+    assert.ok(module.body.length + module.bss <= 0x2B368 - 0x29F00 - 32);
+  }
+  assert.equal(modules[0].name, 'MENU');
+  for (const name of ['SNAKE', 'MINES', 'REVERSI', '8 BALL POOL',
+    'FUSE MAZE', 'BLAST GRID', 'RELAY TANKS', 'SHAFT RUNNER', 'STACK SHIFT']) {
+    const game = modules.find(module => module.name === name);
+    assert.equal(game.category, 'games');
+    assert.ok(game.bss > 0);
+    assert.ok(game.body.length + game.bss <= 0x2B368 - 0x29F00);
+  }
+  const tracker = [...apps.get('tracker').modules].map(part => part.name);
+  assert.deepEqual(tracker, ['TRACKER', '.TRK FIXED', '.TRK SETUP', '.TRK RADAR', '.TRK MAP', '.TRK POINTS']);
+  assert.ok(modules.filter(module => tracker.includes(module.name))
+    .every(module => module.body.length <= 0x2B368 - 0x29F00));
 });
 
 test('installer options resolve separately from the modem updater and require release support for 33 cm', () => {
