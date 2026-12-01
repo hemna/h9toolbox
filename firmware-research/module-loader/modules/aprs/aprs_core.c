@@ -545,7 +545,8 @@ int aprs_go(const struct h9_api *api, const char *name)
     api->read(head, api->bundle, sizeof head);
     unsigned count = head[10] | (unsigned)head[11] << 8;
     entry[H9_NAME_BYTES] = 0;
-    for (unsigned i = 1; i < count && i < 64; i++) {
+    if (count > 255u) return 0;
+    for (unsigned i = 1; i < count; i++) {
         api->read(entry, api->bundle + H9_BUNDLE_HEADER + H9_BUNDLE_ENTRY * i, H9_NAME_BYTES);
         if (!same(entry, name)) continue;
         volatile struct h9_request *rq = H9_REQUEST;

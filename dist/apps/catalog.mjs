@@ -39,6 +39,18 @@ export async function fetchModule(catalog, item, fetcher = fetch) {
 
 function crcOf(m) { return crc16(m.body).toString(16).padStart(4, '0'); }
 
+export function groupCatalogApps(apps) {
+  const games = { id: 'games', title: 'Games', apps: [] };
+  const utilities = { id: 'utilities', title: 'Utilities', apps: [] };
+  const probes = { id: 'research-probes', title: 'Research Probes', apps: [] };
+  for (const app of apps) {
+    if (app.category === 'Games') games.apps.push(app);
+    else if (app.category === 'Diagnostics' || app.category === 'Experimental') probes.apps.push(app);
+    else utilities.apps.push(app);
+  }
+  return [games, utilities, probes].filter(group => group.apps.length);
+}
+
 export function selectAppCatalog(classic, bench, modules, preferBench = false) {
   if (preferBench) return bench;
   if (!bench || !modules.length) return classic;
@@ -54,14 +66,16 @@ export function selectAppCatalog(classic, bench, modules, preferBench = false) {
 // They are not compared by CRC (refreshed data must not look like an outdated app), they must be present,
 // and updating the app keeps the ones you already have.
 const dataNames = item => new Set(item.data ?? []);
+const isRetired = (item, name) => name === item.previousName || item.retiredModules?.includes(name);
+export const isAppMain = (item, name) => name === item.name || name === item.previousName;
 
 export function appState(item, installed, staged) {
   const data = dataNames(item);
-  const has = list => (list ?? []).slice(1).some(m => m.name === item.name);
+  const has = list => (list ?? []).slice(1).some(m => isAppMain(item, m.name));
   const current = list => {
     const modules = (list ?? []).slice(1);
     return partsOf(item).every(p => modules.some(m => m.name === p.name && (data.has(p.name) || crcOf(m) === p.crc16))) &&
-      !modules.some(m => item.retiredModules?.includes(m.name));
+      !modules.some(m => isRetired(item, m.name));
   };
   const onRadio = has(installed), inStaged = has(staged);
   if (inStaged) {
@@ -98,13 +112,18 @@ export function withModules(staged, modules, menu) {
 export function withApp(staged, modules, menu, item) {
   const keep = dataNames(item);
   const mine = new Map((staged ?? []).slice(1).filter(m => keep.has(m.name)).map(m => [m.name, m]));
-  const existing = staged.filter((m, i) => i === 0 || !item.retiredModules?.includes(m.name));
+  const hasCurrentName = staged.slice(1).some(m => m.name === item.name);
+  const existing = staged.flatMap((m, i) => {
+    if (i === 0 || !isRetired(item, m.name)) return [m];
+    if (m.name === item.previousName && !hasCurrentName) return [modules[0]];
+    return [];
+  });
   return modules.reduce((list, m) => withModule(list, mine.get(m.name) ?? m, menu), existing);
 }
 
 export function withoutApp(staged, item) {
   const names = new Set(partsOf(item).map(p => p.name));
-  return staged.filter((m, i) => i === 0 || !names.has(m.name));
+  return staged.filter((m, i) => i === 0 || (!names.has(m.name) && !isRetired(item, m.name)));
 }
 
 // A release declares which menu builds it replaces. The explicitly selected
@@ -127,9 +146,10 @@ export async function withUpdatedMenu(catalog, staged, { fetcher = fetch, restor
   if (catalog.profile === 'smartbeacon') {
     const names = new Set(staged.slice(1).map(m => m.name));
     for (const item of catalog.apps) {
-      if (!partsOf(item).some(part => names.has(part.name))) continue;
+      const wholeApp = names.has(item.name) || names.has(item.previousName);
+      if (!wholeApp && !partsOf(item).some(part => names.has(part.name))) continue;
       const modules = await fetchApp(catalog, item, fetcher);
-      next = withApp(next, names.has(item.name) ? modules : modules.filter(m => names.has(m.name)), null, item);
+      next = withApp(next, wholeApp ? modules : modules.filter(m => names.has(m.name)), null, item);
     }
   }
   return next;

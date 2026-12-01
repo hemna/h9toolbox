@@ -22,7 +22,7 @@
   <link rel="stylesheet" href="../styles.css">
   <link rel="stylesheet" href="../landing.css?v=20261108c">
   <link rel="stylesheet" href="../boot-logo/logo.css?v=20261108c">
-  <link rel="stylesheet" href="./apps.css?v=am11">
+  <link rel="stylesheet" href="./apps.css?v=am13">
   <script src="../https-redirect.js"></script>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"H9 Toolbox App Manager","url":"https://h9toolbox.com/apps/","description":"Add and remove apps (an onboard APRS client, Brick Breaker and more) and the boot logo on a TIDRADIO TD-H9 running H9 Toolbox Firmware, over Bluetooth or experimental USB-C.","applicationCategory":"UtilitiesApplication","operatingSystem":"Windows, macOS, Linux, ChromeOS (desktop Chrome or Edge)","browserRequirements":"Requires Web Bluetooth or Web Serial (desktop Chrome or Edge)","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"about":{"@type":"Product","name":"TIDRADIO TD-H9","brand":{"@type":"Brand","name":"TIDRADIO"},"category":"Handheld two-way radio"},"publisher":{"@type":"Organization","name":"H9 Toolbox","url":"https://h9toolbox.com/","sameAs":["https://github.com/melidosian/h9toolbox"]}}</script>
 </head>
@@ -53,7 +53,7 @@
         <h2>Memory</h2>
         <div class="meters">
           <div class="meter"><div>App storage: <b id="chipText">–</b></div><div class="bar" id="chipBar"><div></div></div>
-            <div class="note">Every app’s code, stored on the resource chip.</div></div>
+            <div class="note">Choose apps within the 124 KiB storage limit.</div></div>
           <div class="meter"><div>RAM slot: <b id="ramText">–</b></div><div class="bar" id="ramBar"><div></div></div>
             <div class="note">One app screen runs at a time; the largest must fit 8 KiB.</div></div>
           <div class="meter"><div>Menu entries: <b id="listText">–</b></div><div class="bar" id="listBar"><div></div></div>
@@ -65,7 +65,7 @@
         <h2>Apps</h2>
         <p id="catalogNote" class="note">Loading the app list…</p>
         <p id="menuUpdate" hidden><button id="stageMenuUpdate" type="button" class="primary">Update menu</button></p>
-        <div id="catalog" class="apps"></div>
+        <div id="catalog" class="app-sections"></div>
       </section>
 
       <section class="panel">
@@ -103,8 +103,8 @@
       <section class="panel"><h2>Log</h2><pre id="log"></pre></section>
       <dialog id="appInfo" class="app-info" aria-label="App information"></dialog>
     </main>
-    <footer><div class="footer-links">H9 Toolbox <span>Independent, experimental software · <a href="https://github.com/melidosian/h9toolbox">Source on GitHub</a></span></div><p class="ai-disclosure"><strong>AI disclosure:</strong> H9 Toolbox was entirely and responsibly AI generated under human direction. The App Manager and its apps have been tested on one TD-H9. APRS SEND transmits: you need an amateur radio licence.</p></footer>
+    <footer><div class="footer-links">H9 Toolbox <span>Independent, experimental software · <a href="https://github.com/melidosian/h9toolbox">Source on GitHub</a></span></div><p class="ai-disclosure"><strong>AI disclosure:</strong> H9 Toolbox uses AI-generated code under human direction and includes credited third-party contributions. The App Manager has been tested on one TD-H9. APRS SEND transmits: you need an amateur radio licence.</p></footer>
   </div>
-  <script type="module" src="app.mjs?v=20261201rc11"></script>
+  <script type="module" src="app.mjs?v=20261201collapsible"></script>
 </body>
 </html>

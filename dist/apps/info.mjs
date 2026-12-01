@@ -1,6 +1,7 @@
 // The App Manager's info dialog: an app's description, how to use it, notes, and (for SAT PASS) the
 // satellite settings: which FM satellites to track and a button that fetches fresh orbital elements
 // from CelesTrak in the browser, builds the ".SAT DATA" module and stages it for Write to radio.
+import { appPreviews } from './previews.mjs';
 import { crc16 } from '../boot-logo/resource.mjs';
 import { MAX_SATELLITES, MODULE_NAME, describe, fetchTles, pack } from './satdata.mjs?v=am1';
 
@@ -132,25 +133,41 @@ export function mountInfo(ctx) {
     const close = el('button', '', 'Close');
     close.addEventListener('click', () => dialog.close());
     head.append(close);
-    dialog.append(head, el('p', 'info-lead', item.summary ?? item.description));
-    if (item.screenshots?.length) {
+    const lead = item.summary ?? item.description;
+    dialog.append(head);
+    if (lead) dialog.append(el('p', 'info-lead', lead));
+    const screenshots = appPreviews(item, ctx.catalog().base);
+    if (screenshots.length) {
       const strip = el('div', 'info-shots');
-      for (const shot of item.screenshots) {
+      for (const shot of screenshots) {
         const figure = el('figure');
-        const img = el('img'); img.src = new URL(shot.file, ctx.catalog().base); img.alt = shot.caption; img.loading = 'lazy';
-        img.width = 240; img.height = 192;
+        const img = el('img'); img.src = shot.src; img.alt = shot.caption; img.loading = 'lazy'; img.decoding = 'async';
+        img.width = 320; img.height = 256;
         figure.append(img, el('figcaption', '', shot.caption));
         strip.append(figure);
       }
-      dialog.append(strip, el('p', 'note', 'Screens drawn by each app\'s own code from sample data (a simulation, not a photo of a radio).'));
+      dialog.append(strip, el('p', 'note', 'Screen previews use sample data.'));
     }
-    if (item.description && item.description !== item.summary) dialog.append(el('p', '', item.description));
+    if (item.description && item.description !== lead) dialog.append(el('p', '', item.description));
+    if (item.credits) {
+      const { author, source, license, licenseFile } = item.credits;
+      const credit = el('p', 'note');
+      const sourceLink = el('a', '', `${author} (source)`);
+      sourceLink.href = source;
+      sourceLink.target = '_blank';
+      sourceLink.rel = 'noopener noreferrer';
+      const licenseLink = el('a', '', `${license} license`);
+      licenseLink.href = new URL(licenseFile, ctx.catalog().base);
+      credit.append('Original app by ', sourceLink, ' · ', licenseLink);
+      dialog.append(credit);
+    }
     if (item.controls?.length) { dialog.append(el('h3', '', 'How to use it'), list(item.controls, 'info-list')); }
     if (item.notes?.length) { dialog.append(el('h3', '', 'Good to know'), list(item.notes, 'info-list')); }
     const parts = item.modules?.length ?? 1;
     dialog.append(el('p', 'note', `${parts > 1 ? `${parts} modules, ` : ''}${item.bytes.toLocaleString()} B on the chip · ${item.ram.toLocaleString()} B RAM${parts > 1 ? ' (largest)' : ''} · menu label "${item.name}"`));
     if (item.config === 'satellites') dialog.append(satelliteSection(item));
     if (!dialog.open) dialog.showModal();
+    dialog.scrollTop = 0;
   }
 
   dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });

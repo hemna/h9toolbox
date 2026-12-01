@@ -3,6 +3,9 @@
  * this station a message (APRS SEND), Back: list, 1-5 or hold Menu: other
  * screens. */
 #include "aprs_core.h"
+#ifdef H9_TRACKER_NAV
+#include "aprs_nav.h"
+#endif
 
 static unsigned put_coord(char *out, int32_t v, unsigned deg_digits, char pos, char neg)
 {
@@ -43,6 +46,9 @@ static void draw_detail(void)
     }
     y += 13;
     aprs_wrap(y, s->text, FOOT_Y - 2, UI_TEXT);
+#ifdef H9_TRACKER_NAV
+    if (s->has_pos) { aprs_line(FOOT_Y, "MENU SEND BACK LIST 6 NAV", UI_HINT, UI_BG); return; }
+#endif
     aprs_line(FOOT_Y, "MENU SEND  BACK LIST  1-5", UI_HINT, UI_BG);
 }
 
@@ -57,6 +63,9 @@ unsigned module_main(const struct h9_api *api, unsigned self)
             if (A->list_sel < A->count) draw_detail();
             else { aprs_go(api, APRS_LIST); return 0; }
         }
+#ifdef H9_TRACKER_NAV
+        else if (ev == EV_DIGIT + 6 && aprs_navigate(api, A->list_sel, NAV_APRS_INFO)) return 0;
+#endif
         else if (aprs_tab(api, ev, TAB_NONE)) return 0;
         else if (ev == EV_HOLD) { if (aprs_go(api, APRS_MAP) || aprs_go(api, APRS_MSG)) return 0; }
         else if (ev == EV_MENU) {

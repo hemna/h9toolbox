@@ -6507,3 +6507,89 @@ result yet.**
 - Native tests passed. The four RC10 presets and their modem-updater pairs
   built with a shared app catalog and passed offline readback. Over-the-air
   testing is pending.
+
+### Contributed apps and APRS navigation on RC11
+
+- Ported dkxce's MIT-licensed Tracker, Bootscreen, Snake, Mines, Reversi
+  and 8 Ball Pool from TDH9Apps commit `4dc737b4`. The games now declare
+  their linked and aligned BSS to the loader. Their bounds apply to code
+  and BSS together. Host checks covered Mines flood fill, Snake board
+  completion, Reversi move selection and Pool arithmetic and rendering.
+- Tracker reserves `0x2B368–0x2B817` for up to 100 points and working
+  state. This leaves Robot 36, SAT PASS and APRS state above it. Tracker
+  screens and all contributed games fit below that range. Larger
+  unrelated modules can overwrite the track. Tracker uses the foreground
+  modem feed and records while its screens are open.
+- APRS Info and Map pass signed 24-bit station coordinates through the
+  eight name bytes after `TRACKER\0` in the existing run-next mailbox.
+  The published far menu matches through the first NUL, preserves the
+  payload and leaves the GPS recorder's spare words alone. APRS restores
+  the previous receive side and speaker before starting Tracker. Tracker
+  consumes the payload once and returns to the originating APRS page.
+- Rebuilt the default RC11 no-modem main package and padded far payload
+  and matched both published artifacts byte for byte. APRS Beacon
+  retained CRC `8105`. The catalog packs all 32 modules in 118,248 bytes
+  of the 126,976-byte resource slot. The contribution adds no resource
+  writes outside the App Manager's existing bundle. On-radio checks
+  are pending.
+
+### Expanded RC11 contributed app catalog
+
+- Added seven games and five tools. Fuse Maze, Blast Grid, Relay Tanks,
+  Shaft Runner, and Stack Shift use original goals, graphics, and levels.
+  Sea Fight and Radio Pool use the Toolbox APRS route and show the
+  callsign and transmit frequency before the user starts a radio game.
+  Link frames are direct and checked against the peer, room, session and
+  sequence. Exiting restores the prior RF side, route and speaker.
+- Waypoints uses two guarded snapshot sectors at `0x3F2000` and
+  `0x3F3000`. It checks game-directory ownership, verifies writes before
+  committing, and keeps the prior snapshot available if a save is
+  interrupted. Its two modules leave room for a 32-byte edit request
+  beneath Tracker's state. Picture Viewer reads Robot 36 images, the
+  boot logo, and compatible older DKXCEPI packs without claiming their
+  flash space. Passlock uses a session PIN in RAM.
+- The starter bundle occupies 118,556 bytes. The full catalog would
+  require 157,881 bytes, above the 126,976-byte slot. The build records
+  the extra modules and their checksums in the starter bundle's
+  manifest. The catalog publisher verifies and groups the downloads,
+  and App Manager checks the selected bundle against the radio limit.
+- The expanded catalog uses the same RC11 firmware and far image.
+  The rebuilt default no-modem pair matches the released files byte
+  for byte. Host tests cover waypoint power cuts and coordinate
+  handoffs, radio link frame validation and route restoration, local
+  games, and PIN handling. Radio and two-device RF checks are pending.
+
+### Original contributed app names
+
+- Restored the original TDH9Apps titles and module names in the RC11
+  catalog and on the radio. App Manager treats each previous name as an
+  update to the same app and removes the previous module when applying
+  the update. Tracker recognizes both TRACKSVR and the previous WAYPOINTS
+  module while the two apps are updated.
+
+### RC11 contributed app corrections
+
+- Tracker Saver reserves a blank bank with a one-bit footer write and verifies
+  the footer before programming the header. The prior snapshot survived all
+  96 simulated byte cuts across an alternate-bank save. An additional 80 cuts
+  covered the first save. Both cases permitted a subsequent save. A pre-update
+  bank containing only a short header prefix offers a confirmed repair.
+  Unrecognized data and game-directory allocations still block writes.
+- Original Tracker Saver records at `0x7FE000` appear under Original Points.
+  The legacy sector is read-only. All 255 records can be browsed, and individual
+  records, including the last one, can be copied to the 254-point journal.
+- Tracker reserves `0x2B298–0x2B817` for its state. The recording clock keeps
+  elapsed seconds across a tick rollover. The point list keeps stable row
+  identities and captures the selected coordinates for Show and Navigate.
+  Navigation uses the satellite app's fixed-point trigonometry for great-circle
+  range and initial bearing. Host tests cover polar and date-line targets,
+  map panning, start time and the APRS → Tracker → Saver return path.
+- APRS searches the full bundle directory. Sea Fight applies a missed shot's
+  turn change on the first successful reply. App Manager preserves the menu
+  position of a renamed app.
+- The rebuilt starter bundle occupies 119,740 bytes. The contributed apps
+  together with APRS and GPS occupy 126,093 of 126,976 bytes. The full catalog
+  would occupy 161,933 bytes. The default RC11 no-modem firmware and far
+  image matched the published pair byte for byte. The updated app catalog's
+  SHA-256 is `35739d13ac75d69a8001832dfc5baaacf90f3923ddb863348959bfeeeaee82fb`.
+  These checks ran on the host. Physical radio and two-radio RF tests are pending.

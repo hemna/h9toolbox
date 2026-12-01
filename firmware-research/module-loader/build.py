@@ -57,6 +57,7 @@ STOCK_DISPATCH = 0x818F0
 STOCK_DISPATCH_PROLOGUE = bytes.fromhex("7f04e292")
 BACK_ACTION_CALL, STOCK_GNSS = 0x81FCA, 0x7E078
 LOAD, SLOT_END = 0x29F00, 0x2BF00
+TRACKER_RAM_START, TRACKER_RAM_END = 0x2B818 - 1408, 0x2B818   # modules/common/nav_target.h
 APRS_BOOT_SITE = 0x88186
 APRS_SERVICE_RAM = 0x29C00
 RESIDENT_RAM = 0x29A00
@@ -237,12 +238,13 @@ def assemble(source: Path, out: Path) -> Path:
 
 
 def link(objs: list[Path], origin: int, entry: str, out: Path, name: str,
-         *, keep: tuple[str, ...] = ()) -> elf.Program:
+         *, keep: tuple[str, ...] = (), allow_bss: bool = False) -> elf.Program:
     script = out / f"{name}.ld"
     script.write_text('OUTPUT_FORMAT("elf32-pi32v2")\nOUTPUT_ARCH(pi32v2)\n'
                       f"ENTRY({entry})\nSECTIONS {{\n    . = 0x{origin:08X};\n"
                       "    .text : { *(.text .text.*) *(.rodata .rodata.*) }\n"
-                      "    /DISCARD/ : { *(.comment) *(.note*) }\n}\n")
+                      + ("    .bss : { *(.bss .bss.* .sbss .sbss.*) }\n" if allow_bss else "")
+                      + "    /DISCARD/ : { *(.comment) *(.note*) }\n}\n")
     path = out / f"{name}.elf"
     state, data = ld.link(ld.parse_args(["--gc-sections", *(f"--undefined={name}" for name in keep),
                                          "-T", str(script), "-o", str(path), *map(str, objs)]))
@@ -250,11 +252,11 @@ def link(objs: list[Path], origin: int, entry: str, out: Path, name: str,
         raise RuntimeError(f"Pi32 linker failed for {name}: {state.errors}")
     path.write_bytes(data)
     program = elf.read(data)
-    # The loader copies .text only and zeroes nothing: globals (even zeroed
-    # ones in .bss) would land past the code, unloaded and unzeroed, possibly
-    # inside the shared state at the top of the slot. Modules use fixed
-    # addresses for state instead.
-    loaded = [s for s in program.sections if s.name.startswith((".data", ".bss", ".sdata", ".sbss")) and s.length]
+    # Normally modules reserve their own fixed state. The contributed games
+    # opt into .bss and declare the whole tail so the loader zeros it.
+    loaded = [s for s in program.sections
+              if s.name.startswith((".data", ".bss", ".sdata", ".sbss")) and s.length
+              and not (allow_bss and s.name == ".bss")]
     if loaded:
         raise ValueError(f"{name}: data/bss sections are not supported: {[(s.name, s.length) for s in loaded]}")
     undefined = sorted({s.name for s in program.symbols if s.name and s.shndx == 0})
@@ -326,13 +328,17 @@ def build_modules(out: Path, toolchain: Path, resident: bool = False, *,
                   flash_shared: bool = False, auto_tx: bool = False,
                   far_menu: bool = False, radio_menu_preview: bool = False,
                   unified_menu: bool = False, quick_change: bool = True,
-                  band_33cm: bool = True) -> tuple[list[dict], bytes | None, bytes | None]:
+                  band_33cm: bool = True, firmware_version: str | None = None) -> tuple[list[dict], bytes | None, bytes | None]:
     if far_menu and not flash_shared:
         raise ValueError("The far menu needs the stable API 5 flash helpers")
     if radio_menu_preview and not far_menu:
         raise ValueError("The radio menu preview needs far-flash placement")
     if unified_menu and (not far_menu or radio_menu_preview):
         raise ValueError("Unified menu requires far flash and excludes the label preview")
+    version = firmware_version_word(firmware_version or (ROOT / "VERSION").read_text().strip())
+    release, candidate = version & 0xFFFFFF, version >> 24
+    contributes_apps = unified_menu and auto_tx and (
+        release > 0x010A or (release == 0x010A and (candidate == 0 or candidate >= 11)))
     common = ROOT / "modules" / "common"
     run([sys.executable, "-I", str(common / "font5x7.py")])
     lib = [assemble(common / "h9lib.s", out), compile_c(common / "gfx.c", out, toolchain)]
@@ -346,10 +352,18 @@ def build_modules(out: Path, toolchain: Path, resident: bool = False, *,
         flags += ("-DH9_FLASH_HELPERS",)
 
     def c_module(name: str, source: Path, *extra: Path, extra_flags: tuple[str, ...] = (),
-                 category: str = "", native: tuple[Path, ...] = ()) -> dict:
+                 category: str = "", native: tuple[Path, ...] = (),
+                 allow_bss: bool = False) -> dict:
         objs = [compile_c(src, out, toolchain, flags=flags + extra_flags) for src in (source, *extra)]
-        prog = link([*objs, *native, *lib], LOAD, entry, out, "mod_" + source.stem)
-        return {"name": name, "body": text_of(prog, LOAD), "bss": 0, "entry": prog.entry - LOAD,
+        prog = link([*objs, *native, *lib], LOAD, entry, out, "mod_" + source.stem, allow_bss=allow_bss)
+        body = text_of(prog, LOAD)
+        bss = 0
+        for section in prog.sections:
+            if section.name == ".bss" and section.length:
+                if section.addr < LOAD + len(body):
+                    raise ValueError(f"{name}: .bss overlaps loaded code")
+                bss = section.addr + section.length - (LOAD + len(body))
+        return {"name": name, "body": body, "bss": bss, "entry": prog.entry - LOAD,
                 **({"category": category} if category else {})}
 
     menu_dir = ROOT / "modules" / "menu"
@@ -414,10 +428,11 @@ def build_modules(out: Path, toolchain: Path, resident: bool = False, *,
     aprs_limit = 0x2BEE0 - 0x5B0 - LOAD            # aprs_core.h APRS_SLOT_BYTES
     core = aprs_dir / "aprs_core.c"
     text = aprs_dir / "aprs_text.c"
+    nav_flags = ("-DH9_TRACKER_NAV",) if contributes_apps else ()
     screens = [c_module("APRS", aprs_dir / "aprs_load.c", core, aprs_dir / "aprs_stored.c"),
                c_module(".APRS LIST", aprs_dir / "aprs_list.c", core),
-               c_module(".APRS INFO", aprs_dir / "aprs_info.c", core, text),
-               c_module("APRS MAP", aprs_dir / "aprs_map.c", core),
+               c_module(".APRS INFO", aprs_dir / "aprs_info.c", core, text, extra_flags=nav_flags),
+               c_module("APRS MAP", aprs_dir / "aprs_map.c", core, extra_flags=nav_flags),
                c_module("APRS MSG", aprs_dir / "aprs_msg.c", core, text),
                c_module("APRS SEND", aprs_dir / "aprs_send.c", aprs_dir / "aprs_core_tx.c", aprs_dir / "aprs_tx.c",
                         aprs_dir / "aprs_edit.c", text, radio_dir / "channel_labels.c",
@@ -503,6 +518,73 @@ def build_modules(out: Path, toolchain: Path, resident: bool = False, *,
     bb_prog = link([game], LOAD, "brick_breaker_after_stock_setup", out, "mod_brick_breaker")
     bb = {"name": "BRICK BREAKER", "body": text_of(bb_prog, LOAD), "bss": 0,
           "entry": symbol(bb_prog, "brick_breaker_after_stock_setup") - LOAD}
+    contributed = []
+    catalog_only = []
+    if contributes_apps:
+        tracker = ROOT / "modules" / "tracker"
+        views = (
+            ("TRACKER", "tracker", ("trk_track", "trk_deg", "trk_menu")),
+            (".TRK FIXED", "fixed", ("trk_deg", "trk_menu")),
+            (".TRK SETUP", "setup", ("trk_track", "trk_menu")),
+            (".TRK RADAR", "radar", ("trk_deg", "trk_view")),
+            (".TRK MAP", "map", ("trk_view",)),
+            (".TRK POINTS", "points", ("trk_track", "trk_menu")),
+        )
+        for name, screen, parts in views:
+            contributed.append(c_module(name, tracker / f"{screen}.c", tracker / "trk_core.c", sat_dir / "orbit.c",
+                                        *(tracker / f"{part}.c" for part in parts)))
+        for name, module, category in (
+            ("BOOTSCREEN", "bootscreen", "tools"),
+            ("SNAKE", "snake", "games"),
+            ("MINESWIPER", "mines", "games"),
+            ("OTHELLO", "reversi", "games"),
+            ("8BALLPOOL", "pool", "games"),
+        ):
+            contributed.append(c_module(name, ROOT / "modules" / module / f"{module}.c",
+                                        category=category, allow_bss=category == "games"))
+        for name, directory, category in (
+            ("BOMBERMAN", "fuse_maze", "games"),
+            ("BOMBERMAN2", "blast_grid", "games"),
+            ("BATTLECITY", "relay_tanks", "games"),
+            ("LOADRUNNER", "shaft_runner", "games"),
+            ("TETRIS", "stack_shift", "games"),
+            ("DKXCEPIC", "picture_viewer", "tools"),
+            ("PASSLOCK", "passlock", "tools"),
+            ("DIAGLOCK", "lock_status", "diagnostics"),
+            ("LOCK RESEARCH", "lock_research", "diagnostics"),
+        ):
+            catalog_only.append(c_module(name, ROOT / "modules" / directory / f"{directory}.c",
+                                         category=category, allow_bss=category == "games"))
+        waypoints = ROOT / "modules" / "waypoints"
+        catalog_only.append(c_module("TRACKSVR", waypoints / "waypoints.c", waypoints / "waypoint_store.c",
+                                     common / "toolbox_settings_pair.c", common / "fix_store.c", category="apps"))
+        catalog_only.append(c_module(".WPT EDIT", waypoints / "waypoint_editor.c", waypoints / "waypoint_store.c",
+                                     common / "toolbox_settings_pair.c"))
+        sea = ROOT / "modules" / "sea_fight"
+        pool = ROOT / "modules" / "radio_pool"
+        radio_link = (sea / "link.c", aprs_dir / "aprs_core_tx.c", aprs_dir / "aprs_tx.c")
+        catalog_only.extend((
+            c_module("SEAFIGHT", sea / "sea_fight.c", sea / "sf_core.c", sea / "sf_cpu.c",
+                     category="games", allow_bss=True),
+            c_module(".SF RADIO", sea / "sf_radio.c", sea / "sf_core.c", *radio_link,
+                     extra_flags=("-DH9_ARCADE_RADIO",), allow_bss=True),
+            c_module("APRSPOOL", pool / "radio_pool.c", pool / "pl_core.c",
+                     category="games", allow_bss=True),
+            c_module(".PL RADIO", pool / "pl_radio.c", pool / "pl_core.c", *radio_link,
+                     extra_flags=("-DH9_ARCADE_RADIO",), allow_bss=True),
+        ))
+        for app in catalog_only:
+            app["catalog_only"] = True
+        for app in (*contributed, *catalog_only):
+            # Multiplayer modules may replace an inactive track, but must
+            # leave the Robot 36, SAT PASS and APRS state above it intact.
+            limit = TRACKER_RAM_START
+            if app["name"] in (".SF RADIO", ".PL RADIO"):
+                limit = TRACKER_RAM_END
+            elif app["name"] in ("TRACKSVR", ".WPT EDIT"):
+                limit -= 32   # waypoint editor draft below Tracker state
+            if len(app["body"]) + app["bss"] > limit - LOAD:
+                raise ValueError(f"{app['name']} overlaps radio state above {limit:#x}")
     # Hardware test for the stub's return-to-radio path (not shipped in the catalog): a
     # one-module bundle whose "menu" returns 0 at once, so holding Back should flash and
     # leave the radio running (older stubs reset here instead).
@@ -510,7 +592,7 @@ def build_modules(out: Path, toolchain: Path, resident: bool = False, *,
     test_bundle = bundle([reset_test])
     parse_bundle(test_bundle)
     (out / "test-ml-reset-bundle.bin").write_bytes(test_bundle)
-    return [menu, bb, *screens, aprs, satpass, satplot, sattrack, satauto, satdata, *sstv, gps, vfo_probe, maze, about], flash, far_menu_body
+    return [menu, bb, *screens, aprs, satpass, satplot, sattrack, satauto, satdata, *sstv, gps, vfo_probe, maze, about, *contributed, *catalog_only], flash, far_menu_body
 
 
 def call_bytes(target: int, site: int) -> bytes:
@@ -1052,14 +1134,15 @@ def build(stock_image: Path, stock_package: Path, toolchain: Path, out: Path,
                                                  flash_shared=flash_shared, auto_tx=auto_tx,
                                                  far_menu=far_menu, radio_menu_preview=radio_menu_preview,
                                                  unified_menu=unified_menu, quick_change=quick_change,
-                                                 band_33cm=band_33cm)
+                                                 band_33cm=band_33cm, firmware_version=firmware_version)
     screen_crc = crc16(next(m["body"] for m in modules if m["name"] == "APRS BEACON")) if resident else None
     firmware = build_firmware(stock, stock_package, out, aprs_mute, disable_morse, dev_kiss, resident, screen_crc,
                               flash=flash, auto_tx=auto_tx, unified_menu=unified_menu,
                               far_menu_body=far_menu_body, ble_native=ble_native, rx_options=rx_options,
                               quick_change=quick_change, band_33cm=band_33cm,
                               firmware_version=firmware_version)
-    data = bundle(modules)
+    starter_modules = [m for m in modules if not m.get("catalog_only")]
+    data = bundle(starter_modules)
     parse_bundle(data)
     coverage_report = None
     if unified_menu:
@@ -1072,10 +1155,14 @@ def build(stock_image: Path, stock_package: Path, toolchain: Path, out: Path,
         (out / "menu_0xEA000_OFFLINE.bin").write_bytes(far_menu_body)
     # One .h9mod per app (a one-module bundle) for the App Manager's "Add module".
     (out / "modules").mkdir(exist_ok=True)
+    catalog_modules = []
     for m in modules[1:]:
         single = bundle([m])
         parse_bundle(single)
-        (out / "modules" / (m["name"].lstrip(".").lower().replace(" ", "_") + ".h9mod")).write_bytes(single)
+        filename = m["name"].lstrip(".").lower().replace(" ", "_") + ".h9mod"
+        (out / "modules" / filename).write_bytes(single)
+        if m.get("catalog_only"):
+            catalog_modules.append({"file": filename, "sha256": sha256(single).hexdigest()})
     manifest = {
         "kind": "h9_toolbox_module_loader_experiment",
         "base": "H9 Toolbox Firmware app 1334a32c (Brick Breaker removed; S2 service kept)",
@@ -1083,9 +1170,11 @@ def build(stock_image: Path, stock_package: Path, toolchain: Path, out: Path,
         "bundle": {"slot_directory": hex(SLOT_DIRECTORY), "data": hex(SLOT_DATA), "bytes": len(data),
                    "sha256": sha256(data).hexdigest(),
                    "modules": [{"name": m["name"], "bytes": len(m["body"]), "entry": hex(m["entry"]),
-                                "crc16": hex(crc16(m["body"]))} for m in modules]},
+                                "crc16": hex(crc16(m["body"]))} for m in starter_modules]},
         "hardware_observation": "Not yet flashed",
     }
+    if catalog_modules:
+        manifest["catalog_modules"] = catalog_modules
     if far_menu_body is not None:
         manifest["far_menu"] = {"flash_offset": hex(FAR_MENU_FLASH), "cpu_address": hex(FAR_MENU_CPU),
                                 "bytes": len(far_menu_body), "sha256": sha256(far_menu_body).hexdigest(),

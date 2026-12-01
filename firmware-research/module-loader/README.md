@@ -57,8 +57,9 @@ checks the CRC in RAM.
 unsigned module_main(const struct h9_api *api, unsigned self);   /* modules/common/h9mod.h */
 ```
 
-- Linked for `0x29F00`; text and read-only data only (no initialised globals
-  yet; the build rejects `.data`/`.bss`). Stack is my_app's task stack.
+- Linked for `0x29F00`. The build rejects initialized globals and normally
+  rejects BSS. The contributed games declare their aligned BSS tail in the
+  bundle so the loader clears it before entry. Stack is my_app's task stack.
 - `api->read(dst, chip_address, length)` is the stock NOR read
   `0x01E4FF22`; `api->bundle` is the bundle's chip address.
 - `modules/common/h9lib.s` gives C the LCD window/write, key scan, delay,
@@ -182,3 +183,9 @@ The modules slot is removed with the uploader's restore (slot *Modules*).
   crt0) and a way for a module to keep state across runs.
 - The site installer (`dist/firmware-update/`) and an upload page for
   modules, once the trial passes.
+
+
+The RC11 starter bundle fits the radio's 124 KiB app slot. Extra catalog
+modules are built into individual downloads and recorded in the build
+manifest with their checksums. App Manager installs a selection from the
+catalog and checks the size before writing.
