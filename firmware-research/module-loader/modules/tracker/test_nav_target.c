@@ -74,14 +74,18 @@ int main(void)
     };
     for (size_t i = 0; i < sizeof waypoints / sizeof waypoints[0]; i++) {
         int32_t lat, lon;
-        nav_target_send_waypoint(request.name, waypoints[i][0], waypoints[i][1]);
+        nav_target_send_waypoint(request.name, waypoints[i][0], waypoints[i][1], 0);
         assert(legacy_menu_matches(&tracker, &request));
         assert(nav_target_take(request.name, &lat, &lon) == NAV_WAYPOINTS);
         assert(lat == waypoints[i][0] && lon == waypoints[i][1]);
         check_empty(&request);
         assert(memcmp(request.spare, recorder, sizeof recorder) == 0);
     }
-    nav_target_send_waypoint(request.name, 90000001, 0);
+    int32_t lat, lon;
+    nav_target_send_waypoint(request.name, -90000000, 180000000, 1);
+    assert(nav_target_take(request.name, &lat, &lon) == NAV_TRACKER_WAYPOINTS);
+    assert(lat == -90000000 && lon == 180000000);
+    nav_target_send_waypoint(request.name, 90000001, 0, 1);
     check_empty(&request);
 
     nav_target_send(request.name, 0, 0, NAV_APRS_MAP);

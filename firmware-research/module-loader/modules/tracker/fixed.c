@@ -3,8 +3,9 @@
  * Back cancel. Back from FIXED returns to NAV TO. */
 #include "trk.h"
 
-static void fixed_label(unsigned i, char *o)
+static void fixed_label(unsigned i, char *o, void *context)
 {
+    (void)context;
     struct trk *s = TRK;
     o = put(o, i ? "LON " : "LAT ");
     if (s->have_target) deg_text(o, i ? s->tlon : s->tlat);
@@ -70,7 +71,7 @@ unsigned module_main(const struct h9_api *api, unsigned self)
     if (!s) return 0;
     unsigned sel = 0;
     for (;;) {
-        int r = menu_run("FIXED", 2, sel, fixed_label);
+        int r = menu_run("FIXED", 2, sel, fixed_label, 0);
         if (r < 0) { trk_run("TRACKER"); return 0; }
         sel = (unsigned)r;
         int32_t lat = s->have_target ? s->tlat : s->lat;

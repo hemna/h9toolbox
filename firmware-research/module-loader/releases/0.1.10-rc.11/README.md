@@ -20,6 +20,11 @@ DKXCEPIC, and the lock tools. Choose which apps to install within
 the 124 KiB app slot. Passlock provides a session PIN. The stock keypad
 lock remains available on the channel screen.
 
+After updating the original Tracker Saver, open **Original Points** to browse
+its saved positions. Select a point, press **Menu**, and choose **Save Point**
+to copy it into the new list. The original sector remains readable, including
+its 255th point.
+
 The host tests cover transmit review, scrolling, and a simulated 70 cm
 beacon. Over-the-air testing on the radio is pending. Run
 `sha256sum -c SHA256SUMS` to verify the release files.

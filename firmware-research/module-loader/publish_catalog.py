@@ -148,13 +148,13 @@ def publish(bundle_path: Path = BUNDLE, out: Path = OUT, *, smartbeacon: bool = 
         if app.pop("optional", False) and app["name"] not in built:
             continue
         if app["id"] == "aprs" and "TRACKER" in built:
-            app["version"] = "1.1"
+            app["version"] = "1.1.1"
             app["controls"] = [
                 *app["controls"],
                 "With Tracker installed, press 6 (NAV) in Station Info or Map to open Tracker's Radar for the selected station with a known position. Press Back from Radar to reach the Tracker menu, then Back to return to APRS.",
             ]
         if app["id"] == "tracker" and "TRACKSVR" in built:
-            app["version"] = "1.1"
+            app["version"] = "1.1.1"
             app["controls"] = [*app["controls"], "Open Tracker Saver from the Tracker menu to save or recall positions."]
         apps.append(app)
 

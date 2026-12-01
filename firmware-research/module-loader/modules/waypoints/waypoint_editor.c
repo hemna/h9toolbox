@@ -1,5 +1,5 @@
 /* Coordinate and name editors for Tracker Saver. The draft is kept in module RAM. */
-#include "waypoint_ui.h"
+#include "waypoint_radio.h"
 #include "../tracker/trk.h"
 
 static int coord_edit(int32_t *value, int longitude)
@@ -113,12 +113,34 @@ static int edit_point(struct waypoint *point)
     }
 }
 
+static int confirm(const char *title)
+{
+    screen(title, "MENU YES     BACK CANCEL");
+    for (;;) {
+        unsigned key = next_key();
+        if (key == H9_KEY_MENU) return 1;
+        if (key == H9_KEY_BACK) return 0;
+    }
+}
+
 unsigned module_main(const struct h9_api *api, unsigned self)
 {
-    (void)api;
     (void)self;
-    if (WP_DRAFT->magic != WP_DRAFT_MAGIC || WP_DRAFT->state != WP_EDITING) return 0;
-    WP_DRAFT->state = edit_point(&WP_DRAFT->point) ? WP_EDIT_SAVE : WP_EDIT_CANCEL;
+    struct waypoint_draft *draft = WP_DRAFT;
+    if (draft->magic != WP_DRAFT_MAGIC || draft->operation > WP_RECOVERING) return 0;
+    static const char *const questions[] = { "DELETE WAYPOINT?", "CLEAR ALL WAYPOINTS?", "RECOVER PARTIAL SAVE?" };
+    int editing = draft->operation == WP_APPEND || draft->operation == WP_REPLACE;
+    if (editing ? edit_point(&draft->point) : confirm(questions[draft->operation - WP_DELETE])) {
+        struct tsp_io io = waypoint_io(api);
+        struct waypoint_db db;
+        enum waypoint_status result = waypoint_open(&db, &io);
+        if (db.generation != draft->generation) result = WP_LOCKED;
+        else if (draft->operation == WP_RECOVERING) result = waypoint_recover(&db);
+        else if (result == WP_OK)
+            result = waypoint_write(&db, (enum waypoint_operation)draft->operation, draft->index, &draft->point);
+        if (result == WP_OK && editing) message(TRACKSVR_TITLE, "POINT SAVED");
+        else outcome(result);
+    }
     request(TRACKSVR_MODULE);
     H9_REQUEST->name[sizeof TRACKSVR_MODULE] = WP_RESUME;
     return 0;

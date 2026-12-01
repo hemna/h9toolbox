@@ -4,7 +4,7 @@
 
 static struct rg_link link;
 static uint8_t sequence, reply_sequence, reply[3];
-static uint8_t have_reply, queued_reply, replay;
+static uint8_t have_reply, queued_reply, reply_sent;
 
 static void fire(void)
 {
@@ -31,7 +31,7 @@ static void take_fire(const struct rg_packet *packet)
     unsigned x = packet->data[0], y = packet->data[1];
     if (x >= N || y >= N) return;
     if (have_reply && packet->sequence == reply_sequence && reply[0] == x && reply[1] == y) {
-        if (!queued_reply) { queued_reply = replay = 1; }
+        queued_reply = 1;
         return;
     }
     if (s->turn || s->pending || queued_reply || !s->myhp || packet->sequence != sequence) return;
@@ -50,7 +50,7 @@ static void take_fire(const struct rg_packet *packet)
     sf_cell(MY_X, x, y, *cell, 2);
     reply_sequence = sequence++;
     have_reply = queued_reply = 1;
-    replay = 0;
+    reply_sent = 0;
 }
 
 static void take_reply(const struct rg_packet *packet)
@@ -85,7 +85,10 @@ static void radio_tick(void)
         return;
     }
     queued_reply = 0;
-    if (!replay) SF->turn = !reply[2];
+    if (!reply_sent) {
+        SF->turn = !reply[2];
+        reply_sent = 1;
+    }
     if (SF->myhp && SF->enhp) {
         sf_board();
         sf_status(SF->turn ? "YOUR SHOT" : "WAIT FOR PEER", COL_CUR);

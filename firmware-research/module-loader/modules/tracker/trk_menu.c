@@ -42,7 +42,7 @@ static void status_line(void)
 
 /* Up / Down move (wrapping), Menu picks, digit 1-9 picks that item
  * (0 = item 10), Back returns MENU_BACK. */
-int menu_run(const char *title, unsigned count, unsigned sel, menu_label_fn label)
+int menu_run(const char *title, unsigned count, unsigned sel, menu_label_fn label, void *context)
 {
     char b[24];
     unsigned top = 0, dirty = 1;
@@ -56,7 +56,7 @@ int menu_run(const char *title, unsigned count, unsigned sel, menu_label_fn labe
             if (sel < top) top = sel;
             if (sel >= top + ROWS) top = sel - ROWS + 1;
             for (unsigned r = 0; r < ROWS && top + r < count; r++) {
-                label(top + r, b);
+                label(top + r, b, context);
                 row(ROW_Y + r * ROW_H, top + r + 1, b, top + r == sel);
             }
             dirty = 0;

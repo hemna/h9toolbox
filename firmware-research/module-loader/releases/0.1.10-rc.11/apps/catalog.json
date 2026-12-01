@@ -389,7 +389,7 @@
    "name": "SEAFIGHT",
    "previousName": "SEA FIGHT",
    "title": "Sea Fight",
-   "version": "1.0",
+   "version": "1.0.1",
    "category": "Games",
    "description": "Play a naval-grid guessing game locally or link with a second radio.",
    "controls": [
@@ -416,16 +416,16 @@
     },
     {
      "name": ".SF RADIO",
-     "bytes": 5721,
+     "bytes": 5719,
      "ram": 6100,
-     "crc16": "2542"
+     "crc16": "cb5f"
     }
    ],
    "file": "sea_fight.h9mod",
-   "bytes": 9324,
+   "bytes": 9322,
    "ram": 6100,
    "crc16": "f305",
-   "sha256": "3f6dd8944df8c556bddf4dc7923be51d9441bb08335a56ca060c504406429791"
+   "sha256": "6d8910a61779a27aead5c27dc089fd18670b1ee623a829b6f4c2eb685831109a"
   },
   {
    "id": "radio_pool",
@@ -475,50 +475,50 @@
    "name": "APRS",
    "title": "APRS",
    "description": "Browse stations and map, send APRS messages, and keep a six-message inbox/outbox across power cycles. Beacon Status shows the resident scheduler.",
-   "version": "1.1",
+   "version": "1.1.1",
    "category": "Radio",
    "modules": [
     {
      "name": "APRS",
-     "bytes": 3426,
-     "ram": 3426,
-     "crc16": "c4ca"
+     "bytes": 3430,
+     "ram": 3430,
+     "crc16": "7586"
     },
     {
      "name": ".APRS LIST",
-     "bytes": 6348,
-     "ram": 6348,
-     "crc16": "216b"
+     "bytes": 6352,
+     "ram": 6352,
+     "crc16": "5314"
     },
     {
      "name": ".APRS INFO",
-     "bytes": 6612,
-     "ram": 6612,
-     "crc16": "9456"
+     "bytes": 6616,
+     "ram": 6616,
+     "crc16": "349b"
     },
     {
      "name": "APRS MAP",
-     "bytes": 6580,
-     "ram": 6580,
-     "crc16": "8ff4"
+     "bytes": 6584,
+     "ram": 6584,
+     "crc16": "3f8f"
     },
     {
      "name": "APRS MSG",
-     "bytes": 6668,
-     "ram": 6668,
-     "crc16": "2ae5"
+     "bytes": 6672,
+     "ram": 6672,
+     "crc16": "6dc9"
     },
     {
      "name": "APRS SEND",
      "bytes": 6692,
      "ram": 6692,
-     "crc16": "216d"
+     "crc16": "f3c8"
     },
     {
      "name": ".APRS STORE",
      "bytes": 3847,
      "ram": 3847,
-     "crc16": "ad93"
+     "crc16": "6d4b"
     },
     {
      "name": "APRS BEACON",
@@ -545,10 +545,10 @@
     ".APRS BG"
    ],
    "file": "aprs.h9mod",
-   "bytes": 41737,
+   "bytes": 41757,
    "ram": 6692,
-   "crc16": "c4ca",
-   "sha256": "1b249966a17466bbc084d9a3c7b6d0420f4f74cc938a90af638d4258ccc333d7"
+   "crc16": "7586",
+   "sha256": "f2285590976524e8974d2be828d8aed716f56b52c0013fec2efdbb0ff7d00b85"
   },
   {
    "id": "sat_pass",
@@ -649,44 +649,44 @@
    "id": "tracker",
    "name": "TRACKER",
    "title": "Tracker",
-   "version": "1.1",
+   "version": "1.1.1",
    "category": "Apps",
    "modules": [
     {
      "name": "TRACKER",
-     "bytes": 4948,
-     "ram": 4948,
-     "crc16": "144e"
+     "bytes": 4852,
+     "ram": 4852,
+     "crc16": "45db"
     },
     {
      "name": ".TRK FIXED",
-     "bytes": 3560,
-     "ram": 3560,
-     "crc16": "aae1"
+     "bytes": 3816,
+     "ram": 3816,
+     "crc16": "6fa6"
     },
     {
      "name": ".TRK SETUP",
-     "bytes": 4024,
-     "ram": 4024,
-     "crc16": "09cc"
+     "bytes": 4772,
+     "ram": 4772,
+     "crc16": "7938"
     },
     {
      "name": ".TRK RADAR",
-     "bytes": 4786,
-     "ram": 4786,
-     "crc16": "37a4"
+     "bytes": 4737,
+     "ram": 4737,
+     "crc16": "a4d2"
     },
     {
      "name": ".TRK MAP",
-     "bytes": 5076,
-     "ram": 5076,
-     "crc16": "0b3e"
+     "bytes": 4969,
+     "ram": 4969,
+     "crc16": "6fc3"
     },
     {
      "name": ".TRK POINTS",
-     "bytes": 4044,
-     "ram": 4044,
-     "crc16": "9d10"
+     "bytes": 4380,
+     "ram": 4380,
+     "crc16": "f345"
     }
    ],
    "summary": "Navigate to coordinates and record a GPS track on the radio.",
@@ -707,10 +707,10 @@
     "licenseFile": "LICENSE.dkxce.md"
    },
    "file": "tracker.h9mod",
-   "bytes": 26438,
-   "ram": 5076,
-   "crc16": "144e",
-   "sha256": "d069525a74d782238b1c51958517c807e1e2cb80eb1d26d112eb2b54d1c1814f"
+   "bytes": 27526,
+   "ram": 4969,
+   "crc16": "45db",
+   "sha256": "e009dae841afe2c9fba4d6a5c8a0cc32320e8c4d142d8eb6061640f9944c9af9"
   },
   {
    "id": "bootscreen",
@@ -773,7 +773,7 @@
    "name": "TRACKSVR",
    "previousName": "WAYPOINTS",
    "title": "Tracker Saver",
-   "version": "1.0",
+   "version": "1.0.1",
    "category": "Tools",
    "description": "Save, browse, and navigate to named waypoints on the radio.",
    "controls": [
@@ -788,25 +788,25 @@
    "modules": [
     {
      "name": "TRACKSVR",
-     "bytes": 5049,
-     "ram": 5049,
-     "crc16": "1341"
+     "bytes": 4937,
+     "ram": 4937,
+     "crc16": "b094"
     },
     {
      "name": ".WPT EDIT",
-     "bytes": 1820,
-     "ram": 1820,
-     "crc16": "de8f"
+     "bytes": 4801,
+     "ram": 4801,
+     "crc16": "5728"
     }
    ],
    "notes": [
-    "Tracker Saver stores up to 254 points separately from the app bundle. Install Tracker to navigate to a waypoint."
+    "Tracker Saver stores up to 254 points separately from the app bundle. Install Tracker to navigate to a waypoint. If you used the original Tracker Saver, open Original Points to browse all 255 legacy slots. Press Menu on a point to copy it into the new list, then choose Save Point. The original list stays on the radio."
    ],
    "file": "waypoints.h9mod",
-   "bytes": 6869,
-   "ram": 5049,
-   "crc16": "1341",
-   "sha256": "af4425db475fedf02eb53f62b4ddc3a198b8d1896ac6b84c5e89174006e67318"
+   "bytes": 9738,
+   "ram": 4937,
+   "crc16": "b094",
+   "sha256": "7af34fef7f08b42f8f98166ccfae5c2d8028c6241477e87a8dbce7fda8c29e5c"
   },
   {
    "id": "picture_viewer",

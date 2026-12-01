@@ -57,7 +57,7 @@ STOCK_DISPATCH = 0x818F0
 STOCK_DISPATCH_PROLOGUE = bytes.fromhex("7f04e292")
 BACK_ACTION_CALL, STOCK_GNSS = 0x81FCA, 0x7E078
 LOAD, SLOT_END = 0x29F00, 0x2BF00
-TRACKER_RAM_START, TRACKER_RAM_END = 0x2B368, 0x2B818   # modules/common/nav_target.h
+TRACKER_RAM_START, TRACKER_RAM_END = 0x2B818 - 1408, 0x2B818   # modules/common/nav_target.h
 APRS_BOOT_SITE = 0x88186
 APRS_SERVICE_RAM = 0x29C00
 RESIDENT_RAM = 0x29A00
@@ -531,7 +531,7 @@ def build_modules(out: Path, toolchain: Path, resident: bool = False, *,
             (".TRK POINTS", "points", ("trk_track", "trk_menu")),
         )
         for name, screen, parts in views:
-            contributed.append(c_module(name, tracker / f"{screen}.c", tracker / "trk_core.c",
+            contributed.append(c_module(name, tracker / f"{screen}.c", tracker / "trk_core.c", sat_dir / "orbit.c",
                                         *(tracker / f"{part}.c" for part in parts)))
         for name, module, category in (
             ("BOOTSCREEN", "bootscreen", "tools"),
@@ -558,7 +558,8 @@ def build_modules(out: Path, toolchain: Path, resident: bool = False, *,
         waypoints = ROOT / "modules" / "waypoints"
         catalog_only.append(c_module("TRACKSVR", waypoints / "waypoints.c", waypoints / "waypoint_store.c",
                                      common / "toolbox_settings_pair.c", common / "fix_store.c", category="apps"))
-        catalog_only.append(c_module(".WPT EDIT", waypoints / "waypoint_editor.c"))
+        catalog_only.append(c_module(".WPT EDIT", waypoints / "waypoint_editor.c", waypoints / "waypoint_store.c",
+                                     common / "toolbox_settings_pair.c"))
         sea = ROOT / "modules" / "sea_fight"
         pool = ROOT / "modules" / "radio_pool"
         radio_link = (sea / "link.c", aprs_dir / "aprs_core_tx.c", aprs_dir / "aprs_tx.c")

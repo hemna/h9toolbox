@@ -8,10 +8,10 @@
 #define TRACKSVR_LEGACY_MODULE "WAYPOINTS"
 #define TRACKSVR_TITLE "TRACKER SAVER"
 #define TRACKER_STATE_TOP 0x2B818u
-#define TRACKER_STATE_BYTES 1200u
+#define TRACKER_STATE_BYTES 1408u
 #define TRACKER_STATE_ADDR (TRACKER_STATE_TOP - TRACKER_STATE_BYTES)
 
-enum { NAV_NONE, NAV_APRS_INFO, NAV_APRS_MAP, NAV_WAYPOINTS };
+enum { NAV_NONE, NAV_APRS_INFO, NAV_APRS_MAP, NAV_WAYPOINTS, NAV_TRACKER_WAYPOINTS };
 enum { NAV_PAYLOAD = sizeof TRACKER_MODULE, NAV_TAG = 0x4E, NAV_WAYPOINT_TAG = 0xA4,
        WAYPOINTS_RETURN_TAG = 'T' };
 
@@ -32,7 +32,7 @@ static inline int nav_module_installed(const struct h9_api *api, const char *nam
 
 /* A signed microdegree pair needs 57 bits when each value is offset by
  * its minimum. The remaining seven bits identify the Waypoints request. */
-static inline void nav_target_send_waypoint(volatile char name[H9_NAME_BYTES], int32_t lat, int32_t lon)
+static inline void nav_target_send_waypoint(volatile char name[H9_NAME_BYTES], int32_t lat, int32_t lon, int from_tracker)
 {
     volatile uint8_t *p = (volatile uint8_t *)name + NAV_PAYLOAD;
     if (lat < -90000000 || lat > 90000000 || lon < -180000000 || lon > 180000000) {
@@ -43,7 +43,7 @@ static inline void nav_target_send_waypoint(volatile char name[H9_NAME_BYTES], i
     for (unsigned i = 0; i < 3; ++i) p[i] = (uint8_t)(la >> (8 * i));
     p[3] = (uint8_t)((la >> 24) | (lo << 4));
     for (unsigned i = 0; i < 3; ++i) p[4 + i] = (uint8_t)(lo >> (4 + 8 * i));
-    p[7] = (uint8_t)(NAV_WAYPOINT_TAG | (lo >> 28));
+    p[7] = (uint8_t)(NAV_WAYPOINT_TAG | (from_tracker ? 2u : 0u) | (lo >> 28));
 }
 
 /* The menu matches a NUL-terminated name, so TRACKER leaves eight bytes in
@@ -71,7 +71,8 @@ static inline unsigned nav_target_take(volatile char name[H9_NAME_BYTES], int32_
     for (unsigned i = 0; i < sizeof tracker; ++i)
         if (name[i] != tracker[i]) return NAV_NONE;
     volatile uint8_t *p = (volatile uint8_t *)name + NAV_PAYLOAD;
-    if ((p[7] & 0xFEu) == NAV_WAYPOINT_TAG) {
+    if ((p[7] & 0xFCu) == NAV_WAYPOINT_TAG) {
+        unsigned source = (p[7] & 2u) ? NAV_TRACKER_WAYPOINTS : NAV_WAYPOINTS;
         uint32_t la = (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)(p[3] & 15u) << 24;
         uint32_t lo = (uint32_t)p[3] >> 4 | (uint32_t)p[4] << 4 | (uint32_t)p[5] << 12 |
                       (uint32_t)p[6] << 20 | (uint32_t)(p[7] & 1u) << 28;
@@ -79,7 +80,7 @@ static inline unsigned nav_target_take(volatile char name[H9_NAME_BYTES], int32_
         if (la > 180000000u || lo > 360000000u) return NAV_NONE;
         *lat = (int32_t)la - 90000000;
         *lon = (int32_t)lo - 180000000;
-        return NAV_WAYPOINTS;
+        return source;
     }
     if (p[7] != NAV_TAG) return NAV_NONE;
     p[7] = 0;

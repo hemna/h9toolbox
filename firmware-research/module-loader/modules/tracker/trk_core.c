@@ -2,6 +2,8 @@
  * math, track recording, keys, text. Track editing and point queries are in
  * trk_track.c, linked only where used. */
 #include "trk.h"
+#include "fix_store.h"
+#include "../satpass/orbit.h"
 
 #define RING ((volatile uint8_t *)0x16634)
 #define RING_WRITE (*(volatile uint16_t *)0x16E34)
@@ -51,92 +53,45 @@ char *dist_label(char *d, uint32_t m)
     return put(d, "KM");
 }
 
-/* ---- trigonometry (Q10, gps.c table) and navigation ---------------------------- */
+/* Project the target unit vector onto the observer's east, north and up axes.
+ * atan2(horizontal, up) is the central angle, including across the date line. */
+static int32_t mul_q30(int32_t a, int32_t b) { return (int32_t)(((int64_t)a * b) >> 30); }
 
-int sin_deg(unsigned a)
+uint32_t nav_range(int32_t lat1, int32_t lon1, int32_t lat2, int32_t lon2, unsigned *bearing)
 {
-    static const uint16_t T[10] = { 0, 178, 350, 512, 658, 784, 887, 962, 1008, 1024 };
-    a %= 360;
-    int neg = a >= 180;
-    a %= 180;
-    if (a > 90) a = 180 - a;
-    unsigned i = a / 10, f = a % 10;
-    int v = (int)T[i] + (i < 9 ? ((int)T[i + 1] - (int)T[i]) * (int)f / 10 : 0);
-    return neg ? -v : v;
-}
-int cos_deg(unsigned a) { return sin_deg(a + 90); }
-static int32_t tan_q10(unsigned d) { return (int32_t)sin_deg(d) * 1024 / cos_deg(d); }
-
-/* atan(num / den) in degrees, 0 <= num <= den, den > 0: 0..45 */
-static unsigned atan_oct(uint32_t num, uint32_t den)
-{
-    while (den >= (1u << 20)) { num >>= 1; den >>= 1; }
-    int32_t r = (int32_t)(num * 1024u / den);
-    unsigned d = 0;
-    while (d < 45 && tan_q10(d + 1) <= r) d++;
-    if (d < 45 && tan_q10(d + 1) - r < r - tan_q10(d)) d++;
-    return d;
-}
-
-/* East / north offset in metres, tangent plane. 0.11132 m per microdegree
- * is 116726 in Q20; 32 x 32 -> 64 multiplies as in fix_store.h. */
-void nav_delta(int32_t lat1, int32_t lon1, int32_t lat2, int32_t lon2, int32_t *dx, int32_t *dy)
-{
-    unsigned alat = (unsigned)(lat1 < 0 ? -lat1 : lat1) / 1000000u;
-    int32_t east = 116726 * cos_deg(alat);
-    *dy = (int32_t)(((int64_t)(lat2 - lat1) * 116726) >> 20);
-    int32_t delta_lon = lon2 - lon1;
-    if (delta_lon > 180000000) delta_lon -= 360000000;
-    if (delta_lon < -180000000) delta_lon += 360000000;
-    *dx = (int32_t)(((int64_t)delta_lon * east) >> 30);
-}
-
-static uint32_t isqrt(uint32_t n)
-{
-    if (!n) return 0;
-    uint32_t x = n, y = x / 2 + 1;
-    while (y < x) { x = y; y = (x + n / x) / 2; }
-    return x;
-}
-
-uint32_t nav_distance(int32_t dx, int32_t dy)
-{
-    uint32_t ax = (uint32_t)(dx < 0 ? -dx : dx), ay = (uint32_t)(dy < 0 ? -dy : dy);
-    if (ax < 32768 && ay < 32768) return isqrt(ax * ax + ay * ay);
-    ax /= 1000;
-    ay /= 1000;
-    return isqrt(ax * ax + ay * ay) * 1000;
-}
-
-/* Compass bearing (0 = north, clockwise) of the offset dx east, dy north. */
-unsigned nav_bearing(int32_t dx, int32_t dy)
-{
-    uint32_t ax = (uint32_t)(dx < 0 ? -dx : dx), ay = (uint32_t)(dy < 0 ? -dy : dy);
-    if (!ax && !ay) return 0;
-    unsigned a = ax <= ay ? atan_oct(ax, ay) : 90 - atan_oct(ay, ax);
-    if (dy >= 0) return dx >= 0 ? a : (360 - a) % 360;
-    return dx >= 0 ? 180 - a : 180 + a;
-}
-
-uint32_t dist_between(int32_t lat1, int32_t lon1, int32_t lat2, int32_t lon2)
-{
-    int32_t dx, dy;
-    nav_delta(lat1, lon1, lat2, lon2, &dx, &dy);
-    return nav_distance(dx, dy);
+    int32_t dlon = lon2 - lon1;
+    if (lat1 == lat2 && (!dlon || dlon == 360000000 || dlon == -360000000 ||
+                        lat1 == 90000000 || lat1 == -90000000)) {
+        if (bearing) *bearing = 0;
+        return 0;
+    }
+    int32_t s1, c1, s2, c2, sd, cd, horizontal;
+    orbit_sincos(fix_bam(lat1), &s1, &c1);
+    orbit_sincos(fix_bam(lat2), &s2, &c2);
+    orbit_sincos(fix_bam(dlon), &sd, &cd);
+    int32_t along = mul_q30(c2, cd);
+    int32_t east = mul_q30(c2, sd);
+    int32_t north = mul_q30(c1, s2) - mul_q30(s1, along);
+    int32_t up = mul_q30(s1, s2) + mul_q30(c1, along);
+    uint32_t az = orbit_atan2(east, north, &horizontal);
+    if (bearing) *bearing = orbit_deg(az);
+    uint32_t arc = orbit_atan2(horizontal, up, 0);
+    if (arc > 0x80000000u) arc = 0u - arc;
+    return (uint32_t)(((uint64_t)arc * 40030174u + 0x80000000u) >> 32);
 }
 
 /* ---- track ------------------------------------------------------------------ */
 
 void trk_drop_oldest(struct trk *s)
 {
-    if (s->count > 1) s->base_dist += dist_between(s->p_lat[0], s->p_lon[0], s->p_lat[1], s->p_lon[1]);
+    if (s->count > 1) s->base_dist += nav_range(s->p_lat[0], s->p_lon[0], s->p_lat[1], s->p_lon[1], 0);
     for (unsigned i = 1; i < s->count; i++) {
         s->p_lat[i - 1] = s->p_lat[i];
         s->p_lon[i - 1] = s->p_lon[i];
         s->p_t[i - 1] = s->p_t[i];
     }
     s->count--;
-    if (s->show >= 0) s->show--;
+    s->dropped++;
 }
 
 /* UTC second of day from the last RMC / GGA time, -1 unknown */
@@ -149,21 +104,24 @@ int32_t trk_utc_now(const struct trk *s)
 
 void trk_track_add(struct trk *s)
 {
-    uint32_t sec = (TICK - s->start_tick) / 100u;
+    /* Keep whole seconds across wraps of the 100 Hz radio clock. */
+    uint32_t advance = (TICK - s->time_tick) / 100u;
+    s->time_tick += advance * 100u;
+    s->elapsed += advance;
+    uint32_t sec = s->elapsed;
     if (s->start_utc < 0 && s->utc[0]) s->start_utc = (trk_utc_now(s) - (int32_t)(sec % 86400u) + 86400) % 86400;
     if (!s->has_start) { s->slat = s->lat; s->slon = s->lon; s->has_start = 1; }
     if (s->count) {
         unsigned n = s->count - 1u, dist_mode = s->step_mode != STEP_TIME;
-        if (sec < s->p_t[n] * 2u + (dist_mode ? DIST_GAP : s->step_time)) return;
-        if (dist_mode && dist_between(s->p_lat[n], s->p_lon[n], s->lat, s->lon) < STEP_M[s->step]) return;
+        if (sec - s->p_t[n] < (unsigned)(dist_mode ? DIST_GAP : s->step_time)) return;
+        if (dist_mode && nav_range(s->p_lat[n], s->p_lon[n], s->lat, s->lon, 0) < STEP_M[s->step]) return;
     } else {
-        s->base_dist = dist_between(s->slat, s->slon, s->lat, s->lon);
+        s->base_dist = nav_range(s->slat, s->slon, s->lat, s->lon, 0);
     }
     while (s->count >= s->cap) trk_drop_oldest(s);
-    sec /= 2;
     s->p_lat[s->count] = s->lat;
     s->p_lon[s->count] = s->lon;
-    s->p_t[s->count] = (uint16_t)(sec > 0xFFFF ? 0xFFFF : sec);
+    s->p_t[s->count] = sec;
     s->count++;
 }
 
@@ -171,11 +129,13 @@ void trk_start(void)
 {
     struct trk *s = TRK;
     s->count = 0;
+    s->dropped = 0;
     s->base_dist = 0;
     s->has_start = 0;
-    s->show = -1;
+    s->show = 0;
     s->cur = 0;
-    s->start_tick = TICK;
+    s->time_tick = TICK;
+    s->elapsed = 0;
     s->start_utc = trk_utc_now(s);
     s->rec = REC_ON;
     if (trk_live()) trk_track_add(s);

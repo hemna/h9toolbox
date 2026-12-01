@@ -2,8 +2,9 @@
  * filter, step time, step mode, clear log). Back returns to TRACKER. */
 #include "trk.h"
 
-static void settings_label(unsigned i, char *o)
+static void settings_label(unsigned i, char *o, void *context)
 {
+    (void)context;
     struct trk *s = TRK;
     if (i == 0) { o = put(o, "STORE PTS "); num(o, s->cap, 1); }
     else if (i == 1) { o = put(o, "STEP DIST "); dist_label(o, STEP_M[s->step]); }
@@ -17,20 +18,23 @@ static const uint16_t CAPS[] = { 40u, 80u, MAX_PTS };
 
 #define CAPS_COUNT ((int)(sizeof CAPS / sizeof CAPS[0]))
 
-static void cap_label(unsigned i, char *o)
+static void cap_label(unsigned i, char *o, void *context)
 {
+    (void)context;
     o = num(o, CAPS[i], 1);
     put(o, TRK->cap == CAPS[i] ? " PTS <" : " PTS");
 }
 
-static void step_label(unsigned i, char *o)
+static void step_label(unsigned i, char *o, void *context)
 {
+    (void)context;
     o = dist_label(o, STEP_M[i]);
     if (TRK->step == i) put(o, " <");
 }
 
-static void mode_label(unsigned i, char *o)
+static void mode_label(unsigned i, char *o, void *context)
 {
+    (void)context;
     o = put(o, i ? "TIME" : "DIST");
     if (TRK->step_mode == i) put(o, " <");
 }
@@ -70,32 +74,67 @@ static void edit_time(struct trk *s)
     }
 }
 
+/* Lines starting with a space are white, the rest yellow headings. */
+static void text_page(const char *title, const char *const *t, unsigned n)
+{
+    gfx_fill(0, 0, H9_WIDTH, H9_HEIGHT, GFX_BLACK);
+    menu_title(title);
+    for (unsigned i = 0; i < n; i++)
+        gfx_text(4, 12 + i * 9, t[i], 26, 1, t[i][0] == ' ' ? GFX_WHITE : GFX_YELLOW, GFX_BLACK);
+    while (!trk_key()) { trk_service(); h9_delay(10); }
+}
+
+static void help(void)
+{
+    static const char *const H[] = {
+        "RADAR", " UP/DN   MAP", " 5       POINTS", " 0       FULL / SPLIT", " *       N-E-S-W/12/36",
+        "MAP", " UP/DN   RADAR", " 5       POINTS", " 0       FULL / SPLIT", " * / #   SCALE -/+",
+        "BOTH", " MENU    REC/PAUSE/RESUME", " BACK    TRACKER MENU" };
+    text_page("HELP", H, sizeof H / sizeof H[0]);
+}
+
+static void about(void)
+{
+    static const char *const A[] = {
+        "TRACKER FOR H9 TOOLBOX",
+        " THANK YOU, DKXCE",
+        " ORIGINAL TRACKER: MIT",
+        " GITHUB.COM/DKXCE/TDH9APPS" };
+    text_page("ABOUT", A, sizeof A / sizeof A[0]);
+}
+
 unsigned module_main(const struct h9_api *api, unsigned self)
 {
     (void)api; (void)self;
     struct trk *s = trk_open();
     if (!s) return 0;
+    if (s->screen == SCR_HELP || s->screen == SCR_ABOUT) {
+        if (s->screen == SCR_HELP) help(); else about();
+        s->screen = SCR_MAIN;
+        trk_run("TRACKER");
+        return 0;
+    }
     if (s->step_time < STEP_TIME_MIN) s->step_time = STEP_TIME_MIN;   /* saved under the old 5 s minimum */
     unsigned sel = 0;
     for (;;) {
-        int r = menu_run("SETTINGS", 6, sel, settings_label);
+        int r = menu_run("SETTINGS", 6, sel, settings_label, 0);
         if (r < 0) { trk_run("TRACKER"); return 0; }
         sel = (unsigned)r;
         if (r == 0) {
             int cur = 0;
             while (cur < CAPS_COUNT && CAPS[cur] < s->cap) cur++;
             if (cur >= CAPS_COUNT) cur = CAPS_COUNT - 1;
-            int c = menu_run("STORE PTS", CAPS_COUNT, cur, cap_label);
+            int c = menu_run("STORE PTS", CAPS_COUNT, cur, cap_label, 0);
             if (c >= 0) trk_set_cap(CAPS[c]);
         } else if (r == 1) {
-            int c = menu_run("STEP DIST", 11, s->step, step_label);
+            int c = menu_run("STEP DIST", 11, s->step, step_label, 0);
             if (c >= 0) s->step = (uint8_t)c;
         } else if (r == 2) {
             s->hdg_filter = (uint8_t)!s->hdg_filter;
         } else if (r == 3) {
             edit_time(s);
         } else if (r == 4) {
-            int c = menu_run("STEP MODE", 2, s->step_mode, mode_label);
+            int c = menu_run("STEP MODE", 2, s->step_mode, mode_label, 0);
             if (c >= 0) s->step_mode = (uint8_t)c;
         } else {
             trk_clear();

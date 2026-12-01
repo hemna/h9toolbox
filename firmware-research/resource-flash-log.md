@@ -6566,3 +6566,30 @@ result yet.**
   update to the same app and removes the previous module when applying
   the update. Tracker recognizes both TRACKSVR and the previous WAYPOINTS
   module while the two apps are updated.
+
+### RC11 contributed app corrections
+
+- Tracker Saver reserves a blank bank with a one-bit footer write and verifies
+  the footer before programming the header. The prior snapshot survived all
+  96 simulated byte cuts across an alternate-bank save. An additional 80 cuts
+  covered the first save. Both cases permitted a subsequent save. A pre-update
+  bank containing only a short header prefix offers a confirmed repair.
+  Unrecognized data and game-directory allocations still block writes.
+- Original Tracker Saver records at `0x7FE000` appear under Original Points.
+  The legacy sector is read-only. All 255 records can be browsed, and individual
+  records, including the last one, can be copied to the 254-point journal.
+- Tracker reserves `0x2B298–0x2B817` for its state. The recording clock keeps
+  elapsed seconds across a tick rollover. The point list keeps stable row
+  identities and captures the selected coordinates for Show and Navigate.
+  Navigation uses the satellite app's fixed-point trigonometry for great-circle
+  range and initial bearing. Host tests cover polar and date-line targets,
+  map panning, start time and the APRS → Tracker → Saver return path.
+- APRS searches the full bundle directory. Sea Fight applies a missed shot's
+  turn change on the first successful reply. App Manager preserves the menu
+  position of a renamed app.
+- The rebuilt starter bundle occupies 119,740 bytes. The contributed apps
+  together with APRS and GPS occupy 126,093 of 126,976 bytes. The full catalog
+  would occupy 161,933 bytes. The default RC11 no-modem firmware and far
+  image matched the published pair byte for byte. The updated app catalog's
+  SHA-256 is `35739d13ac75d69a8001832dfc5baaacf90f3923ddb863348959bfeeeaee82fb`.
+  These checks ran on the host. Physical radio and two-radio RF tests are pending.

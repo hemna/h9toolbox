@@ -9,12 +9,12 @@ enum { ROW_Y = 22, ROW_H = 13, ROWS = 7 };
 
 #define WAYPOINT_EDITOR ".WPT EDIT"
 enum { WP_DRAFT_MAGIC = 0x54505748u, WP_DRAFT_BYTES = 32, WP_RESUME = 'E' };
-enum { WP_EDITING, WP_EDIT_CANCEL, WP_EDIT_SAVE };
+enum { WP_RECOVERING = WP_CLEAR + 1 };
 struct waypoint_draft {
     uint32_t magic, generation;
     struct waypoint point;
     uint16_t index;
-    uint8_t from_tracker, state;
+    uint8_t from_tracker, operation;
 };
 _Static_assert(sizeof(struct waypoint_draft) <= WP_DRAFT_BYTES, "Waypoint draft exceeds reserved RAM");
 #define WP_DRAFT ((struct waypoint_draft *)(TRACKER_STATE_ADDR - WP_DRAFT_BYTES))

@@ -215,7 +215,8 @@ test('RC11 App Manager offers each contributed app and checks the radio capacity
     assert.equal(apps.get(id).name, name);
     assert.notEqual(apps.get(id).previousName, name);
   }
-  assert.equal(apps.get('aprs').version, '1.1');
+  for (const id of ['aprs', 'tracker']) assert.equal(apps.get(id).version, '1.1.1');
+  for (const id of ['waypoints', 'sea_fight']) assert.equal(apps.get(id).version, '1.0.1');
   assert.match(apps.get('aprs').controls.join(' '), /6 \(NAV\)/);
   assert.equal(apps.get('aprs').modules.find(part => part.name === 'APRS BEACON').crc16, '8105');
   assert.match(apps.get('tracker').controls.join(' '), /Open Tracker Saver/);

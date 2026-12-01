@@ -29,14 +29,14 @@ static void dial(const struct trk *s, int cx, unsigned target, uint16_t tcol, un
     if (target != NONE) view_arrow(cx, CY, target, R - 12, tcol);
 }
 
-static void panel(const struct trk *s, int nav, int32_t dx, int32_t dy, int live)
+static void panel(const struct trk *s, unsigned brg, uint32_t metres, int live)
 {
     char b[12];
     int fix = s->have_fix;
     uint16_t pos = live ? GFX_WHITE : GFX_GREY;
-    view_value(0, "DST", nav ? (km_text(b, nav_distance(dx, dy)), b) : 0, GFX_WHITE);
+    view_value(0, "DST", brg != NONE ? (km_text(b, metres), b) : 0, GFX_WHITE);
     view_value(1, "HDG", trk_heading_ok() ? (num(b, s->course, 3), b) : 0, GFX_WHITE);
-    view_value(2, "BRG", nav ? (num(b, nav_bearing(dx, dy), 3), b) : 0, GFX_YELLOW);
+    view_value(2, "BRG", brg != NONE ? (num(b, brg, 3), b) : 0, GFX_YELLOW);
     view_value(3, "SPD", fix ? (fixed(b, (int32_t)(s->spd10 * 1852u / 1000u), 1), b) : 0, GFX_WHITE);
     view_value(4, "LAT", fix ? (deg_text(b, s->lat), b) : 0, pos);
     view_value(5, "LON", fix ? (deg_text(b, s->lon), b) : 0, pos);
@@ -66,10 +66,8 @@ unsigned module_main(const struct h9_api *api, unsigned self)
             char b[24], *d;
             int live = trk_live();
             int cx = s->radar_full ? H9_WIDTH / 2 : 52;
-            int32_t dx = 0, dy = 0;
-            int nav = s->have_fix && s->have_target;
-            if (nav) nav_delta(s->lat, s->lon, s->tlat, s->tlon, &dx, &dy);
-            unsigned brg = nav ? nav_bearing(dx, dy) : NONE;
+            unsigned brg = NONE;
+            uint32_t metres = s->have_fix && s->have_target ? nav_range(s->lat, s->lon, s->tlat, s->tlon, &brg) : 0;
             unsigned course = trk_heading_ok() ? s->course : NONE;
             uint16_t col = live ? GFX_GREEN : GFX_RED;
             if (dirty || brg != shown_t || course != shown_c || col != shown_col) {
@@ -84,7 +82,7 @@ unsigned module_main(const struct h9_api *api, unsigned self)
             d = num(d, s->count, 1);
             put(d, "  ");
             gfx_text(2, 119, b, 17, 1, GFX_WHITE, GFX_BLACK);
-            if (!s->radar_full) panel(s, nav, dx, dy, live);
+            if (!s->radar_full) panel(s, brg, metres, live);
             last = now;
             dirty = 0;
         }

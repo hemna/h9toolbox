@@ -318,7 +318,17 @@ test('updating or removing an app replaces its previous main module name', () =>
   assert.equal(appState(item, installed, installed).status, 'outdated');
   const updated = withApp(installed, parts, null, item);
   assert.equal(appState(item, installed, updated).status, 'updating');
-  assert.deepEqual(updated.map(part => part.name), ['MENU', 'OTHER APP', '.WPT EDIT', 'TRACKSVR']);
+  assert.deepEqual(updated, [MENU, parts[0], other, parts[1]]);
+  assert.deepEqual(withApp([...installed, parts[0]], parts, null, item), [MENU, other, parts[1], parts[0]]);
+  assert.deepEqual(withApp(updated, parts, null, item), updated);
   assert.deepEqual(withoutApp(installed, item), [MENU, other]);
   assert.deepEqual(withoutApp(updated, item), [MENU, other]);
+});
+
+test('updating Mines keeps both numbered game shortcuts', () => {
+  const old = mod('MINES', 160);
+  const current = mod('MINESWIPER', 180);
+  const snake = mod('SNAKE', 100);
+  const item = { name: current.name, previousName: old.name };
+  assert.deepEqual(withApp([MENU, old, snake], [current], null, item), [MENU, current, snake]);
 });

@@ -112,7 +112,12 @@ export function withModules(staged, modules, menu) {
 export function withApp(staged, modules, menu, item) {
   const keep = dataNames(item);
   const mine = new Map((staged ?? []).slice(1).filter(m => keep.has(m.name)).map(m => [m.name, m]));
-  const existing = staged.filter((m, i) => i === 0 || !isRetired(item, m.name));
+  const hasCurrentName = staged.slice(1).some(m => m.name === item.name);
+  const existing = staged.flatMap((m, i) => {
+    if (i === 0 || !isRetired(item, m.name)) return [m];
+    if (m.name === item.previousName && !hasCurrentName) return [modules[0]];
+    return [];
+  });
   return modules.reduce((list, m) => withModule(list, mine.get(m.name) ?? m, menu), existing);
 }
 

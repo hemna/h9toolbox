@@ -1,6 +1,6 @@
 /* TRACKER: the app's visible module. Menus TRACKER and NAV TO (target,
- * track recording), the CURRENT screen, HELP and ABOUT; Settings, Fixed, Radar,
- * Map and Points are the hidden .TRK modules. */
+ * track recording) and the CURRENT screen. The hidden .TRK modules provide
+ * Settings, Help, About, Fixed, Radar, Map and Points. */
 #include "trk.h"
 
 /* Only the main module initializes state. The hidden screens reuse it. */
@@ -13,20 +13,21 @@ static void state_init(void)
     s->magic = TRK_MAGIC;
     s->cap = MAX_PTS;
     s->zoom = 4;
-    s->show = -1;
     s->start_utc = -1;
     s->step_time = 30;
     s->hdg_filter = 1;
 }
 
-static void main_label(unsigned i, char *o)
+static void main_label(unsigned i, char *o, void *context)
 {
+    (void)context;
     static const char *const T[] = { "NAVTO", "RADAR", "MAP", "POINTS", "SETTINGS", "HELP", "ABOUT", TRACKSVR_TITLE };
     put(o, T[i]);
 }
 
-static void navto_label(unsigned i, char *o)
+static void navto_label(unsigned i, char *o, void *context)
 {
+    (void)context;
     static const char *const T[5] = { "FIXED", "CURRENT", "START", "PAUSE", "STOP" };
     put(o, i == 3 && TRK->rec == REC_PAUSED ? "RESUME" : T[i]);
 }
@@ -64,41 +65,12 @@ static void current(struct trk *s)
     trk_msg("<NO FIX>", a, b, 0);
 }
 
-/* Lines starting with a space are white, the rest yellow headings. */
-static void text_page(const char *title, const char *const *t, unsigned n)
-{
-    gfx_fill(0, 0, H9_WIDTH, H9_HEIGHT, GFX_BLACK);
-    menu_title(title);
-    for (unsigned i = 0; i < n; i++)
-        gfx_text(4, 12 + i * 9, t[i], 26, 1, t[i][0] == ' ' ? GFX_WHITE : GFX_YELLOW, GFX_BLACK);
-    while (!trk_key()) { trk_service(); h9_delay(10); }
-}
-
-static void help(void)
-{
-    static const char *const H[] = {
-        "RADAR", " UP/DN   MAP", " 5       POINTS", " 0       FULL / SPLIT", " *       N-E-S-W/12/36",
-        "MAP", " UP/DN   RADAR", " 5       POINTS", " 0       FULL / SPLIT", " * / #   SCALE -/+",
-        "BOTH", " MENU    REC/PAUSE/RESUME", " BACK    TRACKER MENU" };
-    text_page("HELP", H, sizeof H / sizeof H[0]);
-}
-
-static void about(void)
-{
-    static const char *const A[] = {
-        "TRACKER FOR H9 TOOLBOX",
-        " THANK YOU, DKXCE",
-        " ORIGINAL TRACKER: MIT",
-        " GITHUB.COM/DKXCE/TDH9APPS" };
-    text_page("ABOUT", A, sizeof A / sizeof A[0]);
-}
-
-/* 1 when another module was requested */
+/* Return 1 when another module was requested. */
 static int navto(struct trk *s)
 {
     unsigned sel = 0;
     for (;;) {
-        int r = menu_run("NAV TO", 5, sel, navto_label);
+        int r = menu_run("NAV TO", 5, sel, navto_label, 0);
         if (r < 0) return 0;
         sel = (unsigned)r;
         if (r == 0) { s->screen = SCR_NAVTO; trk_run(".TRK FIXED"); return 1; }
@@ -130,12 +102,18 @@ unsigned module_main(const struct h9_api *api, unsigned self)
     int32_t lat, lon;
     unsigned source = nav_target_take(H9_REQUEST->name, &lat, &lon);
     if (source != NAV_NONE) {
-        s->return_to = (uint8_t)source;
+        if (source == NAV_TRACKER_WAYPOINTS) {
+            if (s->return_to != NAV_WAYPOINTS) s->saver_parent = s->return_to + 1u;
+            s->return_to = NAV_WAYPOINTS;
+        } else {
+            s->saver_parent = 0;
+            s->return_to = (uint8_t)source;
+        }
         s->frame_len = s->escape = s->nmea_len = 0;
         s->tlat = lat;
         s->tlon = lon;
         s->have_target = 1;
-        s->show = -1;
+        s->show = 0;
         s->screen = SCR_MAIN;
         trk_run(".TRK RADAR");
         return 0;
@@ -155,23 +133,34 @@ unsigned module_main(const struct h9_api *api, unsigned self)
     }
     unsigned count = saver ? 8u : 7u;
     for (;;) {
-        int r = menu_run("TRACKER", count, s->main_sel, main_label);
+        int r = menu_run("TRACKER", count, s->main_sel, main_label, 0);
         if (r < 0) {
             unsigned page = s->return_to;
             s->return_to = NAV_NONE;
             s->frame_len = s->escape = s->nmea_len = 0;
             if (page == NAV_APRS_MAP) trk_run("APRS MAP");
             else if (page == NAV_APRS_INFO) trk_run(".APRS INFO");
-            else if (page == NAV_WAYPOINTS && saver) trk_run(saver);
+            else if (page == NAV_WAYPOINTS && saver) {
+                trk_run(saver);
+                if (s->saver_parent) {
+                    H9_REQUEST->name[saver_tag] = WAYPOINTS_RETURN_TAG;
+                    s->return_to = s->saver_parent - 1u;
+                    s->saver_parent = 0;
+                }
+            }
             return 0;
         }
         s->main_sel = (uint8_t)r;
         if (r == 0) { if (navto(s)) return 0; }
-        else if (r == 5) help();
-        else if (r == 6) about();
+        else if (r == 5 || r == 6) {
+            s->screen = r == 5 ? SCR_HELP : SCR_ABOUT;
+            trk_run(".TRK SETUP");
+            return 0;
+        }
         else if (r == 7) {
             trk_run(saver);
-            H9_REQUEST->name[saver_tag] = WAYPOINTS_RETURN_TAG;
+            if (s->return_to != NAV_WAYPOINTS || s->saver_parent)
+                H9_REQUEST->name[saver_tag] = WAYPOINTS_RETURN_TAG;
             return 0;
         }
         else {

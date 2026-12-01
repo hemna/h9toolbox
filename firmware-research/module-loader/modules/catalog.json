@@ -247,7 +247,7 @@
       "name": "SEAFIGHT",
       "previousName": "SEA FIGHT",
       "title": "Sea Fight",
-      "version": "1.0",
+      "version": "1.0.1",
       "category": "Games",
       "description": "Play a naval-grid guessing game locally or link with a second radio.",
       "controls": [
@@ -505,7 +505,7 @@
       "name": "TRACKSVR",
       "previousName": "WAYPOINTS",
       "title": "Tracker Saver",
-      "version": "1.0",
+      "version": "1.0.1",
       "category": "Tools",
       "description": "Save, browse, and navigate to named waypoints on the radio.",
       "controls": [
@@ -523,7 +523,7 @@
         ".WPT EDIT"
       ],
       "notes": [
-        "Tracker Saver stores up to 254 points separately from the app bundle. Install Tracker to navigate to a waypoint."
+        "Tracker Saver stores up to 254 points separately from the app bundle. Install Tracker to navigate to a waypoint. If you used the original Tracker Saver, open Original Points to browse all 255 legacy slots. Press Menu on a point to copy it into the new list, then choose Save Point. The original list stays on the radio."
       ]
     },
     {
