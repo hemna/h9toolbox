@@ -262,6 +262,18 @@ test('a shrinking module upload resumes after interruption in the directory or p
   assert.ok(sim.chip.slice(address + replacement.length, address + 5 * SECTOR).every(byte => byte === 0xff));
 });
 
+test('a first modules install retries a partially written directory', async () => {
+  const sim = new SimulatedRadio();
+  const options = { slot: SLOTS.modules, name: 'H9 modules' };
+  const original = pack(1024);
+  sim.failProgramAt = MODULES_DIRECTORY + 32;
+  await assert.rejects(uploadPack(sim.radio, original, options));
+  assert.equal((await readPack(sim.radio, SLOTS.modules)).dir, null);
+  await assert.rejects(uploadPack(sim.radio, pack(1024, 11), options), /did not write/);
+  await uploadPack(sim.radio, original, options);
+  assert.deepEqual((await readPack(sim.radio, SLOTS.modules)).pack, original);
+});
+
 test('a modules directory cannot claim another slot or adopt its data', async () => {
   const sim = new SimulatedRadio();
   const original = pack(284);

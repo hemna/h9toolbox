@@ -426,14 +426,17 @@ export async function uploadPack(radio, pack, { name = 'pack', slot = SLOTS.game
     radio.log(`Resuming "${previous.name}" (${previous.complete ? 'already complete' : 'in progress'}).`);
   }
   let ownership = previous && (same || modules) ? rangesOf(previous, slot) : [];
-  if (modules && !previous && previousPack) {
+  if (modules && !previous && current[0].every((byte, i) => (byte & directory[i]) === directory[i])) {
     // A disconnect may have interrupted the directory rewrite before its
-    // record became valid. Only reclaim it if the app bytes still match the
-    // verified backup from this tab and the header matches a partial write.
-    const snapshot = pad(previousPack);
-    if (sameBytes(current[1].subarray(0, snapshot.length), snapshot) &&
-        current[0].every((byte, i) => (byte & directory[i]) === directory[i])) {
-      ownership = [{ address: slot.directory, length: SECTOR }, { address: regions[1].address, length: snapshot.length }];
+    // record became valid. The payload is still erased for a first install,
+    // or it must match the verified copy from this tab for an update.
+    if (isErased(current[1])) {
+      ownership = [{ address: slot.directory, length: SECTOR }];
+    } else if (previousPack) {
+      const snapshot = pad(previousPack);
+      if (sameBytes(current[1].subarray(0, snapshot.length), snapshot)) {
+        ownership = [{ address: slot.directory, length: SECTOR }, { address: regions[1].address, length: snapshot.length }];
+      }
     }
   }
   const owned = address => ownership.some(r => address >= r.address && address < r.address + r.length);

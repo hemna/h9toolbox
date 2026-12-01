@@ -6459,7 +6459,8 @@ result yet.**
   The uploader verifies the payload and the erased tail before writing
   `H9DATA-COMPLETE`. A retry from the same App Manager tab checks that the
   old payload still matches its verified copy if the directory rewrite
-  stopped before the header was valid.
+  stopped before the header was valid. On a first upload, a matching
+  partial header can be rewritten while the target payload is still erased.
 - Offline tests cover a single-sector body change, a stale completion
   marker, interruption during the directory and data writes, and rejection
   of directory claims that point into the music slot. A simulated USB-C

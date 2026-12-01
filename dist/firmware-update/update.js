@@ -60,10 +60,16 @@ const usePackagedRelease = useRc || useLegacyDevBuild;
 const previewBuild = selectCombinedBuild();
 const packagedBuild = useRc ? previewBuild : legacyDevBuild;
 const release = usePackagedRelease ? packagedBuild : BUILD;
+const quickAndModem = { quickControls: true, band33cm: false, includeModem: true };
 const presetOptions = {
   full: { quickControls: true, band33cm: allow33cm, includeModem: true },
-  standard: { quickControls: true, band33cm: false, includeModem: true },
-  essentials: { quickControls: false, band33cm: false, includeModem: false },
+  ...(featureRelease ? {
+    ham: quickAndModem,
+    gmrs: { quickControls: true, band33cm: false, includeModem: false },
+  } : {
+    standard: quickAndModem,
+    essentials: { quickControls: false, band33cm: false, includeModem: false },
+  }),
 };
 const featureControls = ['quickControls', 'band33cm', 'includeModem'].map($);
 
@@ -80,7 +86,7 @@ function refreshFeatureCounts() {
     availableCount += options.length;
   }
   if (!useRc) return;
-  for (const count of $('buildProfiles').querySelectorAll('[data-preset-count]')) {
+  for (const count of $('buildProfiles').querySelectorAll('.preset-card:not([hidden]) [data-preset-count]')) {
     const options = presetOptions[count.dataset.presetCount];
     const total = options ? coreCount + Object.values(options).filter(Boolean).length : featureCount;
     count.textContent = `${total} of ${availableCount} features`;
@@ -106,7 +112,11 @@ if (useRc) {
   $('packetFeatures').open = false;
   $('coreChannelControls').hidden = !featureRelease;
   $('band33cm').closest('label').hidden = !allow33cm;
-  $('standardBuildOption').hidden = !allow33cm;
+  $('standardBuildOption').hidden = Boolean(featureRelease) || !allow33cm;
+  $('essentialsBuildOption').hidden = Boolean(featureRelease);
+  $('hamBuildOption').hidden = !featureRelease;
+  $('gmrsBuildOption').hidden = !featureRelease;
+  $('operatingModeHint').hidden = !featureRelease;
   if (allow33cm) {
     $('fullBuildDescription').textContent = 'Includes experimental 33 cm controls';
     if (!featureRelease) $('band33cmDescription').textContent += ' Requires Quick Change.';

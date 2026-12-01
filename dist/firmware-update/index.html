@@ -98,9 +98,12 @@
               <div class="preset-grid">
                 <label class="preset-card"><input type="radio" name="buildPreset" id="fullBuild" value="full"><span class="preset-name">Full</span><small id="fullBuildDescription">All available features</small><span class="preset-count" data-preset-count="full"></span></label>
                 <label class="preset-card" id="standardBuildOption" hidden><input type="radio" name="buildPreset" id="standardBuild" value="standard"><span class="preset-name">Standard</span><small>Quick Change and the APRS modem updater</small><span class="preset-count" data-preset-count="standard"></span></label>
-                <label class="preset-card"><input type="radio" name="buildPreset" id="essentialsBuild" value="essentials"><span class="preset-name">Essentials</span><small>Core Toolbox features</small><span class="preset-count" data-preset-count="essentials"></span></label>
+                <label class="preset-card" id="essentialsBuildOption"><input type="radio" name="buildPreset" id="essentialsBuild" value="essentials"><span class="preset-name">Essentials</span><small>Core Toolbox features</small><span class="preset-count" data-preset-count="essentials"></span></label>
+                <label class="preset-card" id="hamBuildOption" hidden><input type="radio" name="buildPreset" id="hamBuild" value="ham"><span class="preset-name">Ham</span><small>Quick Change and the APRS modem updater</small><span class="preset-count" data-preset-count="ham"></span></label>
+                <label class="preset-card" id="gmrsBuildOption" hidden><input type="radio" name="buildPreset" id="gmrsBuild" value="gmrs"><span class="preset-name">GMRS</span><small>Quick Change</small><span class="preset-count" data-preset-count="gmrs"></span></label>
                 <label class="preset-card"><input type="radio" name="buildPreset" id="customBuild" value="custom"><span class="preset-name">Custom</span><small>Your feature selection</small><span class="preset-count" data-preset-count="custom"></span></label>
               </div>
+              <small id="operatingModeHint" hidden>Set HAM, GMRS, or Normal operating mode on the radio.</small>
             </fieldset>
             <fieldset class="firmware-features" id="firmwareFeatures">
               <legend>Features</legend>
@@ -242,6 +245,6 @@
     </main>
     <footer><div class="footer-links">H9 Toolbox <span>Independent, experimental software · <a href="https://github.com/melidosian/h9toolbox">Source on GitHub</a></span></div><p class="ai-disclosure"><strong>AI disclosure:</strong> H9 Toolbox was entirely and responsibly AI generated under human direction. The full browser install and restore flow has been tested on one TD-H9 from macOS.</p></footer>
   </div>
-  <script type="module" src="./update.js?v=20261201presets"></script>
+  <script type="module" src="./update.js?v=20261201modepresets"></script>
 </body>
 </html>
