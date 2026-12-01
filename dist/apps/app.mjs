@@ -5,8 +5,8 @@ import { MissingResourceServiceError, crc16 } from '../boot-logo/resource.mjs?v=
 import { availableBandVersions } from '../firmware-update/combined-builds.mjs?v=20261201rc10';
 import { connectBluetooth, connectUsb } from '../boot-logo/radio.mjs?v=20261127status';
 import { mountLogoTool } from '../boot-logo/logo-tool.mjs?v=usb3';
-import { SLOTS, readPack, restore, uploadPack } from '../doom/upload.mjs?v=20261201rc10';
-import { CHIP_SLOT, buildBundle, checkModule, parseBundle, usage } from './bundle.mjs?v=am3';
+import { PackChecksumError, SLOTS, readPack, restore, uploadPack } from '../doom/upload.mjs?v=20261201apps';
+import { buildBundle, checkModule, parseBundle, usage } from './bundle.mjs?v=am4';
 import { describeChanges } from './changes.mjs?v=am3';
 import { appState, fetchApp, loadCatalog, menuState, partsOf, selectAppCatalog, withApp, withModule, withModules, withUpdatedMenu, withoutApp } from './catalog.mjs?v=am6';
 import { mountInfo } from './info.mjs?v=am5';
@@ -18,6 +18,9 @@ const BUNDLE_NAME = 'H9 modules';
 let session = null, busy = false, connecting = false, logoBusy = false;
 let logoTool = null;    // the Boot logo section (boot-logo/logo-tool.mjs) on this page's link
 let installed = null;   // modules on the radio (null: not read / none)
+let installedPack;
+let retryPack;
+let hasUpload = false;
 let staged = [];        // the list "Write to radio" will install
 let catalog = null;     // catalog/catalog.json
 const catalogs = { classic: null, bench: null };
@@ -136,7 +139,7 @@ function render() {
   $('reload').disabled = busy || !connected;
   $('apply').disabled = busy || !connected || !staged.length || !changes.any || Boolean(buildError);
   $('discard').disabled = busy || !changes.any;
-  $('removeAll').disabled = busy || !connected || !installed;
+  $('removeAll').disabled = busy || !connected || !hasUpload;
   $('exportBundle').disabled = !staged.length || Boolean(buildError);
   $('addButton').disabled = busy || (!staged.length && !catalog);
   $('bundleButton').disabled = busy;
@@ -272,21 +275,37 @@ async function readRadio() {
   const opened = session;
   await refreshCatalog();
   $('progressText').textContent = 'Reading the modules slot…';
-  const { dir, pack } = await readPack(opened.radio, SLOTS.modules, progress(performance.now()));
+  let dir, pack;
+  try {
+    ({ dir, pack } = await readPack(opened.radio, SLOTS.modules, progress(performance.now())));
+    hasUpload = Boolean(dir);
+  } catch (error) {
+    if (!(error instanceof PackChecksumError)) throw error;
+    hasUpload = true;
+    log(`${error.message} Write a saved bundle or select apps to repair the upload.`, 'error');
+  }
   if (!pack) {
     installed = null;
+    installedPack = undefined;
     pickCatalog();
-    if (dir) log(`The modules slot holds an unfinished upload ("${dir.name}"); writing will replace it.`, 'error');
-    else log('The modules slot is empty.');
+    if (dir) log(`The modules slot holds an unfinished upload ("${dir.name}"). Write your staged apps to finish.`, 'error');
+    else if (!hasUpload) log(retryPack ? 'Write your staged apps to retry the interrupted update.' : 'The modules slot is empty.');
     $('progressText').textContent = 'Idle.';
     return;
   }
-  installed = parseBundle(pack);
-  staged = installed.map(m => ({ ...m }));
-  pickCatalog();
+  setInstalledPack(pack);
   log(`Read ${installed.length} module(s), ${pack.length.toLocaleString()} bytes: ${installed.map(m => m.name).join(', ')}.`);
   reportUpdates();
   $('progressText').textContent = 'Idle.';
+}
+
+function setInstalledPack(pack) {
+  installed = parseBundle(pack);
+  installedPack = pack;
+  retryPack = undefined;
+  hasUpload = true;
+  staged = installed.map(m => ({ ...m }));
+  pickCatalog();
 }
 
 async function applyPreviewBundle(opened) {
@@ -406,13 +425,19 @@ $('exportBundle').addEventListener('click', () => {
 
 $('discard').addEventListener('click', () => { staged = installed ? installed.map(m => ({ ...m })) : []; pickCatalog(); log('Changes discarded.'); render(); });
 async function writeBundle() {
-  const bundle = buildBundle(staged);
-  if (bundle.length > CHIP_SLOT) throw new Error('The bundle does not fit the modules slot.');
+  const opened = session;
+  const previousPack = installedPack ?? retryPack;
+  const bundle = buildBundle(staged, previousPack);
+  retryPack = previousPack;
   $('result').textContent = '';
-  const manifest = await uploadPack(session.radio, bundle, { name: BUNDLE_NAME, slot: SLOTS.modules, onProgress: progress(performance.now()) });
-  $('result').innerHTML = `<span class="ok">Written and verified.</span> ${manifest.bytes.toLocaleString()} bytes, ${manifest.sectorsWritten} sector(s), ${manifest.totalSeconds.toFixed(0)} s. ${usePreviewCatalog ? 'Press Menu on the radio to open Toolbox.' : 'Hold Back on the radio for the menu.'}`;
+  const manifest = await uploadPack(opened.radio, bundle, {
+    name: BUNDLE_NAME, slot: SLOTS.modules, previousPack, onProgress: progress(performance.now()),
+  });
+  if (session !== opened) return;
+  setInstalledPack(bundle);
+  const sectors = manifest.sectorsWritten;
+  $('result').innerHTML = `<span class="ok">Upload verified.</span> ${sectors} flash ${sectors === 1 ? 'sector' : 'sectors'} updated in ${manifest.totalSeconds.toFixed(0)} s. ${usePreviewCatalog ? 'Press Menu on the radio to open Toolbox.' : 'Hold Back on the radio for the menu.'}`;
   log(`Bundle written: ${staged.map(m => m.name).join(', ')} (${manifest.bytes} bytes).`);
-  await readRadio();
 }
 $('apply').addEventListener('click', () => run(writeBundle));
 $('removeAll').addEventListener('click', () => run(async () => {
@@ -420,6 +445,9 @@ $('removeAll').addEventListener('click', () => run(async () => {
   $('result').textContent = result.note ?? `Removed: ${result.erased} sector(s) erased and read back as erased. Holding Back now does nothing.`;
   log($('result').textContent);
   installed = null;
+  installedPack = undefined;
+  retryPack = undefined;
+  hasUpload = false;
   staged = [];
   pickCatalog();
 }));

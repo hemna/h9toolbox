@@ -57,14 +57,68 @@ export function layout(modules) {
     bytes: offset + (hasMetadata ? MENU_METADATA.length + modules.length : 0) };
 }
 
-export function buildBundle(modules) {
+// Keep installed bodies in place where possible so a small app update does
+// not shift the remaining bytes across flash sectors.
+function layoutUpdate(modules, previousPack, compact) {
+  if (!(previousPack instanceof Uint8Array) || previousPack.length > CHIP_SLOT) return compact;
+  let previous;
+  try { previous = parseBundle(previousPack); }
+  catch { return compact; }
+  const view = new DataView(previousPack.buffer, previousPack.byteOffset, previousPack.byteLength);
+  const oldTableEnd = HEADER + ENTRY * previous.length;
+  const old = new Map(previous.map((module, i) => [module.name, {
+    body: module.body, offset: view.getUint32(HEADER + ENTRY * i + NAME_BYTES, true),
+  }]));
+  if (old.size !== previous.length || new Set(modules.map(module => module.name)).size !== modules.length) return compact;
+
+  const tableEnd = HEADER + ENTRY * modules.length;
+  const trailerBytes = compact.bytes - compact.metadataAt;
+  const free = [{ start: tableEnd, end: CHIP_SLOT - trailerBytes }];
+  const offsets = new Array(modules.length);
+  let metadataAt = tableEnd;
+
+  function place(index, start) {
+    const end = start + modules[index].body.length;
+    const gapIndex = free.findIndex(gap => start >= gap.start && end <= gap.end);
+    if (gapIndex < 0) return;
+    const gap = free[gapIndex];
+    const remaining = [];
+    if (gap.start < start) remaining.push({ start: gap.start, end: start });
+    if (end < gap.end) remaining.push({ start: end, end: gap.end });
+    free.splice(gapIndex, 1, ...remaining);
+    offsets[index] = start;
+    metadataAt = Math.max(metadataAt, end);
+  }
+
+  // Give unchanged modules priority when an updated module has grown into
+  // the next module's former space.
+  for (const keepUnchanged of [true, false]) {
+    for (const [index, module] of modules.entries()) {
+      const prior = old.get(module.name);
+      if (!prior || prior.offset < oldTableEnd || prior.offset % 4 || offsets[index] !== undefined) continue;
+      const unchanged = prior.body.length === module.body.length && prior.body.every((byte, i) => byte === module.body[i]);
+      if (unchanged === keepUnchanged) place(index, prior.offset);
+    }
+  }
+
+  for (const [index, module] of modules.entries()) {
+    if (offsets[index] !== undefined) continue;
+    const gap = free.find(({ start, end }) => ((start + 3) & ~3) + module.body.length <= end);
+    if (!gap) return compact;
+    place(index, (gap.start + 3) & ~3);
+  }
+  return { offsets, metadataAt, bytes: metadataAt + trailerBytes };
+}
+
+export function buildBundle(modules, previousPack) {
   if (modules.length < 1 || modules.length > MAX_MODULES) throw new Error(`A bundle holds 1-${MAX_MODULES} modules.`);
   for (const m of modules) {
     const { errors } = checkModule(m);
     if (errors.length) throw new Error(`${m.name || 'module'}: ${errors.join('; ')}`);
   }
-  const { offsets, metadataAt, bytes } = layout(modules);
-  if (bytes > CHIP_SLOT) throw new Error(`The bundle (${bytes.toLocaleString()} bytes) is larger than the ${CHIP_SLOT.toLocaleString()}-byte modules slot.`);
+  const compact = layout(modules);
+  if (compact.bytes > CHIP_SLOT) throw new Error(`The bundle (${compact.bytes.toLocaleString()} bytes) is larger than the ${CHIP_SLOT.toLocaleString()}-byte modules slot.`);
+  const { offsets, metadataAt, bytes } = layoutUpdate(modules, previousPack, compact);
   const out = new Uint8Array(bytes).fill(0xff);
   const view = new DataView(out.buffer);
   out.set(text.encode(MAGIC), 0);

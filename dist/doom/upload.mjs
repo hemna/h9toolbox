@@ -69,6 +69,10 @@ export const MAGIC = 'H9DATA01';
 export const COMPLETE = 'H9DATA-COMPLETE';
 export const COMPLETE_OFFSET = SECTOR - BLOCK;
 const NAME_BYTES = 32;
+// The radio ignores this part of the directory. During a shrinking module
+// upload it records how much of the previous bundle still belongs to us.
+const RETIRED_OFFSET = 96;
+const RETIRED_MAGIC = 0x58453948; // H9EX
 
 const hex = value => `0x${value.toString(16)}`;
 const isErased = bytes => bytes.every(byte => byte === 0xff);
@@ -149,6 +153,20 @@ function writableDirectory(sector) {
   return null;
 }
 
+function modulesDirectory(sector) {
+  const slot = SLOTS.modules;
+  const dir = parseDirectory(sector, slot.areas);
+  if (!dir || dir.length < 1 || dir.segments[0].address !== slot.areas[0].start ||
+      dir.segments[0].length !== dir.length) return null;
+  const view = new DataView(sector.buffer, sector.byteOffset, sector.byteLength);
+  if (dir.complete || isErased(sector.subarray(RETIRED_OFFSET, RETIRED_OFFSET + 10))) return dir;
+  const extent = view.getUint32(RETIRED_OFFSET + 4, true);
+  if (view.getUint32(RETIRED_OFFSET, true) !== RETIRED_MAGIC ||
+      view.getUint16(RETIRED_OFFSET + 8, true) !== crc16(sector.subarray(0, RETIRED_OFFSET + 8)) ||
+      extent % SECTOR || extent < dir.length || !inAreas(dir.segments[0].address, dir.segments[0].address + extent, slot.areas)) return null;
+  return { ...dir, extent };
+}
+
 // Sector actions to turn `current` into `next` at chip `address` (whole
 // sectors). `owned(address)` says whether existing data there belongs to a
 // previous upload and may be erased.
@@ -177,6 +195,11 @@ const pad = bytes => {
   return out;
 };
 
+async function eraseSector(radio, entry) {
+  await radio.sendWrite(controlFrame(OP.erase, entry.address, entry.oldCrc));
+  await radio.expectWrite(entry.address, `Erase ${hex(entry.address)}`, state => state.crc === ERASED_CRC);
+}
+
 // Erase and program the planned sectors (the S2 service verifies each block
 // and refuses everything after a failure; its status is checked every 16
 // blocks and at each sector's end). Returns bytes programmed.
@@ -186,10 +209,7 @@ async function writePlan(radio, plan, next, onSector) {
   for (const entry of plan) {
     radio.checkStop();
     const label = hex(entry.address);
-    if (entry.erase) {
-      await radio.sendWrite(controlFrame(OP.erase, entry.address, entry.oldCrc));
-      await radio.expectWrite(entry.address, `Erase ${label}`, state => state.crc === ERASED_CRC);
-    }
+    if (entry.erase) await eraseSector(radio, entry);
     if (entry.program) {
       const data = next.subarray(entry.offset, entry.offset + SECTOR);
       await radio.sendWrite(controlFrame(OP.program, entry.address));
@@ -268,16 +288,19 @@ export async function readDirectory(radio, slot) {
 // What a slot holds: { dir, pack }. `dir` is null for an empty or unreadable
 // directory; `pack` is null unless the upload is complete and its bytes read
 // back with the directory's SHA-256.
+export class PackChecksumError extends Error {}
+
 export async function readPack(radio, slot, onProgress = () => {}) {
   const sector = await readDirectory(radio, slot);
-  const dir = parseDirectory(sector, slot.directory === DIRECTORY ? LEGACY_AREAS : AREAS);
+  const dir = slot === SLOTS.modules ? modulesDirectory(sector)
+    : parseDirectory(sector, slot.directory === DIRECTORY ? LEGACY_AREAS : AREAS);
   if (!dir?.complete) return { dir, pack: null };
   const parts = await readRanges(radio, dir.segments.map(s => ({ address: s.address, length: Math.ceil(s.length / BLOCK) * BLOCK })),
     onProgress);
   const pack = new Uint8Array(dir.length);
   let offset = 0;
   dir.segments.forEach((s, i) => { pack.set(parts[i].subarray(0, s.length), offset); offset += s.length; });
-  if (!sameBytes(await sha256(pack), dir.sha256)) throw new Error(`The ${slot.name} slot did not read back with its recorded SHA-256.`);
+  if (!sameBytes(await sha256(pack), dir.sha256)) throw new PackChecksumError(`The ${slot.name} slot did not read back with its recorded SHA-256.`);
   return { dir, pack };
 }
 
@@ -300,7 +323,8 @@ function logWriteTimes(radio, address) {
 }
 
 const sameBytes = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
-const rangesOf = (dir, slot) => [...dir.segments.map(s => ({ address: s.address, length: Math.ceil(s.length / SECTOR) * SECTOR })),
+const sectorLength = length => Math.ceil(length / SECTOR) * SECTOR;
+const rangesOf = (dir, slot) => [...dir.segments.map(s => ({ address: s.address, length: dir.extent ?? sectorLength(s.length) })),
   { address: slot.directory, length: SECTOR }];
 
 async function programBlock(radio, address, block) {
@@ -310,9 +334,37 @@ async function programBlock(radio, address, block) {
   await radio.expectWrite(address, `Program ${hex(address)}`, state => state.pointer === address + BLOCK && !state.programming);
 }
 
+async function writeModuleDirectory(radio, entry, sector) {
+  radio.checkStop();
+  if (entry.erase) await eraseSector(radio, entry);
+
+  async function writeHeaderPart(offset, end) {
+    const address = entry.address + offset;
+    await radio.sendWrite(controlFrame(OP.program, address));
+    try {
+      await radio.expectWrite(address, `Begin ${hex(address)}`, state => state.programming && state.pointer === address);
+      for (let i = offset; i < end; i += BLOCK) {
+        await radio.sendWrite(dataFrame(sector.subarray(i, i + BLOCK)));
+        await radio.expectWrite(address, `Program ${hex(entry.address + i)}`,
+          state => state.programming && state.pointer === entry.address + i + BLOCK);
+      }
+    } finally {
+      await radio.sendWrite(controlFrame(OP.disarm));
+    }
+  }
+
+  // Record retired sectors before the CRC-bearing header can become valid.
+  const end = RETIRED_OFFSET + BLOCK;
+  const hasRetired = !isErased(sector.subarray(RETIRED_OFFSET, end));
+  if (hasRetired) await writeHeaderPart(RETIRED_OFFSET, end);
+  await writeHeaderPart(0, RETIRED_OFFSET);
+  return hasRetired ? end : RETIRED_OFFSET;
+}
+
 // Upload `pack` (Uint8Array). onProgress(fraction, phase, bytesPerSecond).
 // Returns a manifest for the record.
-export async function uploadPack(radio, pack, { name = 'pack', slot = SLOTS.game, onProgress = () => {}, now = () => Date.now() } = {}) {
+export async function uploadPack(radio, pack, { name = 'pack', slot = SLOTS.game, previousPack,
+  onProgress = () => {}, now = () => Date.now() } = {}) {
   const { sector: directory, segments } = await buildDirectory(pack, name, slot);
   const digest = await sha256(pack);
   const regions = [{ area: `${slot.name} directory`, address: slot.directory, length: SECTOR },
@@ -325,11 +377,14 @@ export async function uploadPack(radio, pack, { name = 'pack', slot = SLOTS.game
     return part;
   });
   const started = now();
+  const modules = slot === SLOTS.modules;
+  const parse = modules ? modulesDirectory : writableDirectory;
   // Already there? The directory alone says so: COMPLETE is written only after
   // the whole upload read back correctly. One sector instead of the whole
   // target (about 17 minutes for the 1 MB game pack at upload mode's rate).
-  const already = writableDirectory(await readDirectory(radio, slot));
-  if (already?.complete && already.length === pack.length && sameBytes(already.sha256, digest)) {
+  const header = await readDirectory(radio, slot);
+  const already = parse(header);
+  if (!modules && already?.complete && already.length === pack.length && sameBytes(already.sha256, digest)) {
     radio.log(`"${already.name}" is already on the radio and complete; nothing to upload.`);
     onProgress(1, 'Already on the radio');
     return {
@@ -340,36 +395,77 @@ export async function uploadPack(radio, pack, { name = 'pack', slot = SLOTS.game
       totalSeconds: (now() - started) / 1000, verified: true, complete: true, alreadyComplete: true,
     };
   }
+  if (modules) {
+    // Claim the old extent in the new incomplete directory before changing
+    // any of its sectors. This also keeps the old tail restorable on retry.
+    const formerSize = already?.extent ?? sectorLength(already?.length ?? previousPack?.length ?? 0);
+    if (formerSize > slot.areas[0].end - slot.areas[0].start) throw new Error('The previous app bundle exceeds the modules slot.');
+    if (formerSize > regions[1].length) {
+      regions[1].length = formerSize;
+      targets[1] = new Uint8Array(formerSize).fill(0xff);
+      targets[1].set(pack);
+      const view = new DataView(directory.buffer);
+      view.setUint32(RETIRED_OFFSET, RETIRED_MAGIC, true);
+      view.setUint32(RETIRED_OFFSET + 4, formerSize, true);
+      view.setUint16(RETIRED_OFFSET + 8, crc16(directory.subarray(0, RETIRED_OFFSET + 8)), true);
+    }
+  }
   radio.log(`Reading ${regions.reduce((s, r) => s + r.length, 0).toLocaleString()} bytes to check the target sectors.`);
   let current = await readRanges(radio, regions, f => onProgress(0.2 * f, 'Checking target sectors'));
-  const previous = writableDirectory(current[0]);
+  const previous = parse(current[0]);
   const same = previous && previous.length === pack.length && sameBytes(previous.sha256, digest);
-  if (previous && !same) {
+  if (modules && (!sameBytes(header.subarray(0, 128), current[0].subarray(0, 128)) ||
+      !sameBytes(header.subarray(COMPLETE_OFFSET), current[0].subarray(COMPLETE_OFFSET)))) {
+    throw new Error('The modules directory changed while preparing the update. Read the radio again.');
+  }
+  if (previous && !same && !modules) {
     radio.log(`Replacing the previous upload "${previous.name}": erasing its ${previous.segments.length} range(s) first.`);
     await restore(radio, { slot, onProgress: f => onProgress(0.2 * f, 'Erasing the previous upload') });
     current = await readRanges(radio, regions, f => onProgress(0.2 * f, 'Checking target sectors'));
   } else if (same) {
     radio.log(`Resuming "${previous.name}" (${previous.complete ? 'already complete' : 'in progress'}).`);
   }
-  const owned = same ? address => rangesOf(previous, slot).some(r => address >= r.address && address < r.address + r.length)
-    : () => false;
+  let ownership = previous && (same || modules) ? rangesOf(previous, slot) : [];
+  if (modules && !previous && previousPack) {
+    // A disconnect may have interrupted the directory rewrite before its
+    // record became valid. Only reclaim it if the app bytes still match the
+    // verified backup from this tab and the header matches a partial write.
+    const snapshot = pad(previousPack);
+    if (sameBytes(current[1].subarray(0, snapshot.length), snapshot) &&
+        current[0].every((byte, i) => (byte & directory[i]) === directory[i])) {
+      ownership = [{ address: slot.directory, length: SECTOR }, { address: regions[1].address, length: snapshot.length }];
+    }
+  }
+  const owned = address => ownership.some(r => address >= r.address && address < r.address + r.length);
+  if (modules) {
+    for (let offset = 0; offset < current[1].length; offset += SECTOR) {
+      const address = regions[1].address + offset;
+      if (!owned(address) && !isErased(current[1].subarray(offset, offset + SECTOR))) {
+        throw new Error(`Sector ${hex(address)} holds data this tool did not write; refusing to overwrite it.`);
+      }
+    }
+  }
   // A complete directory differs from `directory` only in its last block.
-  const dirTarget = same && previous.complete ? current[0] : directory;
+  const dirTarget = same && previous.complete && (!modules || sameBytes(current[1], targets[1])) ? current[0] : directory;
   const plans = regions.map((region, i) => sectorPlan(region.address, current[i], i ? targets[i] : dirTarget, owned));
   const sectors = plans.reduce((n, p) => n + p.length, 0);
   let written = 0, programmed = 0;
   const writeStart = now();
   if (sectors) {
     await withWriteLink(radio, async () => {
+      function sectorWritten(entry, bytes) {
+        logWriteTimes(radio, entry.address);
+        written += 1;
+        programmed += bytes;
+        const seconds = Math.max(0.001, (now() - writeStart) / 1000);
+        onProgress(0.2 + 0.6 * written / sectors, `Writing sector ${written} of ${sectors}`, programmed / seconds);
+      }
       for (const [i, plan] of plans.entries()) {
-        // Count each programmed sector as it completes, so the live rate is right.
-        await writePlan(radio, plan, i ? targets[i] : dirTarget, entry => {
-          logWriteTimes(radio, entry.address);
-          written += 1;
-          if (entry.program) programmed += SECTOR;
-          const seconds = Math.max(0.001, (now() - writeStart) / 1000);
-          onProgress(0.2 + 0.6 * written / sectors, `Writing sector ${written} of ${sectors}`, programmed / seconds);
-        });
+        if (modules && i === 0 && plan.length) {
+          sectorWritten(plan[0], await writeModuleDirectory(radio, plan[0], dirTarget));
+        } else {
+          await writePlan(radio, plan, i ? targets[i] : dirTarget, entry => sectorWritten(entry, entry.program ? SECTOR : 0));
+        }
       }
     });
   }
@@ -380,13 +476,15 @@ export async function uploadPack(radio, pack, { name = 'pack', slot = SLOTS.game
     const bad = check[i].findIndex((byte, k) => byte !== targets[i][k]);
     if (bad >= 0) throw new Error(`Read-back differs at ${hex(regions[i].address + bad)}.`);
   }
-  if (!sameBytes(check[0].subarray(0, COMPLETE_OFFSET), directory.subarray(0, COMPLETE_OFFSET))) {
+  if (!sameBytes(check[0].subarray(0, COMPLETE_OFFSET), dirTarget.subarray(0, COMPLETE_OFFSET))) {
     throw new Error('Directory read-back differs.');
   }
-  if (!parseDirectory(check[0]).complete) {
+  const checkedDirectory = parse(check[0]);
+  if (!checkedDirectory) throw new Error('The directory could not be verified.');
+  if (!checkedDirectory.complete) {
     await withWriteLink(radio, () => programBlock(radio, slot.directory + COMPLETE_OFFSET, completeBlock()));
     const [dir] = await readRanges(radio, [{ address: slot.directory, length: SECTOR }], () => {});
-    if (!parseDirectory(dir)?.complete) throw new Error('The directory did not read back as complete.');
+    if (!parse(dir)?.complete) throw new Error('The directory did not read back as complete.');
   }
   onProgress(1, 'Done');
   return {
@@ -403,13 +501,14 @@ export async function uploadPack(radio, pack, { name = 'pack', slot = SLOTS.game
 // the three tails), then confirm 0xFF by read-back.
 export async function restore(radio, { deep = false, slot = SLOTS.game, onProgress = () => {} } = {}) {
   const [dirSector] = await readRanges(radio, [{ address: slot.directory, length: SECTOR }], () => {});
-  const dir = writableDirectory(dirSector);
+  const dir = slot === SLOTS.modules ? modulesDirectory(dirSector) : writableDirectory(dirSector);
   let ranges;
   if (deep) {
     ranges = AREAS.map(a => ({ address: a.start, length: a.end - a.start }));
   } else {
     if (!dir) {
       if (isErased(dirSector)) return { erased: 0, note: 'No upload directory; nothing to restore.' };
+      if (slot === SLOTS.modules) throw new Error('The modules directory could not be verified.');
       throw new Error('The directory sector holds unknown data. Use a deep restore.');
     }
     ranges = rangesOf(dir, slot);

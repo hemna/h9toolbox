@@ -217,6 +217,64 @@ test('modules slot: own directory between the game pack and music, matches the l
   assert.deepEqual(sim.chip.subarray(MUSIC_DIRECTORY + SECTOR, MUSIC_DIRECTORY + SECTOR + song.length), song);
 });
 
+test('a module update rewrites only its changed sector and directory', async () => {
+  const sim = new SimulatedRadio();
+  const options = { slot: SLOTS.modules, name: 'H9 modules' };
+  const address = SLOTS.modules.areas[0].start;
+  const original = pack(4 * SECTOR + 7);
+  await uploadPack(sim.radio, original, options);
+  const erases = sim.erases;
+  const replacement = original.slice();
+  replacement[2 * SECTOR + 16] ^= 1;
+  const result = await uploadPack(sim.radio, replacement, options);
+  assert.equal(sim.erases - erases, 2);
+  assert.equal(result.sectorsWritten, 2);
+  assert.deepEqual((await readPack(sim.radio, SLOTS.modules)).pack, replacement);
+
+  // A COMPLETE directory from an interrupted older operation is insufficient.
+  sim.chip[address + SECTOR + 16] ^= 1;
+  await assert.rejects(readPack(sim.radio, SLOTS.modules), /recorded SHA-256/);
+  assert.equal((await uploadPack(sim.radio, replacement, options)).sectorsWritten, 2);
+  assert.deepEqual((await readPack(sim.radio, SLOTS.modules)).pack, replacement);
+  assert.equal((await uploadPack(sim.radio, replacement, options)).sectorsWritten, 0);
+});
+
+test('a shrinking module upload resumes after interruption in the directory or payload', async () => {
+  const sim = new SimulatedRadio();
+  const options = { slot: SLOTS.modules, name: 'H9 modules' };
+  const address = SLOTS.modules.areas[0].start;
+  const original = pack(4 * SECTOR + 19);
+  await uploadPack(sim.radio, original, options);
+  const replacement = pack(SECTOR + 7, 9);
+  sim.failProgramAt = MODULES_DIRECTORY + 2 * 32;
+  await assert.rejects(uploadPack(sim.radio, replacement, { ...options, previousPack: original }));
+  assert.equal((await readPack(sim.radio, SLOTS.modules)).dir, null);
+  assert.deepEqual(sim.chip.slice(address, address + original.length), original);
+
+  sim.failProgramAt = address + 32;
+  await assert.rejects(uploadPack(sim.radio, replacement, { ...options, previousPack: original }));
+  const interrupted = await readPack(sim.radio, SLOTS.modules);
+  assert.equal(interrupted.dir.complete, false);
+  assert.equal(interrupted.dir.extent, 5 * SECTOR);
+
+  await uploadPack(sim.radio, replacement, options);
+  assert.deepEqual((await readPack(sim.radio, SLOTS.modules)).pack, replacement);
+  assert.ok(sim.chip.slice(address + replacement.length, address + 5 * SECTOR).every(byte => byte === 0xff));
+});
+
+test('a modules directory cannot claim another slot or adopt its data', async () => {
+  const sim = new SimulatedRadio();
+  const original = pack(284);
+  const { sector } = await buildDirectory(original, 'wrong slot', SLOTS.music);
+  sector.set(completeBlock(), COMPLETE_OFFSET);
+  sim.chip.set(sector, MODULES_DIRECTORY);
+  sim.chip.set(original, MUSIC_DIRECTORY + SECTOR);
+  const before = sim.chip.slice(MODULES_DIRECTORY);
+  await assert.rejects(uploadPack(sim.radio, original, { slot: SLOTS.modules }), /did not write/);
+  await assert.rejects(restore(sim.radio, { slot: SLOTS.modules }), /could not be verified/);
+  assert.deepEqual(sim.chip.subarray(MODULES_DIRECTORY), before);
+});
+
 test('an upload that is already complete reads only its directory sector', async () => {
   const sim = new SimulatedRadio();
   stockLikeChip(sim);

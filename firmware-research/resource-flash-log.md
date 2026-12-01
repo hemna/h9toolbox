@@ -6445,3 +6445,22 @@ result yet.**
   are in [the release](module-loader/releases/0.1.10-rc.10/README.md).
   The native module and menu host tests, 30 Python patch/build tests,
   and 32 KISS bridge tests passed. Physical radio checks remain pending.
+
+### App Manager sector updates
+
+- The shared uploader erased the previous bundle on every digest change.
+  App Manager now compares 4 KiB sectors in the modules slot before
+  writing. The bundle builder keeps existing module offsets when there
+  is room and compacts the layout when necessary. The radio still reads
+  the existing `H9MODS01` entries and `H9DATA01` directory.
+- The in-progress directory can record retired sectors in an `H9EX`
+  entry at byte 96. It is written before the directory header and keeps
+  the previous extent addressable when an update shrinks the bundle.
+  The uploader verifies the payload and the erased tail before writing
+  `H9DATA-COMPLETE`. A retry from the same App Manager tab checks that the
+  old payload still matches its verified copy if the directory rewrite
+  stopped before the header was valid.
+- Offline tests cover a single-sector body change, a stale completion
+  marker, interruption during the directory and data writes, and rejection
+  of directory claims that point into the music slot. A simulated USB-C
+  App Manager update rewrote three sectors of a five-sector upload.
