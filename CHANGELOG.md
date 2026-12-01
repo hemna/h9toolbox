@@ -7,6 +7,18 @@
 - Built-in APRS messages and beacons can use frequencies beyond 2 m when the radio’s stock transmit checks allow them.
 - Install **v0.1.10-rc.11**, then update **APRS** in the matching **App Manager** catalog. Host tests exercised 70 cm transmit routing. An on-air check with a physical TD-H9 is pending.
 
+## H9 Toolbox Firmware v0.1.10-rc.10
+
+- The installer offers **Full**, **Ham**, **GMRS**, and **Custom** presets.
+  Feature selections use the same firmware version. Check **Setup → About**
+  for the installed options.
+- App Manager rewrites the changed sectors when updating apps. Interrupted
+  writes can resume without a full erase.
+- Added native BLE and USB KISS. The BLE watchdog can restart missing
+  advertisements and recover from stalled packet notifications.
+- Experimental Robot 36 SSTV saves complete and interrupted captures.
+  Press **2** from the setup screen to browse saved images.
+
 ## H9 Toolbox Firmware v0.1.10-rc.2
 
 - **Menu → Apps → Robot 36** decodes Robot 36 SSTV on the radio and displays a 160 × 120 color image. Press **1** to test audio capture using the radio's internal tone generator.

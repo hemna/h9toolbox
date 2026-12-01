@@ -6,23 +6,26 @@ Free browser tools and custom firmware for the TIDRADIO TD-H9.
 
 ## H9 Toolbox Firmware
 
-H9 Toolbox Firmware builds on the stock Type-C v1.0.38 firmware. It keeps
-your saved channels and settings and adds an app menu. On v0.1.8, press
-**Menu** from the channel screen to open Toolbox or hold **Back** for Quick
-Change. On v0.1.5, hold **Back** for the app menu.
+H9 Toolbox Firmware v0.1.10-rc.11 builds on the stock Type-C v1.0.38
+firmware and keeps your saved channels and settings. Press **Menu** from
+the channel screen to open Toolbox. If you included Quick Change at
+install, hold **Back** to open it.
 
 - **APRS.** View heard stations, distance and bearing, a map around your GPS
-  position, and messages. Use the keypad to send a status packet or canned
-  message. APRS transmission requires an amateur radio licence.
+  position, and messages. **Review Send** shows the transmit channel name
+  and frequency before you confirm. Messages and beacons can use eligible
+  frequencies outside 2 m. APRS transmission requires an amateur radio licence.
 - **FM Satellite Passes.** See the next five passes for your location, plot
   them across the sky, and tune for Doppler shift during a pass.
+- **Robot 36 SSTV.** An experimental receiver with a gallery for full and
+  partial images. Open **ISS-TV** in SAT PASS for Doppler correction.
 - **GPS Info.** Check coordinates, altitude, your Maidenhead grid square,
   satellite signals, and UTC or local time.
 - **SmartBeacon and APRS Mute.** Send automatic APRS position reports with
   SmartBeacon or on a timer, and mute incoming packet audio.
-- **Full KISS TNC.** The optional APRS modem update enables packet
-  connections over Bluetooth. The updater links to the bridge for KISS TCP
-  and AGWPE clients such as Pat and Paracon. [Bridge setup](firmware-research/kiss-tnc/host/README.md)
+- **KISS TNC.** Packet clients can connect over BLE or USB-C. The bridge
+  supports KISS TCP and AGWPE clients such as Pat and Paracon.
+  [Bridge setup](firmware-research/kiss-tnc/host/README.md)
 - **Apps and boot logo.** Use App Manager to add or remove apps, check
   available space, or change the startup image over Bluetooth or experimental
   USB-C. The app catalog includes Brick Breaker and Maze Chase. [App Manager](https://h9toolbox.com/apps/)
@@ -32,19 +35,19 @@ Change. On v0.1.5, hold **Back** for the app menu.
 1. Open the firmware updater in Chrome or Edge on a computer. Connect a
    data-capable USB-C cable and hold **PTT + 2** while powering on the
    Type-C TD-H9. [Firmware updater](https://h9toolbox.com/firmware-update/)
-2. Choose verified H9 Toolbox or stock firmware, review the flash map, then
-   confirm the install. **Full** includes every available build option.
-   **Essentials** includes the core Toolbox features. **Custom** lets you
-   choose the Quick Change controls and APRS modem updater. Firmware v0.1.8
-   adds experimental 33 cm controls and a **Standard** preset with Quick
-   Change and the modem updater. Keep USB connected through verification.
-   Select the optional `.h9hid` backup for an exact firmware rollback. The
-   updater requests a reboot after verification and gives manual restart
-   instructions if the radio stays in update mode.
+2. Choose a preset, check the flash map, and confirm the install. **Full**
+   is selected by default. **Ham** includes Quick Change and the APRS
+   modem updater, and **GMRS** includes Quick Change. **Custom** lets you
+   choose Quick Change, experimental 33 cm controls, and the modem updater.
+   Find stock firmware under **Advanced**. Keep USB connected through
+   verification. Select the optional `.h9hid` backup for an exact rollback.
+   The updater requests a reboot after verification and gives manual
+   restart instructions if the radio stays in update mode.
 3. With the radio on its normal channel screen, use the App Manager linked
    from your updater to choose apps and select **Write to radio**.
-   Add or update **About**, then open **Setup → About** on the radio to see
-   which build options are included in its firmware.
+   Update **APRS** to get the new Send screen. Add or update **About**,
+   then open **Setup → About** on the radio to see the installed version
+   and build options.
    [App Manager](https://h9toolbox.com/apps/)
 4. If you want full KISS TNC and the updater verifies that the modem
    update was staged, follow **Optional: Unlock KISS TNC** on the restart
@@ -58,7 +61,7 @@ the installer offers Type-C v1.0.38.
 Keep any `.h9hid` file you create for an exact firmware rollback. The Bluetooth
 programmer’s `.img` backup is for channels and settings. To return to the
 factory main firmware, choose **Stock Type-C v1.0.38** in the updater. The
-APRS modem uses its own recovery procedure. [TD-H9 recovery guide](https://dev.h9toolbox.com/firmware-update/recovery/) · [APRS modem recovery](firmware-research/kiss-tnc/README.md#aprs-modem)
+APRS modem uses its own recovery procedure. [TD-H9 recovery guide](https://h9toolbox.com/firmware-update/recovery/) · [APRS modem recovery](firmware-research/kiss-tnc/README.md#aprs-modem)
 
 ## Project files
 
@@ -76,8 +79,8 @@ GitHub Pages builds `main` with `scripts/build-site.sh` for
 [h9toolbox.com](https://h9toolbox.com/). Cloudflare Pages builds `dev` with
 `scripts/build-dev-site.sh` for [dev.h9toolbox.com](https://dev.h9toolbox.com/)
 and records that commit at [`/dev-build.txt`](https://dev.h9toolbox.com/dev-build.txt).
-The production installer defaults to H9 Toolbox Firmware v0.1.8 with
-experimental 33 cm support. The `dev` deployment stages changes before
+The production installer defaults to H9 Toolbox Firmware v0.1.10-rc.11
+with the Full preset. The `dev` deployment stages changes before
 promotion to `main`. Both deployments serve the main firmware, far-flash
 payload and matching App Manager catalog.
 
