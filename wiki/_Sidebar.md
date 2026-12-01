@@ -14,6 +14,7 @@
 - [Troubleshooting](guide/Troubleshooting.md)
 - [Firmware compatibility](reference/Firmware-Compatibility.md)
 - [Storage and privacy](reference/Storage-and-Privacy.md)
+- [Build your first app with AI](development/Contributor-Quick-Start.md)
 - [Architecture](development/Architecture.md)
 - [Build and test](development/Build-and-Test.md)
 - [Research map](development/Research-Map.md)

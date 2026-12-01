@@ -26,6 +26,7 @@ H9 Toolbox is custom firmware and a set of browser tools for the USB-C TIDRADIO 
 
 ## Develop and research
 
+- [Build your first app with AI](development/Contributor-Quick-Start.md) covers how to describe an app, build it with a coding tool, and try it on the radio.
 - [Architecture](development/Architecture.md) describes the browser tools, transport, firmware, and app interfaces.
 - [Build and test](development/Build-and-Test.md) covers the toolchain, release artifacts, tests, and validation.
 - [Research map](development/Research-Map.md) points to protocols, lab tools, older experiments, and the TD-H9 handbook.

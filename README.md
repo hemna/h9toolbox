@@ -62,6 +62,7 @@ APRS modem uses its own recovery procedure. [TD-H9 recovery guide](https://dev.h
 
 ## Project files
 
+- [Build your first app with AI](wiki/development/Contributor-Quick-Start.md) walks through making and trying a Toolbox app with a coding tool.
 - [Module loader and apps](firmware-research/module-loader/README.md) contains the Toolbox sources and build instructions.
 - [Firmware research](firmware-research/README.md) contains the analysis, replacement-source work, USB flasher, and HID recovery tools.
 - [VFO control discovery](prototypes/vfo-control/README.md) contains the Bluetooth remote-control experiment and hardware observations.
