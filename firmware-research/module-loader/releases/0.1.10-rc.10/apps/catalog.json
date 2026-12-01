@@ -138,9 +138,9 @@
     },
     {
      "name": "APRS SEND",
-     "bytes": 4862,
-     "ram": 4862,
-     "crc16": "bdc4"
+     "bytes": 5298,
+     "ram": 5298,
+     "crc16": "d474"
     },
     {
      "name": ".APRS STORE",
@@ -172,10 +172,10 @@
     ".APRS BG"
    ],
    "file": "aprs.h9mod",
-   "bytes": 39287,
+   "bytes": 39723,
    "ram": 6668,
    "crc16": "c4ca",
-   "sha256": "bcc1ea30d07ec235e33715a6ecd5c105b64107ba8f9fb17d672430e7c8a7bbc1"
+   "sha256": "aa01cf6c15bef31b3dcc6dcf6d85ef6b019287860bcab45716b9023b62527604"
   },
   {
    "id": "sat_pass",

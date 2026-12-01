@@ -109,6 +109,9 @@ void aprs_quiet(void);
 #define SPEAKER_ON(on) ((void (*)(unsigned))0x01E52328u)(on)
 unsigned aprs_rx_side(void);
 unsigned aprs_tx_side(void);
+unsigned aprs_tx_setting(void);
+unsigned aprs_logical_side(void);
+int aprs_route_on_side(unsigned side);
 /* Poll the ring and keys until something happens; returns EV_*.
  * Menu: EV_MENU on a short press, EV_HOLD once when held. */
 unsigned aprs_event(void);

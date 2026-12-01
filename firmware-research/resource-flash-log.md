@@ -6465,3 +6465,22 @@ result yet.**
   marker, interruption during the directory and data writes, and rejection
   of directory claims that point into the music slot. A simulated USB-C
   App Manager update rewrote three sectors of a five-sector upload.
+
+### APRS Send frequency preview (issue #15)
+
+- The Send editor previously read the working TX word before the APRS TX
+  side was selected. Entering APRS can tune the APRS RX side first, so the
+  editor could show a frequency from that side. Send follows the stock
+  APRS TX setting, which can select A, B, or the logical side in A+B mode.
+  Stock KISS selects PTT from the logical side at `0x01E5DC76`, regardless
+  of which Dual Watch side was last tuned.
+- The editor now shows the configured side and the review screen shows
+  the effective TX frequency after stock RF setup. It uses the same inputs
+  and frequency conversion as stock TX prepare. Confirmation checks the
+  setting, logical and RF routing sides, and effective frequency before
+  submitting the frame to stock KISS TX. The completion screen reports a TX
+  request.
+- A simulated A/B setup reproduced the discrepancy and verified that a
+  changed route or an out-of-band TX frequency blocks submission. The native
+  module suite passed and the APRS Send module built for rc.10. RF output
+  reported in the issue still needs a radio check.

@@ -453,6 +453,9 @@ void aprs_quiet(void)
 
 unsigned aprs_rx_side(void) { return RX_CH == 1 ? 0 : RX_CH == 2 ? 1 : 2; }
 unsigned aprs_tx_side(void) { return TX_CH < 4 ? TX_CH & 1 : 2; }
+unsigned aprs_tx_setting(void) { return TX_CH; }
+unsigned aprs_logical_side(void) { return SIDE_BYTE >> 7; }
+int aprs_route_on_side(unsigned side) { return aprs_logical_side() == side && ROUTE_BYTE == side; }
 
 int aprs_open(void)
 {

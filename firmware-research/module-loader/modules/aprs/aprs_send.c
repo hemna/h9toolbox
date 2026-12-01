@@ -5,7 +5,7 @@
  * stock's own checks (resource-flash-log.md 2026-11-10). H9 Toolbox never
  * drives the transmitter itself.
  * Items: TO (recipient, typed; starts as the station selected in the list),
- * MSG (typed), SEND MESSAGE, a STATUS test, and QUICK texts that fill MSG.
+ * MSG (typed), REVIEW SEND, a STATUS test, and QUICK texts that fill MSG.
  * Up/Down choose; Menu: edit TO/MSG, or review, then Menu again: transmit;
  * Back: cancel / list; hold Menu: station list.
  * Typing (aprs_edit.c): digits multi-tap (2 = ABC2 … 0 = space 0,
@@ -17,12 +17,47 @@
 #include "aprs_edit.h"
 #include "aprs_tx.h"
 
+#ifndef APRS_WORKING_TX
+/* Use the same frequency calculation as stock TX prepare. These working
+ * values are populated by stock for the selected side during RF setup. */
+#define APRS_RX_WORD (*(const volatile uint32_t *)0x11C8Cu)
+#define APRS_TX_FROM_RX (*(const volatile uint8_t *)0x12BBAu)
+#define APRS_SHIFT_MODE (*(const volatile uint8_t *)0x12259u)
+#define APRS_WORKING_TX() (((uint32_t (*)(uint32_t, unsigned))0x01E56AE2u)( \
+    APRS_TX_FROM_RX ? APRS_RX_WORD : TX_FREQ, APRS_SHIFT_MODE))
+#endif
 
 static const char STATUS[] = "H9 Toolbox test";
 static const char *const QUICK[] = { "QSL 73", "TEST, PLEASE ACK" };
 enum { I_TO, I_MSG, I_SEND, I_STATUS, I_QUICK, ITEMS = I_QUICK + 2 };
 enum { LIST_Y = BODY_Y + 22, ROW_H = 12, SHOW = 25, ADDRESSEE = 9 };
 enum { CHOOSE, EDIT, REVIEW, DONE };
+
+struct send_route {
+    uint32_t frequency;
+    uint8_t side, setting;
+};
+
+static uint32_t live_tx_frequency(unsigned side)
+{
+    return aprs_route_on_side(side) ? APRS_WORKING_TX() : 0;
+}
+
+static void prepare_route(struct send_route *route)
+{
+    route->setting = (uint8_t)aprs_tx_setting();
+    /* Stock KISS takes PTT from the logical side even during Dual Watch. */
+    route->side = route->setting < 4 ? route->setting & 1u : aprs_logical_side();
+    route->frequency = 0;
+    if (route->setting > 4) return;
+    aprs_side(route->side);
+    route->frequency = live_tx_frequency(route->side);
+}
+
+static int route_matches(const struct send_route *route)
+{
+    return aprs_tx_setting() == route->setting && live_tx_frequency(route->side) == route->frequency;
+}
 
 static void save_draft(const struct edit *to, const struct edit *msg)
 {
@@ -73,17 +108,19 @@ static void sent(const char *to, const char *text, unsigned id)
 }
 
 static const char *problem(unsigned i, char *info, uint8_t *kiss, unsigned *len,
-                           const struct edit *to, const struct edit *msg)
+                           const struct edit *to, const struct edit *msg, const struct send_route *route)
 {
     const char *why = info_of(i, info, to, msg);
     if (why) return why;
     if (!A->mycall[0]) return "NO CALLSIGN SET";
-    if (TX_FREQ < TX_LOW || TX_FREQ > TX_HIGH) return "TX NOT ON 2M";
+    if (route->setting > 4) return "CHECK APRS TX SETTING";
+    if (!route->frequency) return "APRS TX ROUTE UNREADY";
+    if (route->frequency < TX_LOW || route->frequency > TX_HIGH) return "TX NOT ON 2M";
     *len = aprs_tx_kiss(kiss, A->mycall, APRS_TX_DEST, APRS_TX_PATH, info);
     return *len ? 0 : "BAD CALLSIGN";
 }
 
-static void header(void)
+static void header(const struct send_route *route)
 {
     char b[28];
     aprs_title("APRS SEND");
@@ -92,15 +129,20 @@ static void header(void)
     put_str(b + n, A->mycall[0] ? A->mycall : "?");
     aprs_line(BODY_Y, b, UI_OK, UI_BG);
     n = put_str(b, "TX ");
-    n += aprs_tx_mhz(b + n, TX_FREQ);
-    put_str(b + n, " MHZ");
-    aprs_line(BODY_Y + 10, b, TX_FREQ >= TX_LOW && TX_FREQ <= TX_HIGH ? UI_TEXT : UI_ACCENT, UI_BG);
+    unsigned side = route ? route->side : aprs_tx_side();
+    n += put_str(b + n, side == 0 ? "A" : side == 1 ? "B" : "CURRENT VFO");
+    if (route && route->frequency) {
+        b[n++] = ' ';
+        n += aprs_tx_mhz(b + n, route->frequency);
+        put_str(b + n, " MHZ");
+    }
+    aprs_line(BODY_Y + 10, b, UI_TEXT, UI_BG);
 }
 
 /* Row i: label and value; while editing, the value's tail and a cursor. */
 static void draw_row(unsigned i, int editing, const struct edit *to, const struct edit *msg)
 {
-    static const char *const LABEL[ITEMS] = { "TO ", "MSG ", "SEND MESSAGE", "STATUS ", "QUICK ", "QUICK " };
+    static const char *const LABEL[ITEMS] = { "TO ", "MSG ", "REVIEW SEND", "STATUS ", "QUICK ", "QUICK " };
     char b[32];
     unsigned y = LIST_Y + i * ROW_H;
     int sel = i == A->send_sel;
@@ -121,14 +163,14 @@ static void draw_row(unsigned i, int editing, const struct edit *to, const struc
 
 static void draw_choose(int editing, const struct edit *to, const struct edit *msg)
 {
-    header();
+    header(0);
     for (unsigned i = 0; i < ITEMS; i++) draw_row(i, editing && i == A->send_sel, to, msg);
     aprs_line(FOOT_Y, editing ? "0-9 TYPE BACK DEL MENU OK" : "MENU PICK  BACK LIST", UI_HINT, UI_BG);
 }
 
-static void draw_review(const char *why, const char *info)
+static void draw_review(const char *why, const char *info, const struct send_route *route)
 {
-    header();
+    header(route);
     aprs_line(BODY_Y + 20, "TO " APRS_TX_DEST " VIA " APRS_TX_PATH, UI_DIM, UI_BG);
     aprs_wrap(BODY_Y + 34, info, FOOT_Y - 14, UI_TEXT);
     if (why) {
@@ -144,6 +186,7 @@ unsigned module_main(const struct h9_api *api, unsigned self)
     char info[APRS_TX_INFO_MAX + 1];
     uint8_t kiss[APRS_TX_KISS_MAX];
     struct edit to, msg;
+    struct send_route tx = {0};
     unsigned state = CHOOSE, len = 0;
     const char *why = 0;
     (void)self;
@@ -167,7 +210,7 @@ unsigned module_main(const struct h9_api *api, unsigned self)
             continue;
         }
         if (ev == EV_REDRAW) {
-            if (state == REVIEW) draw_review(why, info);
+            if (state == REVIEW) draw_review(why, info, &tx);
             else if (state != DONE) draw_choose(state == EDIT, &to, &msg);
             continue;
         }
@@ -186,8 +229,13 @@ unsigned module_main(const struct h9_api *api, unsigned self)
             continue;
         }
         if (state == REVIEW && ev == EV_MENU && !why) {
-            header();
-            aprs_line(BODY_Y + 40, "TRANSMITTING...", UI_DANGER, UI_BG);
+            header(&tx);
+            aprs_line(BODY_Y + 40, "REQUESTING TX...", UI_DANGER, UI_BG);
+            if (!route_matches(&tx)) {
+                why = "TX ROUTE CHANGED";
+                A->dirty = 1;
+                continue;
+            }
             ((void (*)(const uint8_t *, unsigned))STOCK_KISS_TX)(kiss, len);
             aprs_quiet();                           /* stock's end of TX turns the speaker on */
             if (A->send_sel == I_SEND) {
@@ -198,8 +246,8 @@ unsigned module_main(const struct h9_api *api, unsigned self)
                 A->draft_valid = 0;                 /* a new Send follows the current station */
                 A->send_sel = I_MSG;
             }
-            header();                               /* stock may have drawn over us */
-            aprs_line(BODY_Y + 30, "HANDED TO THE RADIO", UI_OK, UI_BG);
+            header(&tx);                            /* stock may have drawn over us */
+            aprs_line(BODY_Y + 30, "TX REQUESTED", UI_OK, UI_BG);
             aprs_wrap(BODY_Y + 44, info, FOOT_Y - 2, UI_TEXT);
             aprs_line(FOOT_Y, "ANY KEY BACK", UI_HINT, UI_BG);
             A->last_key = h9_key();
@@ -231,9 +279,9 @@ unsigned module_main(const struct h9_api *api, unsigned self)
                 save_draft(&to, &msg);
                 A->send_sel = I_SEND;
             } else {
-                aprs_side(aprs_tx_side());          /* the TX check reads this side */
+                prepare_route(&tx);
                 info[0] = 0;
-                why = problem(i, info, kiss, &len, &to, &msg);
+                why = problem(i, info, kiss, &len, &to, &msg, &tx);
                 state = REVIEW;
             }
             A->dirty = 1;
