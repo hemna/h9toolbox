@@ -492,7 +492,11 @@ int aprs_open(void)
     return fresh;
 }
 
+#ifdef APRS_NO_RX
+unsigned aprs_event_until(const uint32_t *deadline)
+#else
 unsigned aprs_event(void)
+#endif
 {
     for (;;) {
         poll_ring();
@@ -524,8 +528,15 @@ unsigned aprs_event(void)
         if (event_key == H9_KEY_DOWN) return EV_DOWN;
         if (event_key == H9_KEY_BACK) return EV_BACK;
         if (event_key >= 2 && event_key <= 11) return EV_DIGIT + event_key - 2;
+#ifdef APRS_NO_RX
+        if (deadline && key == H9_KEY_NONE && (int32_t)(now - *deadline) >= 0) return EV_IDLE;
+#endif
     }
 }
+
+#ifdef APRS_NO_RX
+unsigned aprs_event(void) { return aprs_event_until(0); }
+#endif
 
 int aprs_go(const struct h9_api *api, const char *name)
 {

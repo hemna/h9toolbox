@@ -95,8 +95,7 @@ static unsigned vfo_refusal(const struct ts_settings *cfg)
      * The Auto modes may borrow the configured VFO while the radio is idle. */
     if ((selector < 2 || selector == 4) && (SIDE_BYTE >> 7) != side)
         return H9_BS_SIDE;
-    if (cfg->tx_frequency < TX_LOW || cfg->tx_frequency > TX_HIGH ||
-        vfo_word(side, 1) != cfg->tx_frequency) return H9_BS_FREQUENCY;
+    if (!cfg->tx_frequency || vfo_word(side, 1) != cfg->tx_frequency) return H9_BS_FREQUENCY;
     return 0;
 }
 

@@ -33,7 +33,7 @@ static int valid_config(uint32_t config, uint32_t frequency)
     unsigned minutes = (config >> 8) & 255u;
     return !(config & 0xf0u) && minutes && minutes <= 30 && (config >> 24) <= 4 &&
            ((config >> 16) & 255u) <= 2 &&
-           ((!frequency && !(config & 2u)) || (frequency >= 14400000u && frequency <= 14800000u));
+           (frequency || !(config & 2u));
 }
 
 static uint32_t get32(const uint8_t *p)

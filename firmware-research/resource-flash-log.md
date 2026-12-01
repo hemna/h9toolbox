@@ -6484,3 +6484,26 @@ result yet.**
   changed route or an out-of-band TX frequency blocks submission. The native
   module suite passed and the APRS Send module built for rc.10. RF output
   reported in the issue still needs a radio check.
+
+### APRS Send channel name and transmit band
+
+- Send shows `TX <channel name> - <frequency> MHz` while composing and
+  reviewing. It uses the valid committed long label, stock short name,
+  channel number, or VFO label in that order where applicable. Longer lines
+  scroll a character at a time and repaint only the TX row. The timer yields
+  to keypad and mailbox events.
+- Compose reads the selected side without applying RF setup. For ordinary
+  memories it uses the cached A/B pair at `0x11CA0` with Reverse at `0x11AED`
+  and Talk Around at `0x12BBA`. Memory setup clears the offset. Off-side VFO
+  preview reads the saved direction and offset and checks the same VHF
+  bounds for ordinary shifts. Unresolved cases display `-- MHz` until review
+  runs the stock setup and reads the live effective TX frequency.
+- Removed the Toolbox-only 144–148 MHz condition from Send, beacon arming,
+  the beacon journal, and both legacy and resident beacon checks. The
+  resident path still requires the saved selector and VFO, valid working
+  route, idle RF, and stock TX preparation. A simulated 435.500 MHz case
+  checks a stock refusal restores the original side and an allowed retry
+  submits the beacon. The Send test also checks non-2 m validation.
+- Native tests passed. The four RC10 presets and their modem-updater pairs
+  built with a shared app catalog and passed offline readback. Over-the-air
+  testing is pending.

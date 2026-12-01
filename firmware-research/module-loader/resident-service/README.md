@@ -38,7 +38,7 @@ the call sign and SSID. Leave the stock timed beacon, PTT Linkage, DIGI1
 and DIGI2 off when using the Toolbox schedule. In **Toolbox → APRS SETTINGS**,
 choose Smart or Timed and arm the schedule. The saved schedule includes its
 APRS selector and frequency. Disarm and rearm after changing either. The
-existing APRS beacon setup accepts 2 m frequencies.
+radio applies its ordinary transmit limits to the configured channel.
 
 The GPS worker follows the schedule across screens and restores it on
 reboot. The radio sends pending beacons from its normal channel screen.

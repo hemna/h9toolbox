@@ -1,5 +1,12 @@
 # Changelog
 
+## H9 Toolbox Firmware v0.1.10-rc.11
+
+- **APRS → Send** shows the selected transmit channel’s saved name and frequency. Long lines scroll to show the full name and frequency. When a saved name is unavailable, the display uses the channel number or VFO.
+- **Review Send** resolves the actual transmit route and frequency before you confirm. If the route changes before transmission, Send asks you to review it again. [#15](https://github.com/melidosian/h9toolbox/issues/15)
+- Built-in APRS messages and beacons can use frequencies beyond 2 m when the radio’s stock transmit checks allow them.
+- Install **v0.1.10-rc.11**, then update **APRS** in the matching **App Manager** catalog. Host tests exercised 70 cm transmit routing. An on-air check with a physical TD-H9 is pending.
+
 ## H9 Toolbox Firmware v0.1.10-rc.2
 
 - **Menu → Apps → Robot 36** decodes Robot 36 SSTV on the radio and displays a 160 × 120 color image. Press **1** to test audio capture using the radio's internal tone generator.

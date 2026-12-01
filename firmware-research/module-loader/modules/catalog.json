@@ -92,8 +92,8 @@
         "Beacon (screen 5, and its own entry in the radio's menu): Up/Down choose MODE, EVERY or SYMBOL and Menu changes it. MODE SMART sends as you move (about every 300 m: every 60 s at 18 km/h and faster, up to 10 min when slow; a sharp turn sends at once; one more after 30 s stopped). MODE TIMED sends every 1, 2, 5, 10, 15 or 30 minutes (EVERY). Hold Menu to start or stop beaconing. 5 sends one position now. When armed, Back returns to the channel screen with beaconing running. Opening Toolbox pauses it. Reopen APRS BEACON to resume, or hold Menu there to stop. The first position goes out about 15 s after you start."
       ],
       "notes": [
-        "Sending and beaconing are experimental. Use your own callsign (set in the radio) and keep it short. They transmit on the APRS TX channel, 2 m only; you need an amateur licence.",
-        "APRS BEACON transmits while armed on the APRS TX channel, 2 m only. Background mode requires H9 Toolbox Firmware v0.1.4 or later. It waits for the original APRS transmit frequency and side to be active, and pauses while the radio is busy.",
+        "Sending and beaconing use the configured APRS TX channel, subject to the radio's transmit checks. Set your own callsign and use frequencies you are authorized to transmit on.",
+        "APRS BEACON transmits while armed on the APRS TX channel. Background mode requires H9 Toolbox Firmware v0.1.4 or later. It waits for the original APRS transmit frequency and side to be active, and pauses while the radio is busy.",
         "Persistent messaging uses two guarded resource sectors at 0x3FA000–0x3FBFFF and requires the matching H9 Toolbox firmware and game uploader boundary. The radio reports when the mailbox is unavailable. SENT does not confirm over-the-air delivery; only ACK does.",
         "With no GPS fix it beacons your last known position (this session's last fix, else the one the radio saved), marked \"last known\" and without course or speed. It listens to the GPS only while it runs; heard stations are not shown there.",
         "Smart-beacon scheduling by Tomasz Kuehn (github.com/tomaszkuehn/TD-H9-aprs-smartbeacon, MIT licence).",

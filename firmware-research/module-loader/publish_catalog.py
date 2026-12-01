@@ -31,7 +31,7 @@ def smartbeacon_catalog(meta: dict, bundle_path: Path, data: bytes, built: dict,
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     firmware = manifest["firmware"]
     version = firmware_version or firmware["firmware_version"]
-    rc10_release = version == "0.1.10-rc.10"
+    feature_presets = version in {"0.1.10-rc.10", "0.1.10-rc.11"}
     resident = firmware["resident_beacon"] or {}
     if (firmware["loader_api"] != 5 or not resident.get("auto_tx")
             or manifest["bundle"]["sha256"] != sha256(data).hexdigest()
@@ -54,9 +54,9 @@ def smartbeacon_catalog(meta: dict, bundle_path: Path, data: bytes, built: dict,
             notes=["Use H9 Toolbox Firmware v0.1.6."],
         )
         if (build.firmware_version_word(version) & 0xffffff) >= 0x000107:
-            quick = "optional Quick Change" if rc10_release else "Quick Change"
+            quick = "optional Quick Change" if feature_presets else "Quick Change"
             shortcut = "Hold Back on the channel screen to open Quick Change."
-            if rc10_release:
+            if feature_presets:
                 shortcut = "If Quick Change was included at install, hold Back on the channel screen to open it."
             menu.update(
                 version="2.2",
@@ -85,24 +85,24 @@ def smartbeacon_catalog(meta: dict, bundle_path: Path, data: bytes, built: dict,
                 notes=["Automatic beacons need a fresh GPS fix and send from the normal channel screen.",
                        "Persistent messages need the matching firmware guard and unclaimed sectors at 0x3FA000–0x3FBFFF. The radio reports when storage is unavailable."],
             )
-            if rc10_release:
+            if feature_presets:
                 app["notes"].append("For packet clients, use Bluetooth LE KISS or select USB KISS in Radio Tools. Turn USB KISS off to resume USB programming.")
         if app["id"] == "sat_pass" and "ROBOT 36" in built:
             app["notes"] = [*app["notes"], "With Robot 36 installed, press 5 on the ISS-TV Track screen to decode on the radio."]
         apps.append(app)
     apps.append({
-        "id": "about", "name": "ABOUT", "title": "About", "version": "1.2" if rc10_release else "1.1",
+        "id": "about", "name": "ABOUT", "title": "About", "version": "1.2" if feature_presets else "1.1",
         "category": "Setup", "description": "Show the installed firmware version and build options.",
     })
     if "ROBOT 36" in built:
         apps.append({
             "id": "robot_36", "name": "ROBOT 36", "title": "Robot 36",
-            "version": "0.2" if rc10_release else "0.1", "category": "Radio",
+            "version": "0.2" if feature_presets else "0.1", "category": "Radio",
             "description": "Decode received Robot 36 SSTV images on the radio's display.",
             "controls": [
                 "Tune the FM downlink, open Robot 36 and press Menu to receive.",
                 "For ISS Doppler correction, select ISS-TV in SAT PASS and press 5 on its Track screen.",
-                *(["Press 2 from the Robot 36 setup screen to view saved images. Back stops reception and saves decoded rows."] if rc10_release else []),
+                *(["Press 2 from the Robot 36 setup screen to view saved images. Back stops reception and saves decoded rows."] if feature_presets else []),
             ],
             "notes": ["Requires firmware with Robot 36 audio capture support."],
         })

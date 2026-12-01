@@ -196,6 +196,18 @@ int main(void)
     assert(h9_beacon_tx_emit(&board) == 7 && h9_beacon_tx_airtime(&board) == 900);
 
     reset();
+    request.settings.tx_frequency = 43550000;
+    put_word(0x11CA8, request.settings.tx_frequency);
+    put_word(0x11CAC, request.settings.tx_frequency);
+    reject_prepare = 1;
+    assert(h9_beacon_tx_try(&board, &request) == H9_BS_TX_ERROR);
+    assert(native_calls == 1 && !keys && !frames && !TX_FLAG && !board.active);
+    assert(ROUTE_BYTE == 0 && word(0x11C9C) == 44539000 && !keyed);
+    reject_prepare = 0;
+    assert(h9_beacon_tx_try(&board, &request) == H9_TX_SUBMITTED && frames == 1);
+    assert(ROUTE_BYTE == 0 && word(0x11C9C) == 44539000 && !keyed);
+
+    reset();
     request.settings.tx_setting = TX_SETTING = 1;
     assert(h9_beacon_tx_try(&board, &request) == H9_BS_SIDE && !native_calls);
     SIDE_BYTE |= 0x80;          /* logical B, Dual Watch was still on A */

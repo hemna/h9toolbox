@@ -2,7 +2,7 @@
 // bundle to the modules slot over Bluetooth or USB-C (dist/doom/upload.mjs).
 import { readCloneCapabilities } from '../channel-labels.mjs';
 import { MissingResourceServiceError, crc16 } from '../boot-logo/resource.mjs?v=20261127status';
-import { availableBandVersions } from '../firmware-update/combined-builds.mjs?v=20261201rc10';
+import { availableBandVersions } from '../firmware-update/combined-builds.mjs?v=20261201rc11';
 import { connectBluetooth, connectUsb } from '../boot-logo/radio.mjs?v=20261127status';
 import { mountLogoTool } from '../boot-logo/logo-tool.mjs?v=usb3';
 import { PackChecksumError, SLOTS, readPack, restore, uploadPack } from '../doom/upload.mjs?v=20261201apps2';

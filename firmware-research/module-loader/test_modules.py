@@ -22,6 +22,7 @@ APRS = "modules/aprs"
 COMMON = "modules/common"
 BEACON = [f"{APRS}/beacon_core.c", f"{APRS}/third_party/smartbeacon/smartbeacon.c"]
 EXTRA = {
+    "test_aprs_send.c": ["-ffunction-sections", "-fdata-sections", "-Wl,--gc-sections", f"{APRS}/aprs_tx.c"],
     "test_beacon.c": [*BEACON, f"{APRS}/aprs_tx.c"],
     "test_beacon_screen.c": BEACON,
     "test_beacon_service.c": [*BEACON, "resident-service/beacon_service.c", "resident-service/dispatch.c",

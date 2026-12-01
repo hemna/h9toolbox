@@ -354,6 +354,7 @@ def build_modules(out: Path, toolchain: Path, resident: bool = False, *,
 
     menu_dir = ROOT / "modules" / "menu"
     aprs_dir = ROOT / "modules" / "aprs"
+    radio_dir = ROOT / "menu-replacement"
     menu_sources = (common / "vfo_backup.c",)
     if flash_shared:
         menu_sources += (menu_dir / "toolbox_menu.c", aprs_dir / "aprs_resident_config.c",
@@ -361,7 +362,6 @@ def build_modules(out: Path, toolchain: Path, resident: bool = False, *,
     far_menu_body = None
     if far_menu:
         if unified_menu:
-            radio_dir = ROOT / "menu-replacement"
             run(["node", str(radio_dir / "generate_settings.mjs")])
             run(["node", str(radio_dir / "generate_channel_choices.mjs")])
             menu_sources += tuple(radio_dir / name for name in (
@@ -420,7 +420,8 @@ def build_modules(out: Path, toolchain: Path, resident: bool = False, *,
                c_module("APRS MAP", aprs_dir / "aprs_map.c", core),
                c_module("APRS MSG", aprs_dir / "aprs_msg.c", core, text),
                c_module("APRS SEND", aprs_dir / "aprs_send.c", aprs_dir / "aprs_core_tx.c", aprs_dir / "aprs_tx.c",
-                        aprs_dir / "aprs_edit.c", text),
+                        aprs_dir / "aprs_edit.c", text, radio_dir / "channel_labels.c",
+                        native=(assemble(radio_dir / "radio_io.s", out),)),
                c_module(".APRS STORE", aprs_dir / "aprs_mail.c", aprs_dir / "aprs_core_tx.c",
                         common / "mail_pair.c", common / "toolbox_settings_pair.c")]
     if flash_shared:

@@ -4,7 +4,7 @@ import { extractPinnedStockFirmware, loadStockReference, stockReferenceForScan, 
 import { backedUpFar, FarFirmwareHid, planFarFirmware, planFarFirmwareWithoutBackup, writeFarFirmware } from './far-region.mjs?v=20261126sectors';
 import { loadAprsStage, planStageRegion, writeStageRegion } from './aprs-stage.mjs?v=20261126sectors';
 import { createFlashMap } from './flash-map.mjs?v=20261126sectors';
-import { availableBandVersions, availableCombinedBuilds, selectCombinedBuild } from './combined-builds.mjs?v=20261201rc10';
+import { availableBandVersions, availableCombinedBuilds, selectCombinedBuild, supportsFeatureSelection } from './combined-builds.mjs?v=20261201rc11';
 
 const $ = id => document.getElementById(id);
 const slides = [...document.querySelectorAll('.guide-slide')];
@@ -44,16 +44,15 @@ const allow33cm = useRc && firmwareOption.hasAttribute('data-33cm-firmware');
 const latestBandVersion = firmwareOption.getAttribute('data-33cm-firmware') || '0.1.8';
 const advertisedFeatureRelease = firmwareOption.getAttribute('data-feature-release');
 const bandVersions = allow33cm ? availableBandVersions(latestBandVersion) : [];
-const featureSuffix = advertisedFeatureRelease && requestedRelease.startsWith(advertisedFeatureRelease)
-  ? requestedRelease.slice(advertisedFeatureRelease.length) : '';
-const validFeatureSuffix = /^(?:-no-quick)?(?:-no-33cm)?(?:-no-modem)?$/.test(featureSuffix);
-const requestedBase = featureSuffix && validFeatureSuffix ? advertisedFeatureRelease : requestedRelease.replace(/-no-modem$/, '');
+const requestedFeatureRelease = bandVersions.find(version => supportsFeatureSelection(version) &&
+  requestedRelease.startsWith(version) && /^(?:-no-quick)?(?:-no-33cm)?(?:-no-modem)?$/.test(requestedRelease.slice(version.length)));
+const featureSuffix = requestedFeatureRelease ? requestedRelease.slice(requestedFeatureRelease.length) : '';
+const requestedBase = requestedFeatureRelease || requestedRelease.replace(/-no-modem$/, '');
 const selectableVersions = ['0.1.6', '0.1.6-rc.4', '0.1.6-rc.5', '0.1.7', ...bandVersions, advertisedFeatureRelease];
 const requestedVersion = selectableVersions.includes(requestedBase) ? requestedBase : '';
-const featureRelease = useRc && (!requestedVersion || requestedVersion === advertisedFeatureRelease)
-  ? advertisedFeatureRelease : null;
-const historicalFeatures = Boolean(useRc && advertisedFeatureRelease && !featureRelease);
-const latestLegacyBandVersion = bandVersions.filter(version => version !== advertisedFeatureRelease).at(-1);
+const featureRelease = requestedFeatureRelease || (useRc && !requestedVersion ? advertisedFeatureRelease : null);
+const historicalFeatures = Boolean(useRc && advertisedFeatureRelease && requestedVersion && requestedVersion !== advertisedFeatureRelease);
+const latestLegacyBandVersion = bandVersions.filter(version => !supportsFeatureSelection(version)).at(-1);
 const bandVersion = bandVersions.includes(requestedVersion) ? requestedVersion
   : featureRelease || latestLegacyBandVersion || latestBandVersion;
 const usePackagedRelease = useRc || useLegacyDevBuild;
@@ -122,10 +121,9 @@ if (useRc) {
     if (!featureRelease) $('band33cmDescription').textContent += ' Requires Quick Change.';
   }
   if (featureRelease) {
-    const suffix = validFeatureSuffix ? featureSuffix : '';
-    $('quickControls').checked = !suffix.includes('-no-quick');
-    $('band33cm').checked = allow33cm && !suffix.includes('-no-33cm');
-    $('includeModem').checked = !suffix.includes('-no-modem');
+    $('quickControls').checked = !featureSuffix.includes('-no-quick');
+    $('band33cm').checked = allow33cm && !featureSuffix.includes('-no-33cm');
+    $('includeModem').checked = !featureSuffix.includes('-no-modem');
   } else {
     $('band33cm').checked = allow33cm && initialVersion === bandVersion;
     $('quickControls').checked = $('band33cm').checked || initialVersion === '0.1.7';

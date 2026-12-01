@@ -31,6 +31,9 @@ enum channel_labels_result {
 /* Open once outside the draw path. An empty store opens successfully.
  * Discard a cached snapshot after another writer saves to the same store. */
 enum channel_labels_result channel_labels_open(const struct channel_labels_io *, struct channel_labels *);
+/* Read one display name from the newest committed bank with a valid CRC. */
+void channel_label_display_name(const struct channel_labels_io *, unsigned channel,
+                                char label[CHANNEL_LABELS_MAX + 1]);
 
 /* Channel numbers are 1..199. Optional labels are NUL-terminated printable
  * ASCII. An empty string clears the label and leaves the native name alone. */

@@ -174,7 +174,8 @@ int main(void)
     run(start, 9000, 0, 0);
     CHECK(tx_count == 0 && !strcmp(on_air, "ARMED"));
 
-    /* 4. With a live fix: position, course and speed, no "last known". */
+    /* 4. With a live fix: position, course and speed on 70 cm. */
+    host_tx_freq = 43550000;
     run(start, 2000, 100, 0);
     CHECK(tx_count == 1 && !strcmp(tx_info, "!4152.68N/08737.80W[275/012 H9 Toolbox"));
     CHECK(!strcmp(on_air, "ARMED"));
@@ -214,7 +215,7 @@ int main(void)
     run(back_glitch, 600, 0, 0);
     CHECK(host_request.magic == 0);                                              /* still running when the script ended */
 
-    /* 9. Keep the scheduler after returning to stock, and let stock read the same NMEA. */
+    /* 9. Keep the 70 cm schedule after returning to stock, and let stock read the same NMEA. */
     static const struct press background[] = { HOLD_MENU(100), { 300, 320, H9_KEY_BACK }, { 0, 0, 0 } };
     api_version = 2;
     run(background, 600, 100, 0);
