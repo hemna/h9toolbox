@@ -150,7 +150,9 @@ test('the Python-built bundle parses here (when built)', { skip: !existsSync(bui
 });
 
 // ---- catalog (dist/apps/catalog.mjs, catalog/ written by publish_catalog.py)
-import { appState, fetchApp, fetchModule, loadCatalog, menuState, partsOf, selectAppCatalog, withApp, withModule, withModules, withUpdatedMenu, withoutApp, withoutModule } from '../dist/apps/catalog.mjs';
+import { appState, fetchApp, fetchModule, groupCatalogApps, loadCatalog, menuState, partsOf, selectAppCatalog, withApp, withModule, withModules, withUpdatedMenu, withoutApp, withoutModule } from '../dist/apps/catalog.mjs';
+
+import { appPreviews } from '../dist/apps/previews.mjs';
 
 const catalogDir = new URL('../dist/apps/catalog/', import.meta.url);
 const fileFetch = async url => {
@@ -159,6 +161,34 @@ const fileFetch = async url => {
   const bytes = readFileSync(path);
   return { ok: true, status: 200, json: async () => JSON.parse(bytes), arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length) };
 };
+
+test('app sections group the RC11 catalog and keep catalog order within each section', async () => {
+  const catalog = await loadCatalog(new URL('../firmware-research/module-loader/releases/0.1.10-rc.11/apps/', import.meta.url), fileFetch);
+  const groups = groupCatalogApps(catalog.apps);
+  assert.deepEqual(groups.map(group => group.title), ['Games', 'Utilities', 'Research Probes']);
+  assert.deepEqual(groups.map(group => group.apps.length), [13, 10, 4]);
+  assert.deepEqual(groups[0].apps, catalog.apps.filter(app => app.category === 'Games'));
+  assert.ok(groups[1].apps.some(app => app.id === 'aprs'));
+  assert.deepEqual(groups[2].apps.map(app => app.id), ['aprs_monitor', 'lock_status', 'lock_research', 'vfo_probe']);
+  assert.deepEqual(groupCatalogApps([{ id: 'uncategorized' }]).map(group => group.title), ['Utilities']);
+});
+
+test('the classic and RC11 Info pages resolve screen previews for every app', async () => {
+  const classic = await loadCatalog(catalogDir, fileFetch);
+  const rc11 = await loadCatalog(new URL('../firmware-research/module-loader/releases/0.1.10-rc.11/apps/', import.meta.url), fileFetch);
+  for (const catalog of [classic, rc11]) {
+    for (const app of catalog.apps) {
+      const previews = appPreviews(app, catalog.base);
+      assert.ok(previews.length, app.id);
+      for (const { src, caption } of previews) {
+        const image = readFileSync(src);
+        assert.equal(image.toString('ascii', 1, 4), 'PNG', src.href);
+        assert.equal(image.readUInt32BE(16) * 4, image.readUInt32BE(20) * 5, src.href);
+        assert.ok(caption.trim(), src.href);
+      }
+    }
+  }
+});
 
 test('published catalog: every file matches its entry', async () => {
   const catalog = await loadCatalog(catalogDir, fileFetch);

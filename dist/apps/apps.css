@@ -29,10 +29,19 @@
 .app-manager .meter b { font-variant-numeric: tabular-nums; }
 .app-manager .removed td { opacity: .5; text-decoration: line-through; }
 .app-manager progress { width: 100%; accent-color: #86dcb3; }
+.app-manager .app-sections { display: grid; gap: .5rem; }
+.app-manager .app-section-links { display: flex; flex-wrap: wrap; gap: .35rem 1rem; font-size: 13px; }
+.app-manager .app-section { scroll-margin-top: 1rem; }
+.app-manager .app-section + .app-section { border-top: 1px solid var(--line); }
+.app-manager .app-section > summary { padding: .65rem 0; cursor: pointer; }
+.app-manager .app-section > summary:hover, .app-manager .app-section > summary::marker { color: var(--ok); }
+.app-manager .app-section > summary:focus-visible { outline: 2px solid var(--ok); outline-offset: 2px; border-radius: 4px; }
+.app-manager .app-section > summary h3 { display: inline; margin: 0; font: 600 17px 'Space Grotesk', sans-serif; }
+.app-manager .app-section > .apps { margin-bottom: .65rem; }
 .app-manager .apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: .8rem; }
 .app-manager .app { border: 1px solid var(--line); border-radius: 10px; padding: .8rem .9rem; background: #0f1d27; display: flex; flex-direction: column; gap: .35rem; }
 .app-manager .app.staged { border-color: var(--ok); }
-.app-manager .app h3 { margin: 0; font-size: 1rem; display: flex; justify-content: space-between; gap: .5rem; align-items: baseline; }
+.app-manager .app h4 { margin: 0; font-size: 1rem; display: flex; justify-content: space-between; gap: .5rem; align-items: baseline; }
 .app-manager .app p { margin: 0; color: var(--muted); font-size: 13px; flex: 1; }
 .app-manager .app .facts { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .app-manager .app .row { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
@@ -87,7 +96,7 @@
 .app-manager .info-message { min-height: 1.4em; }
 
 /* Screenshots in the info dialog: the radio's 160 x 128 screen, shown at 2x and wrapping. */
-.app-manager .info-shots { display: flex; flex-wrap: wrap; gap: .6rem; margin: .6rem 0 .3rem; }
-.app-manager .info-shots figure { margin: 0; width: 240px; }
-.app-manager .info-shots img { display: block; width: 240px; height: 192px; border: 1px solid var(--line); border-radius: 4px; background: #000; image-rendering: pixelated; }
+.app-manager .info-shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(13.5rem, 100%), 1fr)); gap: .8rem; margin: .8rem 0 .35rem; }
+.app-manager .info-shots figure { margin: 0; max-width: 20rem; }
+.app-manager .info-shots img { display: block; width: 100%; height: auto; aspect-ratio: 5 / 4; border: 1px solid var(--line); border-radius: 4px; background: #000; image-rendering: pixelated; }
 .app-manager .info-shots figcaption { margin-top: .2rem; font-size: 11px; line-height: 1.3; color: var(--muted); }

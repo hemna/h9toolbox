@@ -39,6 +39,18 @@ export async function fetchModule(catalog, item, fetcher = fetch) {
 
 function crcOf(m) { return crc16(m.body).toString(16).padStart(4, '0'); }
 
+export function groupCatalogApps(apps) {
+  const games = { id: 'games', title: 'Games', apps: [] };
+  const utilities = { id: 'utilities', title: 'Utilities', apps: [] };
+  const probes = { id: 'research-probes', title: 'Research Probes', apps: [] };
+  for (const app of apps) {
+    if (app.category === 'Games') games.apps.push(app);
+    else if (app.category === 'Diagnostics' || app.category === 'Experimental') probes.apps.push(app);
+    else utilities.apps.push(app);
+  }
+  return [games, utilities, probes].filter(group => group.apps.length);
+}
+
 export function selectAppCatalog(classic, bench, modules, preferBench = false) {
   if (preferBench) return bench;
   if (!bench || !modules.length) return classic;

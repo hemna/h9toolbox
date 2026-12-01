@@ -8,8 +8,8 @@ import { mountLogoTool } from '../boot-logo/logo-tool.mjs?v=usb3';
 import { PackChecksumError, SLOTS, readPack, restore, uploadPack } from '../doom/upload.mjs?v=20261201apps2';
 import { buildBundle, checkModule, parseBundle, usage } from './bundle.mjs?v=am4';
 import { describeChanges } from './changes.mjs?v=am3';
-import { appState, fetchApp, isAppMain, loadCatalog, menuState, partsOf, selectAppCatalog, withApp, withModule, withModules, withUpdatedMenu, withoutApp } from './catalog.mjs?v=am7';
-import { mountInfo } from './info.mjs?v=am6';
+import { appState, fetchApp, groupCatalogApps, isAppMain, loadCatalog, menuState, partsOf, selectAppCatalog, withApp, withModule, withModules, withUpdatedMenu, withoutApp } from './catalog.mjs?v=am8';
+import { mountInfo } from './info.mjs?v=am7';
 
 // No stale files: the service worker (sw.js) fetches everything uncached.
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' }).catch(() => {});
@@ -39,6 +39,7 @@ const benchVersion = benchCatalog === 'rc5' ? '0.1.6' : benchCatalog;
 const explicitlySelected = combinedCatalogs.includes(requestedCatalog);
 const preferBench = usePreviewCatalog || useLegacyDevCatalog;
 const downloaded = new Map();  // catalog SHA-256 -> modules
+const collapsedSections = new Set();
 
 async function catalogApp(item) {
   if (!downloaded.has(item.sha256)) downloaded.set(item.sha256, await fetchApp(catalog, item));
@@ -69,7 +70,7 @@ const infoDialog = mountInfo({
 });
 
 function renderCatalog() {
-  const box = $('catalog');
+  const box = catalogElement;
   const bench = catalog?.profile === 'smartbeacon';
   const menu = catalog && menuState(catalog, staged, preferBench);
   $('menuUpdate').hidden = usePreviewCatalog || !menu?.canUpdate;
@@ -79,40 +80,76 @@ function renderCatalog() {
     if (menu.status === 'different') label = 'Use matching menu and apps';
     $('stageMenuUpdate').textContent = label;
   }
+  for (const section of box.querySelectorAll('.app-section')) {
+    if (section.open) collapsedSections.delete(section.id);
+    else collapsedSections.add(section.id);
+  }
   if (!catalog) { box.replaceChildren(); return; }
-  const cards = catalog.apps.map(item => {
-    const state = appState(item, installed, staged);
-    const card = document.createElement('div');
-    card.className = `app${staged.some((m, i) => i > 0 && isAppMain(item, m.name)) ? ' staged' : ''}`;
-    card.innerHTML = '<h3><span></span><span class="tag"></span></h3><p class="summary"></p><div class="facts"></div><div class="row"><span class="status"></span><span class="buttons"></span></div>';
-    card.querySelector('h3 span').textContent = item.title;
-    card.querySelector('.tag').textContent = item.category ?? 'App';
-    card.querySelector('.summary').textContent = item.summary ?? item.description;
-    const parts = partsOf(item).length;
-    card.querySelector('.facts').textContent = `v${item.version} · ${parts > 1 ? `${parts} modules · ` : ''}${kib(item.bytes)}`;
-    const status = card.querySelector('.status');
-    status.className = `status ${state.status}`;
-    status.textContent = state.label;
-    const buttons = card.querySelector('.buttons');
-    const button = (label, act, primary = false) => {
-      const b = document.createElement('button');
-      b.textContent = label; b.disabled = busy; if (primary) b.className = 'primary';
-      b.addEventListener('click', () => run(act));
-      buttons.append(b);
-    };
-    const info = document.createElement('button');
-    info.textContent = item.config ? 'Info & settings' : 'Info'; info.className = 'info';
-    info.addEventListener('click', () => infoDialog.open(item));
-    buttons.append(info);
-    if (state.action === 'update') button('Update', () => stageApp(item, null, true), true);
-    if (state.action === 'add') button('Add', () => stageApp(item), true);
-    else button('Remove', async () => { staged = withoutApp(staged, item); log(`Staged: remove ${item.title}.`); });
-    return card;
+  const sections = groupCatalogApps(catalog.apps);
+  const links = document.createElement('nav');
+  links.className = 'app-section-links';
+  links.setAttribute('aria-label', 'App categories');
+  const groups = sections.map(group => {
+    const section = document.createElement('details');
+    section.className = 'app-section';
+    section.id = `apps-${group.id}`;
+    section.open = !collapsedSections.has(section.id);
+    const summary = document.createElement('summary');
+    const heading = document.createElement('h3');
+    heading.textContent = group.title;
+    summary.append(heading);
+
+    const grid = document.createElement('div');
+    grid.className = 'apps';
+    grid.append(...group.apps.map(item => appCard(item, group.title)));
+    section.append(summary, grid);
+
+    const link = document.createElement('a');
+    link.href = `#${section.id}`;
+    link.textContent = group.title;
+    link.addEventListener('click', () => { section.open = true; });
+    links.append(link);
+    return section;
   });
-  box.replaceChildren(...cards);
+  box.replaceChildren(...(groups.length > 1 ? [links, ...groups] : groups));
   $('catalogNote').textContent = bench
     ? `Requires H9 Toolbox Firmware ${usePreviewCatalog ? `v${benchVersion}` : 'v0.1.5 (development build)'}.`
     : `${catalog.apps.length} app(s) available. Add or remove them here, then Write to radio.`;
+}
+
+function appCard(item, groupTitle) {
+  const state = appState(item, installed, staged);
+  const card = document.createElement('div');
+  card.className = `app${staged.some((m, i) => i > 0 && isAppMain(item, m.name)) ? ' staged' : ''}`;
+  card.innerHTML = '<h4><span></span></h4><p class="summary"></p><div class="facts"></div><div class="row"><span class="status"></span><span class="buttons"></span></div>';
+  card.querySelector('h4 span').textContent = item.title;
+  if (item.category && item.category !== groupTitle && item.category !== 'Apps') {
+    const category = document.createElement('span');
+    category.className = 'tag';
+    category.textContent = item.category;
+    card.querySelector('h4').append(category);
+  }
+  card.querySelector('.summary').textContent = item.summary ?? item.description;
+  const parts = partsOf(item).length;
+  card.querySelector('.facts').textContent = `v${item.version} · ${parts > 1 ? `${parts} modules · ` : ''}${kib(item.bytes)}`;
+  const status = card.querySelector('.status');
+  status.className = `status ${state.status}`;
+  status.textContent = state.label;
+  const buttons = card.querySelector('.buttons');
+  const button = (label, act, primary = false) => {
+    const b = document.createElement('button');
+    b.textContent = label; b.disabled = busy; if (primary) b.className = 'primary';
+    b.addEventListener('click', () => run(act));
+    buttons.append(b);
+  };
+  const info = document.createElement('button');
+  info.textContent = item.config ? 'Info & settings' : 'Info'; info.className = 'info';
+  info.addEventListener('click', () => infoDialog.open(item));
+  buttons.append(info);
+  if (state.action === 'update') button('Update', () => stageApp(item, null, true), true);
+  if (state.action === 'add') button('Add', () => stageApp(item), true);
+  else button('Remove', async () => { staged = withoutApp(staged, item); log(`Staged: remove ${item.title}.`); });
+  return card;
 }
 
 function log(message, level = 'info') {
@@ -451,7 +488,12 @@ $('removeAll').addEventListener('click', () => run(async () => {
 }));
 
 render();
-refreshCatalog().then(render);
+refreshCatalog().then(() => {
+  render();
+  // The category targets only exist after the catalog has loaded.
+  const section = document.getElementById(location.hash.slice(1));
+  if (section?.matches('#catalog > .app-section')) section.scrollIntoView();
+});
 
 // Boot logo: the shared logo tool on this page's radio connection. While it
 // writes, the module controls are busy, and it waits while they are.
