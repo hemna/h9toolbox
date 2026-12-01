@@ -2,14 +2,15 @@
 
 Free browser tools and custom firmware for the TIDRADIO TD-H9.
 
-[Open H9 Toolbox](https://h9toolbox.com/) · [Explore the firmware](https://h9toolbox.com/firmware/) · [Bluetooth programmer](https://h9toolbox.com/programmer/) · [App Manager](https://h9toolbox.com/apps/) · [Changelog](CHANGELOG.md)
+[Open H9 Toolbox](https://h9toolbox.com/) · [Explore the firmware](https://h9toolbox.com/firmware/) · [Bluetooth programmer](https://h9toolbox.com/programmer/) · [App Manager](https://h9toolbox.com/apps/) · [Wiki](wiki/Home.md) · [Changelog](CHANGELOG.md)
 
 ## H9 Toolbox Firmware
 
 H9 Toolbox Firmware builds on the stock Type-C v1.0.38 firmware. It keeps
-your saved channels and settings and adds an app menu. On v0.1.7, press
-**Menu** from the channel screen to open Toolbox or hold **Back** for Quick
-Change. On v0.1.5, hold **Back** for the app menu.
+your saved channels and settings and adds an app menu. On current unified
+menu builds, press **Menu** from the channel screen to open Toolbox.
+If Quick Change was included, hold **Back** to open it. On v0.1.5,
+hold **Back** for the app menu. [Radio controls](wiki/guide/Radio-Controls.md)
 
 - **APRS.** View heard stations, distance and bearing, a map around your GPS
   position, and messages. Use the keypad to send a status packet or canned
@@ -33,18 +34,17 @@ Change. On v0.1.5, hold **Back** for the app menu.
    data-capable USB-C cable and hold **PTT + 2** while powering on the
    Type-C TD-H9. [Firmware updater](https://h9toolbox.com/firmware-update/)
 2. Choose verified H9 Toolbox or stock firmware, review the flash map, then
-   confirm the install. **Full** includes every available build option.
-   **Essentials** includes the core Toolbox features. **Custom** lets you
-   choose the Quick Change controls and APRS modem updater. Firmware v0.1.8
-   adds experimental 33 cm controls and a **Standard** preset with Quick
-   Change and the modem updater. Keep USB connected through verification.
+   confirm the install. **Full** is the default and includes every available
+   build option. **Ham** and **GMRS** select a set of features, and **Custom**
+   lets you select features individually. Keep USB connected through
+   verification. [Firmware installer guide](wiki/guide/Firmware-Installer.md)
    Select the optional `.h9hid` backup for an exact firmware rollback. The
    updater requests a reboot after verification and gives manual restart
    instructions if the radio stays in update mode.
 3. With the radio on its normal channel screen, use the App Manager linked
    from your updater to choose apps and select **Write to radio**.
    Add or update **About**, then open **Setup → About** on the radio to see
-   which build options are included in its firmware.
+   its firmware version and any recognized build options. [About guide](wiki/apps/about.md)
    [App Manager](https://h9toolbox.com/apps/)
 4. If you want full KISS TNC and the updater verifies that the modem
    update was staged, follow **Optional: Unlock KISS TNC** on the restart
@@ -83,10 +83,10 @@ GitHub Pages builds `main` with `scripts/build-site.sh` for
 [h9toolbox.com](https://h9toolbox.com/). Cloudflare Pages builds `dev` with
 `scripts/build-dev-site.sh` for [dev.h9toolbox.com](https://dev.h9toolbox.com/)
 and records that commit at [`/dev-build.txt`](https://dev.h9toolbox.com/dev-build.txt).
-The production installer defaults to H9 Toolbox Firmware v0.1.7.
-The `dev` deployment stages changes before promotion to `main` and currently
-serves v0.1.8 with experimental 33 cm support. Both deployments serve the main
-firmware, far-flash payload and matching App Manager catalog.
+Both build configurations target H9 Toolbox Firmware v0.1.10-rc.11.
+The `dev` branch stages changes before promotion to `main`, including app
+catalog updates that can ship independently from the firmware version.
+[Release and catalog compatibility](wiki/reference/Firmware-Compatibility.md)
 
 The production site uses Google Analytics 4 for page views and automatic
 interaction events. The tag runs only on `h9toolbox.com`. H9 Toolbox keeps
