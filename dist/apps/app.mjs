@@ -8,7 +8,7 @@ import { mountLogoTool } from '../boot-logo/logo-tool.mjs?v=usb3';
 import { PackChecksumError, SLOTS, readPack, restore, uploadPack } from '../doom/upload.mjs?v=20261201apps2';
 import { buildBundle, checkModule, parseBundle, usage } from './bundle.mjs?v=am4';
 import { describeChanges } from './changes.mjs?v=am3';
-import { appState, fetchApp, loadCatalog, menuState, partsOf, selectAppCatalog, withApp, withModule, withModules, withUpdatedMenu, withoutApp } from './catalog.mjs?v=am6';
+import { appState, fetchApp, isAppMain, loadCatalog, menuState, partsOf, selectAppCatalog, withApp, withModule, withModules, withUpdatedMenu, withoutApp } from './catalog.mjs?v=am7';
 import { mountInfo } from './info.mjs?v=am6';
 
 // No stale files: the service worker (sw.js) fetches everything uncached.
@@ -83,7 +83,7 @@ function renderCatalog() {
   const cards = catalog.apps.map(item => {
     const state = appState(item, installed, staged);
     const card = document.createElement('div');
-    card.className = `app${staged.some((m, i) => i > 0 && m.name === item.name) ? ' staged' : ''}`;
+    card.className = `app${staged.some((m, i) => i > 0 && isAppMain(item, m.name)) ? ' staged' : ''}`;
     card.innerHTML = '<h3><span></span><span class="tag"></span></h3><p class="summary"></p><div class="facts"></div><div class="row"><span class="status"></span><span class="buttons"></span></div>';
     card.querySelector('h3 span').textContent = item.title;
     card.querySelector('.tag').textContent = item.category ?? 'App';
@@ -255,10 +255,8 @@ async function refreshCatalog() {
 // After reading the radio: which installed apps have a newer version in the catalog.
 function reportUpdates() {
   if (!catalog || !installed) return;
-  const outdated = catalog.apps.filter(item => {
-    const here = (installed ?? []).slice(1).some(m => m.name === item.name);
-    return here && appState(item, installed, installed).status === 'outdated';
-  }).map(item => `${item.title} ${item.version}`);
+  const outdated = catalog.apps.filter(item => appState(item, installed, installed).status === 'outdated')
+    .map(item => `${item.title} ${item.version}`);
   const menu = menuState(catalog, installed, preferBench);
   if (menu.status === 'outdated') outdated.unshift(`${catalog.menu.title} ${catalog.menu.version}`);
   if (outdated.length) log(`Updates available for ${outdated.join(', ')}.`);

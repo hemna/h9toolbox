@@ -70,7 +70,7 @@ static void draw_status(void)
     char targets[] = { '0' + crystals, ' ', 'G', 'E', 'M', 'S', 0 };
     char remaining[] = { '0' + available - placed, ' ', 'L', 'E', 'F', 'T', 0 };
     gfx_fill(0, 0, H9_WIDTH, 18, UI_BG);
-    gfx_text(4, 2, "BLAST GRID", 10, 1, UI_ACCENT, UI_BG);
+    gfx_text(4, 2, "BOMBERMAN 2", 11, 1, UI_ACCENT, UI_BG);
     gfx_text(73, 2, targets, 6, 1, UI_HINT, UI_BG);
     gfx_text(119, 2, remaining, 6, 1, 0xba5f, UI_BG);
     gfx_text(4, 10, "CLEAR GEMS       B:EXIT", 23, 1, UI_HINT, UI_BG);

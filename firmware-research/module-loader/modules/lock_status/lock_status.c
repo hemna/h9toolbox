@@ -10,7 +10,7 @@ unsigned module_main(const struct h9_api *api, unsigned self)
     (void)api;
     (void)self;
     gfx_fill(0, 0, H9_WIDTH, H9_HEIGHT, UI_BG);
-    ui_title("LOCK STATUS");
+    ui_title("DIAGLOCK");
     gfx_text(UI_LEFT, 32, "STOCK KEYPAD", 24, 1, UI_DIM, UI_BG);
     unsigned state = STOCK_KEYPAD_LOCKED;
     gfx_text(UI_LEFT, 48, state == 1 ? "LOCKED" : state == 0 ? "UNLOCKED" : "UNKNOWN", 24, 1, UI_TEXT, UI_BG);

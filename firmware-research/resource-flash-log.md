@@ -6558,3 +6558,11 @@ result yet.**
   for byte. Host tests cover waypoint power cuts and coordinate
   handoffs, radio link frame validation and route restoration, local
   games, and PIN handling. Radio and two-device RF checks are pending.
+
+### Original contributed app names
+
+- Restored the original TDH9Apps titles and module names in the RC11
+  catalog and on the radio. App Manager treats each previous name as an
+  update to the same app and removes the previous module when applying
+  the update. Tracker recognizes both TRACKSVR and the previous WAYPOINTS
+  module while the two apps are updated.

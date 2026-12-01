@@ -7,7 +7,7 @@ static uint32_t ticks;
 #define STACK_TICK ticks
 #include "stack_shift.c"
 
-static unsigned polls, rectangles;
+static unsigned polls, rectangles, saw_title;
 
 unsigned h9_key(void)
 {
@@ -35,9 +35,11 @@ unsigned gfx_text(unsigned x, unsigned y, const char *text, unsigned max,
                   unsigned scale, uint16_t fg, uint16_t bg)
 {
     (void)fg;
+    (void)bg;
     unsigned count = 0;
     while (count < max && text[count]) count++;
     assert(x + count * 6 * scale <= H9_WIDTH && y + 8 * scale <= H9_HEIGHT);
+    if (!strcmp(text, "TETRIS")) saw_title = count == 6;
     return x + count * 6 * scale;
 }
 
@@ -72,12 +74,12 @@ int main(void)
     memset(board, 0, sizeof board);
     charge = 0;
     assert(module_main(NULL, 0) == 0);
-    assert(polls == 15 && rectangles > HEIGHT * WIDTH);
+    assert(saw_title && polls == 15 && rectangles > HEIGHT * WIDTH);
     int blocks = 0;
     for (int y = 0; y < HEIGHT; y++)
         for (int x = 0; x < WIDTH; x++) blocks += board[y][x] != 0;
     assert(blocks == 2 || blocks == 3 || blocks == 5);
 
-    puts("stack shift ok");
+    puts("tetris ok");
     return 0;
 }

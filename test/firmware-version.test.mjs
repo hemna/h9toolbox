@@ -205,10 +205,20 @@ test('RC11 App Manager offers each contributed app and checks the radio capacity
     assert.equal(app.credits.license, 'MIT');
     assert.match(await readFile(new URL(app.credits.licenseFile, base), 'utf8'), /MIT License/);
   }
+  const originalNames = {
+    reversi: 'OTHELLO', mines: 'MINESWIPER', pool: '8BALLPOOL',
+    fuse_maze: 'BOMBERMAN', blast_grid: 'BOMBERMAN2', relay_tanks: 'BATTLECITY',
+    shaft_runner: 'LOADRUNNER', stack_shift: 'TETRIS', sea_fight: 'SEAFIGHT',
+    radio_pool: 'APRSPOOL', waypoints: 'TRACKSVR', picture_viewer: 'DKXCEPIC', lock_status: 'DIAGLOCK',
+  };
+  for (const [id, name] of Object.entries(originalNames)) {
+    assert.equal(apps.get(id).name, name);
+    assert.notEqual(apps.get(id).previousName, name);
+  }
   assert.equal(apps.get('aprs').version, '1.1');
   assert.match(apps.get('aprs').controls.join(' '), /6 \(NAV\)/);
   assert.equal(apps.get('aprs').modules.find(part => part.name === 'APRS BEACON').crc16, '8105');
-  assert.match(apps.get('tracker').controls.join(' '), /Open Waypoints/);
+  assert.match(apps.get('tracker').controls.join(' '), /Open Tracker Saver/);
 
 
   const downloads = new Map(await Promise.all(
@@ -225,13 +235,13 @@ test('RC11 App Manager offers each contributed app and checks the radio capacity
   for (const module of modules.filter(part => ['.SF RADIO', '.PL RADIO'].includes(part.name))) {
     assert.ok(module.body.length + module.bss <= 0x2B818 - 0x29F00);
   }
-  assert.deepEqual(downloads.get('waypoints').map(part => part.name), ['WAYPOINTS', '.WPT EDIT']);
+  assert.deepEqual(downloads.get('waypoints').map(part => part.name), ['TRACKSVR', '.WPT EDIT']);
   for (const module of downloads.get('waypoints')) {
     assert.ok(module.body.length + module.bss <= 0x2B368 - 0x29F00 - 32);
   }
   assert.equal(modules[0].name, 'MENU');
-  for (const name of ['SNAKE', 'MINES', 'REVERSI', '8 BALL POOL',
-    'FUSE MAZE', 'BLAST GRID', 'RELAY TANKS', 'SHAFT RUNNER', 'STACK SHIFT']) {
+  for (const name of ['SNAKE', 'MINESWIPER', 'OTHELLO', '8BALLPOOL',
+    'BOMBERMAN', 'BOMBERMAN2', 'BATTLECITY', 'LOADRUNNER', 'TETRIS']) {
     const game = modules.find(module => module.name === name);
     assert.equal(game.category, 'games');
     assert.ok(game.bss > 0);

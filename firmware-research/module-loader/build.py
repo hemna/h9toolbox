@@ -536,38 +536,38 @@ def build_modules(out: Path, toolchain: Path, resident: bool = False, *,
         for name, module, category in (
             ("BOOTSCREEN", "bootscreen", "tools"),
             ("SNAKE", "snake", "games"),
-            ("MINES", "mines", "games"),
-            ("REVERSI", "reversi", "games"),
-            ("8 BALL POOL", "pool", "games"),
+            ("MINESWIPER", "mines", "games"),
+            ("OTHELLO", "reversi", "games"),
+            ("8BALLPOOL", "pool", "games"),
         ):
             contributed.append(c_module(name, ROOT / "modules" / module / f"{module}.c",
                                         category=category, allow_bss=category == "games"))
         for name, directory, category in (
-            ("FUSE MAZE", "fuse_maze", "games"),
-            ("BLAST GRID", "blast_grid", "games"),
-            ("RELAY TANKS", "relay_tanks", "games"),
-            ("SHAFT RUNNER", "shaft_runner", "games"),
-            ("STACK SHIFT", "stack_shift", "games"),
-            ("PICTURE VIEWER", "picture_viewer", "tools"),
+            ("BOMBERMAN", "fuse_maze", "games"),
+            ("BOMBERMAN2", "blast_grid", "games"),
+            ("BATTLECITY", "relay_tanks", "games"),
+            ("LOADRUNNER", "shaft_runner", "games"),
+            ("TETRIS", "stack_shift", "games"),
+            ("DKXCEPIC", "picture_viewer", "tools"),
             ("PASSLOCK", "passlock", "tools"),
-            ("LOCK STATUS", "lock_status", "diagnostics"),
+            ("DIAGLOCK", "lock_status", "diagnostics"),
             ("LOCK RESEARCH", "lock_research", "diagnostics"),
         ):
             catalog_only.append(c_module(name, ROOT / "modules" / directory / f"{directory}.c",
                                          category=category, allow_bss=category == "games"))
         waypoints = ROOT / "modules" / "waypoints"
-        catalog_only.append(c_module("WAYPOINTS", waypoints / "waypoints.c", waypoints / "waypoint_store.c",
+        catalog_only.append(c_module("TRACKSVR", waypoints / "waypoints.c", waypoints / "waypoint_store.c",
                                      common / "toolbox_settings_pair.c", common / "fix_store.c", category="apps"))
         catalog_only.append(c_module(".WPT EDIT", waypoints / "waypoint_editor.c"))
         sea = ROOT / "modules" / "sea_fight"
         pool = ROOT / "modules" / "radio_pool"
         radio_link = (sea / "link.c", aprs_dir / "aprs_core_tx.c", aprs_dir / "aprs_tx.c")
         catalog_only.extend((
-            c_module("SEA FIGHT", sea / "sea_fight.c", sea / "sf_core.c", sea / "sf_cpu.c",
+            c_module("SEAFIGHT", sea / "sea_fight.c", sea / "sf_core.c", sea / "sf_cpu.c",
                      category="games", allow_bss=True),
             c_module(".SF RADIO", sea / "sf_radio.c", sea / "sf_core.c", *radio_link,
                      extra_flags=("-DH9_ARCADE_RADIO",), allow_bss=True),
-            c_module("RADIO POOL", pool / "radio_pool.c", pool / "pl_core.c",
+            c_module("APRSPOOL", pool / "radio_pool.c", pool / "pl_core.c",
                      category="games", allow_bss=True),
             c_module(".PL RADIO", pool / "pl_radio.c", pool / "pl_core.c", *radio_link,
                      extra_flags=("-DH9_ARCADE_RADIO",), allow_bss=True),
@@ -580,7 +580,7 @@ def build_modules(out: Path, toolchain: Path, resident: bool = False, *,
             limit = TRACKER_RAM_START
             if app["name"] in (".SF RADIO", ".PL RADIO"):
                 limit = TRACKER_RAM_END
-            elif app["name"] in ("WAYPOINTS", ".WPT EDIT"):
+            elif app["name"] in ("TRACKSVR", ".WPT EDIT"):
                 limit -= 32   # waypoint editor draft below Tracker state
             if len(app["body"]) + app["bss"] > limit - LOAD:
                 raise ValueError(f"{app['name']} overlaps radio state above {limit:#x}")

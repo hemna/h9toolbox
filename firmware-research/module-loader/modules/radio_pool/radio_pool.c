@@ -11,7 +11,7 @@ unsigned module_main(const struct h9_api *api, unsigned self)
     (void)api;
     (void)self;
     gfx_fill(0, 0, H9_WIDTH, H9_HEIGHT, GFX_BLACK);
-    gfx_text(15, 12, "RADIO POOL", 10, 2, 0x07FF, GFX_BLACK);
+    gfx_text(26, 12, "APRS POOL", 9, 2, 0x07FF, GFX_BLACK);
     gfx_text(14, 49, "1: PLAY LOCAL", 14, 1, GFX_WHITE, GFX_BLACK);
     gfx_text(14, 68, "2: RADIO LINK", 14, 1, GFX_WHITE, GFX_BLACK);
     gfx_text(14, 106, "BACK: EXIT", 10, 1, GFX_GREY, GFX_BLACK);

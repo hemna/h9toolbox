@@ -73,7 +73,7 @@ The `htcommander` repository is a separate project with its own TD-H9 integratio
 ## Contributors
 
 Thanks to dkxce for the MIT-licensed code and ideas behind Tracker,
-Waypoints, Bootscreen, Picture Viewer, the lock tools and the expanded
+Tracker Saver, Bootscreen, DKXCEPIC, the lock tools and the expanded
 on-radio game catalog.
 [TDH9Apps source](https://github.com/dkxce/TDH9Apps) · [Third-party notices](THIRD_PARTY_NOTICES.md)
 

@@ -1,4 +1,4 @@
-/* PICTURE VIEWER. Based on dkxce's DKXCEPIC from TDH9Apps (MIT).
+/* DKXCEPIC, adapted from dkxce's TDH9Apps (MIT).
  * Existing custom packs are read-only. A game upload can own the font tail,
  * so check its directory before displaying pack contents. Saved Robot 36
  * images are read through the firmware's validated storage interface. */

@@ -153,7 +153,7 @@ static void draw_screen(void)
     gfx_fill(0, 0, H9_WIDTH, H9_HEIGHT, BACKGROUND);
     gfx_fill(93, 19, 64, 99, RAIL);
     gfx_fill(95, 21, 60, 95, BACKGROUND);
-    gfx_text(6, 6, "STACK SHIFT", 11, 1, ACCENT, BACKGROUND);
+    gfx_text(6, 6, "TETRIS", 6, 1, ACCENT, BACKGROUND);
     gfx_text(6, 25, "CHARGE 12", 9, 1, TEXT, BACKGROUND);
     gfx_text(6, 54, "NEXT", 4, 1, TEXT, BACKGROUND);
     gfx_text(6, 81, "4/6 SHIFT", 9, 1, TEXT, BACKGROUND);

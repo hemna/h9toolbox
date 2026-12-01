@@ -93,9 +93,9 @@ static void num_to_str(char *d, int32_t v)
 static void draw_hud(void)
 {
     char buf[12];
-    gfx_fill(34, 1, 24, 8, UI_BG);
+    gfx_fill(66, 1, 24, 8, UI_BG);
     num_to_str(buf, flags_left);
-    gfx_text(34, 1, buf, 4, 1, UI_TEXT, UI_BG);
+    gfx_text(66, 1, buf, 4, 1, UI_TEXT, UI_BG);
 }
 
 /* Draw one cell, including the cursor if selected */
@@ -251,8 +251,8 @@ unsigned module_main(const struct h9_api *api, unsigned self)
     gfx_fill(0, 0, H9_WIDTH, H9_HEIGHT, GFX_BLACK);
 
     /* Controls at the top of the screen */
-    gfx_text(2,   1, "MINES",     5, 1, UI_ACCENT, UI_BG);
-    gfx_text(60,  1, "2468:MOVE", 9, 1, UI_HINT,   UI_BG);
+    gfx_text(2,   1, "MINESWIPER", 10, 1, UI_ACCENT, UI_BG);
+    gfx_text(100, 1, "2468:MOVE",   9, 1, UI_HINT,   UI_BG);
     gfx_text(2,   9, "0:OPEN",    6, 1, UI_HINT,   UI_BG);
     gfx_text(42,  9, "*:FLAG",    6, 1, UI_HINT,   UI_BG);
     gfx_text(82,  9, "#:NEW",     5, 1, UI_HINT,   UI_BG);

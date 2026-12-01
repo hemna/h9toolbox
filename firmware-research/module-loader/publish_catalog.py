@@ -153,9 +153,9 @@ def publish(bundle_path: Path = BUNDLE, out: Path = OUT, *, smartbeacon: bool = 
                 *app["controls"],
                 "With Tracker installed, press 6 (NAV) in Station Info or Map to open Tracker's Radar for the selected station with a known position. Press Back from Radar to reach the Tracker menu, then Back to return to APRS.",
             ]
-        if app["id"] == "tracker" and "WAYPOINTS" in built:
+        if app["id"] == "tracker" and "TRACKSVR" in built:
             app["version"] = "1.1"
-            app["controls"] = [*app["controls"], "Open Waypoints from the Tracker menu to save or recall positions."]
+            app["controls"] = [*app["controls"], "Open Tracker Saver from the Tracker menu to save or recall positions."]
         apps.append(app)
 
     def entry(item: dict) -> dict:

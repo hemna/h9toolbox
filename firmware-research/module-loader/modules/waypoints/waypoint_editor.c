@@ -1,4 +1,4 @@
-/* Coordinate and name editors for Waypoints. The draft is kept in module RAM. */
+/* Coordinate and name editors for Tracker Saver. The draft is kept in module RAM. */
 #include "waypoint_ui.h"
 #include "../tracker/trk.h"
 
@@ -119,7 +119,7 @@ unsigned module_main(const struct h9_api *api, unsigned self)
     (void)self;
     if (WP_DRAFT->magic != WP_DRAFT_MAGIC || WP_DRAFT->state != WP_EDITING) return 0;
     WP_DRAFT->state = edit_point(&WP_DRAFT->point) ? WP_EDIT_SAVE : WP_EDIT_CANCEL;
-    request(WAYPOINTS_MODULE);
-    H9_REQUEST->name[sizeof WAYPOINTS_MODULE] = WP_RESUME;
+    request(TRACKSVR_MODULE);
+    H9_REQUEST->name[sizeof TRACKSVR_MODULE] = WP_RESUME;
     return 0;
 }

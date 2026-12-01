@@ -131,11 +131,12 @@
   },
   {
    "id": "reversi",
-   "name": "REVERSI",
-   "title": "Reversi",
+   "name": "OTHELLO",
+   "previousName": "REVERSI",
+   "title": "Othello",
    "version": "1.0",
    "category": "Games",
-   "description": "Play Reversi against the radio. Place discs to flip your opponent's discs and finish with the most on the board.",
+   "description": "Play Othello against the radio. Place discs to flip your opponent's discs and finish with the most on the board.",
    "controls": [
     "Move the cursor with 2, 4, 6 and 8. You can also use 5 to move down.",
     "Press 0 to place a disc, # for a new game, or Back to leave."
@@ -148,22 +149,23 @@
    },
    "modules": [
     {
-     "name": "REVERSI",
+     "name": "OTHELLO",
      "bytes": 1977,
      "ram": 2068,
-     "crc16": "0de0"
+     "crc16": "3cf2"
     }
    ],
    "file": "reversi.h9mod",
    "bytes": 1977,
    "ram": 2068,
-   "crc16": "0de0",
-   "sha256": "bb05aadc3e7984bc6b99fd15de218d53f7e1b8eee3a81be7c96cc57f989de265"
+   "crc16": "3cf2",
+   "sha256": "0eb1f37ee7bca1bfe552b2708d276eb0d1b2c04dfd0ddad4322c51f1e71e1e6d"
   },
   {
    "id": "mines",
-   "name": "MINES",
-   "title": "Mines",
+   "name": "MINESWIPER",
+   "previousName": "MINES",
+   "title": "Mineswiper",
    "version": "1.0",
    "category": "Games",
    "description": "Find 22 hidden mines on a 15-by-11 grid. Use the numbers to open every safe square.",
@@ -179,21 +181,22 @@
    },
    "modules": [
     {
-     "name": "MINES",
-     "bytes": 1962,
+     "name": "MINESWIPER",
+     "bytes": 1968,
      "ram": 2506,
-     "crc16": "95da"
+     "crc16": "76ae"
     }
    ],
    "file": "mines.h9mod",
-   "bytes": 1962,
+   "bytes": 1968,
    "ram": 2506,
-   "crc16": "95da",
-   "sha256": "bd0b803d80c3115aeb74e772fab4ff7bd0eccdd42b662d5582cf0eadbd77b538"
+   "crc16": "76ae",
+   "sha256": "a4aff394307a12a653d11d98a8d371d5bfaee0f4bb69d4f6312b170eaa2ac516"
   },
   {
    "id": "pool",
-   "name": "8 BALL POOL",
+   "name": "8BALLPOOL",
+   "previousName": "8 BALL POOL",
    "title": "8 Ball Pool",
    "version": "1.0",
    "category": "Games",
@@ -210,22 +213,23 @@
    },
    "modules": [
     {
-     "name": "8 BALL POOL",
-     "bytes": 2620,
+     "name": "8BALLPOOL",
+     "bytes": 2624,
      "ram": 2888,
-     "crc16": "5e52"
+     "crc16": "8464"
     }
    ],
    "file": "pool.h9mod",
-   "bytes": 2620,
+   "bytes": 2624,
    "ram": 2888,
-   "crc16": "5e52",
-   "sha256": "13e267cb11341f933c33737332adb40f5ae5b2cbd310ab500a1990861f1cfd59"
+   "crc16": "8464",
+   "sha256": "f09f3f05ac92074abb9b16cf049598a2e15b24fd2942eb55029e8a0198a75241"
   },
   {
    "id": "fuse_maze",
-   "name": "FUSE MAZE",
-   "title": "Fuse Maze",
+   "name": "BOMBERMAN",
+   "previousName": "FUSE MAZE",
+   "title": "Bomberman",
    "version": "1.0",
    "category": "Games",
    "description": "Recover energy cores from a generated maze while avoiding roaming hazards.",
@@ -241,22 +245,23 @@
    },
    "modules": [
     {
-     "name": "FUSE MAZE",
+     "name": "BOMBERMAN",
      "bytes": 2905,
      "ram": 3376,
-     "crc16": "4453"
+     "crc16": "d3e8"
     }
    ],
    "file": "fuse_maze.h9mod",
    "bytes": 2905,
    "ram": 3376,
-   "crc16": "4453",
-   "sha256": "872bf507b8db040c4a8c946b33727e554eb314f4c49706be2c111b196b7a1759"
+   "crc16": "d3e8",
+   "sha256": "55d3eb6dbe63c09783f6ebf9c2f0bafa40244abb51aed104f53bc0dedf02f2dd"
   },
   {
    "id": "blast_grid",
-   "name": "BLAST GRID",
-   "title": "Blast Grid",
+   "name": "BOMBERMAN2",
+   "previousName": "BLAST GRID",
+   "title": "Bomberman 2",
    "version": "1.0",
    "category": "Games",
    "description": "Place a batch of pulse anchors to clear crystals from a generated board.",
@@ -272,22 +277,23 @@
    },
    "modules": [
     {
-     "name": "BLAST GRID",
-     "bytes": 1952,
-     "ram": 2328,
-     "crc16": "4d49"
+     "name": "BOMBERMAN2",
+     "bytes": 1953,
+     "ram": 2344,
+     "crc16": "9573"
     }
    ],
    "file": "blast_grid.h9mod",
-   "bytes": 1952,
-   "ram": 2328,
-   "crc16": "4d49",
-   "sha256": "7242c338b3a4695b5a21f397887452c10723efb309d2bae0c9a4bf63632e2009"
+   "bytes": 1953,
+   "ram": 2344,
+   "crc16": "9573",
+   "sha256": "d87588d8dd862ab462c05eae2168dce0aa4860a6d1d0834490b934bcef3b1cd3"
   },
   {
    "id": "relay_tanks",
-   "name": "RELAY TANKS",
-   "title": "Relay Tanks",
+   "name": "BATTLECITY",
+   "previousName": "RELAY TANKS",
+   "title": "Battle City",
    "version": "1.0",
    "category": "Games",
    "description": "Activate three relays and drive to the gate while facing enemy drones.",
@@ -303,22 +309,23 @@
    },
    "modules": [
     {
-     "name": "RELAY TANKS",
+     "name": "BATTLECITY",
      "bytes": 2183,
      "ram": 2664,
-     "crc16": "390d"
+     "crc16": "a3aa"
     }
    ],
    "file": "relay_tanks.h9mod",
    "bytes": 2183,
    "ram": 2664,
-   "crc16": "390d",
-   "sha256": "d26edd31b2c3cfd47ad064f1f9ad340381e216b1af544c07a78824b29b1fb6d9"
+   "crc16": "a3aa",
+   "sha256": "6670ed1e95c88b2a6716275e498bb895326857b27aa5e66cf1d0b7c8951601d6"
   },
   {
    "id": "shaft_runner",
-   "name": "SHAFT RUNNER",
-   "title": "Shaft Runner",
+   "name": "LOADRUNNER",
+   "previousName": "SHAFT RUNNER",
+   "title": "Load Runner",
    "version": "1.0",
    "category": "Games",
    "description": "Collect four survey kits and reach the hatch before the air runs out.",
@@ -334,22 +341,23 @@
    },
    "modules": [
     {
-     "name": "SHAFT RUNNER",
-     "bytes": 2305,
-     "ram": 2807,
-     "crc16": "fed4"
+     "name": "LOADRUNNER",
+     "bytes": 2304,
+     "ram": 2791,
+     "crc16": "0694"
     }
    ],
    "file": "shaft_runner.h9mod",
-   "bytes": 2305,
-   "ram": 2807,
-   "crc16": "fed4",
-   "sha256": "07e81675e7d89831e652cb9d38258ff502eda0c3c644e01fe2093d75db168fac"
+   "bytes": 2304,
+   "ram": 2791,
+   "crc16": "0694",
+   "sha256": "40f06741e7005582d3521214e1fe3f3a6d473554f13bf7664c32c4109c6fc442"
   },
   {
    "id": "stack_shift",
-   "name": "STACK SHIFT",
-   "title": "Stack Shift",
+   "name": "TETRIS",
+   "previousName": "STACK SHIFT",
+   "title": "Tetris",
    "version": "1.0",
    "category": "Games",
    "description": "Clear rows with five custom pieces and reach a charge of 12.",
@@ -364,21 +372,22 @@
    },
    "modules": [
     {
-     "name": "STACK SHIFT",
-     "bytes": 1823,
+     "name": "TETRIS",
+     "bytes": 1817,
      "ram": 2068,
-     "crc16": "ad6e"
+     "crc16": "e4c2"
     }
    ],
    "file": "stack_shift.h9mod",
-   "bytes": 1823,
+   "bytes": 1817,
    "ram": 2068,
-   "crc16": "ad6e",
-   "sha256": "83562d261669a3012902e2650e05b01d4d9c70305a5acdc5502ddcc1fd38d156"
+   "crc16": "e4c2",
+   "sha256": "841454d30feaefc2cecae731f54ae98d21115abb125c0dc02565d35650f47d85"
   },
   {
    "id": "sea_fight",
-   "name": "SEA FIGHT",
+   "name": "SEAFIGHT",
+   "previousName": "SEA FIGHT",
    "title": "Sea Fight",
    "version": "1.0",
    "category": "Games",
@@ -400,7 +409,7 @@
    },
    "modules": [
     {
-     "name": "SEA FIGHT",
+     "name": "SEAFIGHT",
      "bytes": 3603,
      "ram": 4096,
      "crc16": "f305"
@@ -416,12 +425,13 @@
    "bytes": 9324,
    "ram": 6100,
    "crc16": "f305",
-   "sha256": "981db159dcf14d7b532dd6b72f80683f1edcda914c84346d4580b7c567c89393"
+   "sha256": "3f6dd8944df8c556bddf4dc7923be51d9441bb08335a56ca060c504406429791"
   },
   {
    "id": "radio_pool",
-   "name": "RADIO POOL",
-   "title": "Radio Pool",
+   "name": "APRSPOOL",
+   "previousName": "RADIO POOL",
+   "title": "APRS Pool",
    "version": "1.0",
    "category": "Games",
    "description": "Play pool locally or take turns with a second radio.",
@@ -442,10 +452,10 @@
    },
    "modules": [
     {
-     "name": "RADIO POOL",
+     "name": "APRSPOOL",
      "bytes": 2798,
      "ram": 2976,
-     "crc16": "ad53"
+     "crc16": "7c35"
     },
     {
      "name": ".PL RADIO",
@@ -457,8 +467,8 @@
    "file": "radio_pool.h9mod",
    "bytes": 8738,
    "ram": 6288,
-   "crc16": "ad53",
-   "sha256": "bfffbaa46392d4bcaaa91832dcadf47822401eb4708debc957a55c3f7995f096"
+   "crc16": "7c35",
+   "sha256": "a216ba4ce8f569c62d211a9c9579623344060cd356038adc2c4d6511f5d71caf"
   },
   {
    "id": "aprs",
@@ -644,9 +654,9 @@
    "modules": [
     {
      "name": "TRACKER",
-     "bytes": 4884,
-     "ram": 4884,
-     "crc16": "6e06"
+     "bytes": 4948,
+     "ram": 4948,
+     "crc16": "144e"
     },
     {
      "name": ".TRK FIXED",
@@ -685,7 +695,7 @@
     "Open Apps \u2192 Tracker on the radio. Use NAVTO \u2192 FIXED to enter coordinates or NAVTO \u2192 CURRENT to use your GPS fix as the target.",
     "In Radar or Map, press Menu to start, pause or resume recording. Up or Down switches between the views, 5 opens Points, 0 switches between full and split views, and Back returns to the Tracker menu.",
     "In Radar, * changes the bearing display. In Map, * and # change the scale and 2, 4, 6 and 8 pan the view.",
-    "Open Waypoints from the Tracker menu to save or recall positions."
+    "Open Tracker Saver from the Tracker menu to save or recall positions."
    ],
    "notes": [
     "Recording runs while Tracker screens are open. The track stays in RAM, and opening another app or restarting the radio can clear it."
@@ -697,10 +707,10 @@
     "licenseFile": "LICENSE.dkxce.md"
    },
    "file": "tracker.h9mod",
-   "bytes": 26374,
+   "bytes": 26438,
    "ram": 5076,
-   "crc16": "6e06",
-   "sha256": "5ab3ac7f1be3fa3016697a846c402ae9b82a0947ad1f288ebb8e1c6502a3740d"
+   "crc16": "144e",
+   "sha256": "d069525a74d782238b1c51958517c807e1e2cb80eb1d26d112eb2b54d1c1814f"
   },
   {
    "id": "bootscreen",
@@ -760,13 +770,14 @@
   },
   {
    "id": "waypoints",
-   "name": "WAYPOINTS",
-   "title": "Waypoints",
+   "name": "TRACKSVR",
+   "previousName": "WAYPOINTS",
+   "title": "Tracker Saver",
    "version": "1.0",
    "category": "Tools",
    "description": "Save, browse, and navigate to named waypoints on the radio.",
    "controls": [
-    "Open Apps \u2192 Waypoints to add, browse, edit, or delete saved positions. Press 5 (NAV) on a saved position to open Tracker Radar."
+    "Open Apps \u2192 TRACKSVR to add, browse, edit, or delete saved positions. Press 5 (NAV) on a saved position to open Tracker Radar."
    ],
    "credits": {
     "author": "dkxce",
@@ -776,31 +787,32 @@
    },
    "modules": [
     {
-     "name": "WAYPOINTS",
-     "bytes": 5037,
-     "ram": 5037,
-     "crc16": "bef2"
+     "name": "TRACKSVR",
+     "bytes": 5049,
+     "ram": 5049,
+     "crc16": "1341"
     },
     {
      "name": ".WPT EDIT",
-     "bytes": 1824,
-     "ram": 1824,
-     "crc16": "4ac2"
+     "bytes": 1820,
+     "ram": 1820,
+     "crc16": "de8f"
     }
    ],
    "notes": [
-    "Waypoints stores up to 254 points separately from the app bundle. Install Tracker to navigate to a waypoint."
+    "Tracker Saver stores up to 254 points separately from the app bundle. Install Tracker to navigate to a waypoint."
    ],
    "file": "waypoints.h9mod",
-   "bytes": 6861,
-   "ram": 5037,
-   "crc16": "bef2",
-   "sha256": "da665f41b0117b3acd1d84f39d4e37b15c5193774823e2581b3c98d1e0ca683f"
+   "bytes": 6869,
+   "ram": 5049,
+   "crc16": "1341",
+   "sha256": "af4425db475fedf02eb53f62b4ddc3a198b8d1896ac6b84c5e89174006e67318"
   },
   {
    "id": "picture_viewer",
-   "name": "PICTURE VIEWER",
-   "title": "Picture Viewer",
+   "name": "DKXCEPIC",
+   "previousName": "PICTURE VIEWER",
+   "title": "DKXCEPIC",
    "version": "1.0",
    "category": "Tools",
    "description": "Browse saved Robot 36 images, compatible DKXCEPI image packs, and the boot logo.",
@@ -815,7 +827,7 @@
    },
    "modules": [
     {
-     "name": "PICTURE VIEWER",
+     "name": "DKXCEPIC",
      "bytes": 1009,
      "ram": 1009,
      "crc16": "3d25"
@@ -825,7 +837,7 @@
    "bytes": 1009,
    "ram": 1009,
    "crc16": "3d25",
-   "sha256": "6e30e6245c2262529bb8051eff9391af09e554fad0e45bb08eb8b327a0e28cda"
+   "sha256": "48b22674d8063dba066028036d5288075d069430339593961c9a0e43d6f2a648"
   },
   {
    "id": "passlock",
@@ -862,8 +874,9 @@
   },
   {
    "id": "lock_status",
-   "name": "LOCK STATUS",
-   "title": "Lock Status",
+   "name": "DIAGLOCK",
+   "previousName": "LOCK STATUS",
+   "title": "Diaglock",
    "version": "1.0",
    "category": "Diagnostics",
    "description": "Read the stock keypad lock state without changing radio settings.",
@@ -878,17 +891,17 @@
    },
    "modules": [
     {
-     "name": "LOCK STATUS",
-     "bytes": 411,
-     "ram": 411,
-     "crc16": "49e4"
+     "name": "DIAGLOCK",
+     "bytes": 408,
+     "ram": 408,
+     "crc16": "9ac4"
     }
    ],
    "file": "lock_status.h9mod",
-   "bytes": 411,
-   "ram": 411,
-   "crc16": "49e4",
-   "sha256": "47c0f9bb9f9c32cf4de293e789405adbf66b8fd0f69ee0bc944906034e03d2a6"
+   "bytes": 408,
+   "ram": 408,
+   "crc16": "9ac4",
+   "sha256": "1db3ed30f692da5666182a537ede98c47a5f15b3b521af0ea007bdb04e22d4b5"
   },
   {
    "id": "lock_research",

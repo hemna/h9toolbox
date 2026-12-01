@@ -21,7 +21,7 @@ static void state_init(void)
 
 static void main_label(unsigned i, char *o)
 {
-    static const char *const T[] = { "NAVTO", "RADAR", "MAP", "POINTS", "SETTINGS", "HELP", "ABOUT", "WAYPOINTS" };
+    static const char *const T[] = { "NAVTO", "RADAR", "MAP", "POINTS", "SETTINGS", "HELP", "ABOUT", TRACKSVR_TITLE };
     put(o, T[i]);
 }
 
@@ -144,7 +144,16 @@ unsigned module_main(const struct h9_api *api, unsigned self)
         s->screen = SCR_MAIN;
         if (navto(s)) return 0;
     }
-    unsigned count = nav_module_installed(api, WAYPOINTS_MODULE) ? 8u : 7u;
+    const char *saver = 0;
+    unsigned saver_tag = 0;
+    if (nav_module_installed(api, TRACKSVR_MODULE)) {
+        saver = TRACKSVR_MODULE;
+        saver_tag = sizeof TRACKSVR_MODULE;
+    } else if (nav_module_installed(api, TRACKSVR_LEGACY_MODULE)) {
+        saver = TRACKSVR_LEGACY_MODULE;
+        saver_tag = sizeof TRACKSVR_LEGACY_MODULE;
+    }
+    unsigned count = saver ? 8u : 7u;
     for (;;) {
         int r = menu_run("TRACKER", count, s->main_sel, main_label);
         if (r < 0) {
@@ -153,7 +162,7 @@ unsigned module_main(const struct h9_api *api, unsigned self)
             s->frame_len = s->escape = s->nmea_len = 0;
             if (page == NAV_APRS_MAP) trk_run("APRS MAP");
             else if (page == NAV_APRS_INFO) trk_run(".APRS INFO");
-            else if (page == NAV_WAYPOINTS) trk_run(WAYPOINTS_MODULE);
+            else if (page == NAV_WAYPOINTS && saver) trk_run(saver);
             return 0;
         }
         s->main_sel = (uint8_t)r;
@@ -161,8 +170,8 @@ unsigned module_main(const struct h9_api *api, unsigned self)
         else if (r == 5) help();
         else if (r == 6) about();
         else if (r == 7) {
-            trk_run(WAYPOINTS_MODULE);
-            H9_REQUEST->name[sizeof WAYPOINTS_MODULE] = WAYPOINTS_RETURN_TAG;
+            trk_run(saver);
+            H9_REQUEST->name[saver_tag] = WAYPOINTS_RETURN_TAG;
             return 0;
         }
         else {

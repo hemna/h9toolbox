@@ -62,7 +62,7 @@ static char *decimal(char *dst, unsigned value)
 static void outcome(enum waypoint_status result)
 {
     if (result == WP_OK) return;
-    message("WAYPOINTS", result == WP_FULL ? "WAYPOINT LIST IS FULL" :
+    message(TRACKSVR_TITLE, result == WP_FULL ? "WAYPOINT LIST IS FULL" :
             result == WP_LOCKED ? "STORAGE IS READ ONLY" : "SAVE FAILED");
 }
 
@@ -98,7 +98,7 @@ static int list(const struct h9_api *api, struct waypoint_db *db, int writable, 
         if (key == H9_KEY_BACK) break;
         if (key != H9_KEY_MENU) { move(key, &selected, db->count); continue; }
         struct waypoint point;
-        if (!waypoint_get(db, selected, &point)) { message("WAYPOINTS", "POINT UNREADABLE"); return 0; }
+        if (!waypoint_get(db, selected, &point)) { message(TRACKSVR_TITLE, "POINT UNREADABLE"); return 0; }
         char coords[14];
         screen("SAVED POINT", writable ? "MENU EDIT  5 NAV  BACK" : "5 NAV        BACK RETURN");
         gfx_text(UI_LEFT, 26, point.name, WP_NAME, 2, UI_TEXT, UI_BG);
@@ -111,7 +111,7 @@ static int list(const struct h9_api *api, struct waypoint_db *db, int writable, 
             key = next_key();
             if (key == H9_KEY_BACK) break;
             if (key == H9_KEY_5) {
-                if (!nav_module_installed(api, TRACKER_MODULE)) { message("WAYPOINTS", "ADD TRACKER TO NAVIGATE"); break; }
+                if (!nav_module_installed(api, TRACKER_MODULE)) { message(TRACKSVR_TITLE, "ADD TRACKER TO NAVIGATE"); break; }
                 request(TRACKER_MODULE);
                 nav_target_send_waypoint(H9_REQUEST->name, point.lat, point.lon);
                 return 1;
@@ -157,9 +157,9 @@ unsigned module_main(const struct h9_api *api, unsigned self)
                          .ownership_approved = version > 0x00010Au || (version == 0x00010Au && (!rc || rc >= 3)) };
     struct waypoint_db db;
     enum waypoint_status status = waypoint_open(&db, &io);
-    int from_tracker = waypoint_route(WAYPOINTS_MODULE, sizeof WAYPOINTS_MODULE, WAYPOINTS_RETURN_TAG);
-    int resume = waypoint_route(WAYPOINTS_MODULE, sizeof WAYPOINTS_MODULE, WP_RESUME) && WP_DRAFT->magic == WP_DRAFT_MAGIC;
-    H9_REQUEST->name[sizeof WAYPOINTS_MODULE] = 0;
+    int from_tracker = waypoint_route(TRACKSVR_MODULE, sizeof TRACKSVR_MODULE, WAYPOINTS_RETURN_TAG);
+    int resume = waypoint_route(TRACKSVR_MODULE, sizeof TRACKSVR_MODULE, WP_RESUME) && WP_DRAFT->magic == WP_DRAFT_MAGIC;
+    H9_REQUEST->name[sizeof TRACKSVR_MODULE] = 0;
     WP_DRAFT->magic = 0;
     if (resume) {
         from_tracker = WP_DRAFT->from_tracker != 0;
@@ -168,7 +168,7 @@ unsigned module_main(const struct h9_api *api, unsigned self)
             enum waypoint_status saved = status;
             if (status == WP_OK) saved = db.generation == WP_DRAFT->generation ?
                 waypoint_write(&db, index == WP_MAX ? WP_APPEND : WP_REPLACE, index, &WP_DRAFT->point) : WP_LOCKED;
-            if (saved == WP_OK) message("WAYPOINTS", "POINT SAVED");
+            if (saved == WP_OK) message(TRACKSVR_TITLE, "POINT SAVED");
             else outcome(saved);
         }
     }
@@ -176,7 +176,7 @@ unsigned module_main(const struct h9_api *api, unsigned self)
                                        "SAVE GPS / LAST FIX", "ENTER COORDINATES", "CLEAR SAVED POINTS" };
     unsigned selected = 0;
     for (;;) {
-        screen("WAYPOINTS", status == WP_OK ? "MENU SELECT  BACK EXIT" : "STORAGE READ ONLY");
+        screen(TRACKSVR_TITLE, status == WP_OK ? "MENU SELECT  BACK EXIT" : "STORAGE READ ONLY");
         for (;;) {
             for (unsigned i = 0; i < ROWS; ++i) row(i, i == selected, menu[i]);
             unsigned key = next_key();
@@ -195,7 +195,7 @@ unsigned module_main(const struct h9_api *api, unsigned self)
             if (db.count && confirm("CLEAR ALL WAYPOINTS?")) outcome(waypoint_write(&db, WP_CLEAR, 0, 0));
         } else {
             struct waypoint point = { .name = { 'P', 'O', 'I', 'N', 'T', ' ', ' ', ' ' } };
-            if (!load_coords(api, selected, &point)) message("WAYPOINTS", "POSITION UNAVAILABLE");
+            if (!load_coords(api, selected, &point)) message(TRACKSVR_TITLE, "POSITION UNAVAILABLE");
             else { queue_edit(&db, &point, WP_MAX, from_tracker); return 0; }
         }
         status = waypoint_open(&db, &io);

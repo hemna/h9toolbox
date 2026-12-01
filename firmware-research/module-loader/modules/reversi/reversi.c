@@ -270,7 +270,7 @@ unsigned module_main(const struct h9_api *api, unsigned self)
     gfx_fill(OFF_X + N * CELL - 1, OFF_Y, 2, N * CELL, COL_BORDER);
 
     /* White and black scores in the right panel */
-    gfx_text(118,   2, "REVERSI", 7, 1, UI_ACCENT, UI_BG);
+    gfx_text(118,   2, "OTHELLO", 7, 1, UI_ACCENT, UI_BG);
     gfx_text(120,  14, "YOU",     3, 1, UI_TEXT,   UI_BG);
     gfx_text(120,  36, "CPU",     3, 1, UI_HINT,   UI_BG);
     gfx_text(120,  58, "2468",    4, 1, UI_HINT,   UI_BG);

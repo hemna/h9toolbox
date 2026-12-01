@@ -244,7 +244,7 @@ unsigned module_main(const struct h9_api *api, unsigned self)
     (void)api;
     (void)self;
     gfx_fill(0, 0, H9_WIDTH, H9_HEIGHT, UI_BG);
-    gfx_text(8, 30, "SHAFT RUNNER", 12, 2, UI_ACCENT, UI_BG);
+    gfx_text(14, 30, "LOAD RUNNER", 11, 2, UI_ACCENT, UI_BG);
     gfx_text(15, 61, "PICK UP 4 SURVEY KITS", 21, 1, UI_TEXT, UI_BG);
     gfx_text(15, 75, "EXIT THROUGH THE HATCH", 22, 1, UI_TEXT, UI_BG);
     ui_footer("MENU START   BACK EXIT");

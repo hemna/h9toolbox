@@ -111,7 +111,7 @@ static void draw_status(int paused)
     char stage[] = { 'L', '0' + level / 10, '0' + level % 10, 0 };
     char count[] = { 'C', 'O', 'R', 'E', 'S', ' ', '0' + cores, '/', '2', 0 };
     gfx_fill(0, 0, H9_WIDTH, 18, UI_BG);
-    gfx_text(5, 2, "FUSE MAZE", 9, 1, UI_ACCENT, UI_BG);
+    gfx_text(5, 2, "BOMBERMAN", 9, 1, UI_ACCENT, UI_BG);
     gfx_text(72, 2, count, 9, 1, UI_TEXT, UI_BG);
     gfx_text(137, 2, stage, 3, 1, UI_DIM, UI_BG);
     gfx_text(5, 10, "REVEAL CORES, THEN EXIT", 23, 1, UI_HINT, UI_BG);

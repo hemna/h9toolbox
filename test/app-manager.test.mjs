@@ -150,7 +150,7 @@ test('the Python-built bundle parses here (when built)', { skip: !existsSync(bui
 });
 
 // ---- catalog (dist/apps/catalog.mjs, catalog/ written by publish_catalog.py)
-import { appState, fetchApp, fetchModule, loadCatalog, menuState, partsOf, selectAppCatalog, withModule, withModules, withUpdatedMenu, withoutApp, withoutModule } from '../dist/apps/catalog.mjs';
+import { appState, fetchApp, fetchModule, loadCatalog, menuState, partsOf, selectAppCatalog, withApp, withModule, withModules, withUpdatedMenu, withoutApp, withoutModule } from '../dist/apps/catalog.mjs';
 
 const catalogDir = new URL('../dist/apps/catalog/', import.meta.url);
 const fileFetch = async url => {
@@ -243,6 +243,12 @@ test('dev catalog recognizes the bench apps and restores a downgraded menu in on
   const standaloneBeacon = [oldMenu, diagnostic, aprs.find(m => m.name === 'APRS BEACON')];
   assert.deepEqual(await withUpdatedMenu(bench, standaloneBeacon, { fetcher: fileFetch }), [newMenu, diagnostic, beacon]);
 
+  const renamed = { ...benchAprs, previousName: 'OLD STATIONS' };
+  const renamedBench = { ...bench, apps: [renamed] };
+  const oldName = { ...beacon, name: renamed.previousName };
+  assert.deepEqual(await withUpdatedMenu(renamedBench, [oldMenu, diagnostic, oldName], { fetcher: fileFetch }),
+    [newMenu, diagnostic, ...expectedApps.filter(module => partsOf(renamed).some(part => part.name === module.name))]);
+
   const differentMenu = [MENU, ...installed.slice(1)];
   assert.deepEqual(menuState(bench, differentMenu), { status: 'different', canUpdate: false });
   assert.deepEqual(menuState(bench, differentMenu, true), { status: 'different', canUpdate: true });
@@ -269,4 +275,20 @@ test('multi-module app: added, updated and removed together', () => {
   assert.equal(appState(item, partial, partial).status, 'outdated');
   assert.deepEqual(withoutApp(staged, item).map(m => m.name), ['MENU']);
   assert.equal(appState(item, staged, withoutApp(staged, item)).status, 'removing');
+});
+
+test('updating or removing an app replaces its previous main module name', () => {
+  const parts = parseBundle(buildBundle([mod('TRACKSVR', 300), mod('.WPT EDIT', 200)]));
+  const item = {
+    name: 'TRACKSVR', previousName: 'WAYPOINTS',
+    modules: parts.map(part => ({ name: part.name, crc16: part.crc.toString(16).padStart(4, '0') })),
+  };
+  const other = mod('OTHER APP', 120);
+  const installed = [MENU, { ...parts[0], name: item.previousName }, other, parts[1]];
+  assert.equal(appState(item, installed, installed).status, 'outdated');
+  const updated = withApp(installed, parts, null, item);
+  assert.equal(appState(item, installed, updated).status, 'updating');
+  assert.deepEqual(updated.map(part => part.name), ['MENU', 'OTHER APP', '.WPT EDIT', 'TRACKSVR']);
+  assert.deepEqual(withoutApp(installed, item), [MENU, other]);
+  assert.deepEqual(withoutApp(updated, item), [MENU, other]);
 });

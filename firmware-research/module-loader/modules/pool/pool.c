@@ -169,18 +169,18 @@ static void draw_hud(void)
     char buf[12];
     gfx_fill(0, 0, H9_WIDTH, 16, GFX_BLACK);
 
-    gfx_text(2, 0, "POOL", 4, 1, UI_ACCENT, UI_BG);
-    gfx_text(30, 0, "SHT:", 4, 1, UI_TEXT, UI_BG);
+    gfx_text(2, 0, "8 BALL POOL", 11, 1, UI_ACCENT, UI_BG);
+    gfx_text(71, 0, "S:", 2, 1, UI_TEXT, UI_BG);
     num_to_str(buf, shots_taken);
-    gfx_text(54, 0, buf, 5, 1, UI_TEXT, UI_BG);
-    gfx_text(88, 0, "*:PAUSE", 7, 1, UI_HINT, UI_BG);
-    gfx_text(136, 0, "B:X", 3, 1, UI_HINT, UI_BG);
+    gfx_text(83, 0, buf, 5, 1, UI_TEXT, UI_BG);
+    gfx_text(116, 0, "*:PAUSE", 7, 1, UI_HINT, UI_BG);
 
     gfx_text(2, 8, "46:AIM", 6, 1, UI_HINT, UI_BG);
-    gfx_text(40, 8, "28:PWR", 6, 1, UI_HINT, UI_BG);
-    gfx_fill(78, 9, 34, 6, 0x4208);
-    gfx_fill(78, 9, shot_power * 3, 6, (shot_power > 8) ? GFX_RED : 0x07E0);
-    gfx_text(114, 8, "5:SHOOT", 7, 1, UI_HINT, UI_BG);
+    gfx_text(39, 8, "28:PWR", 6, 1, UI_HINT, UI_BG);
+    gfx_fill(76, 9, 34, 6, 0x4208);
+    gfx_fill(76, 9, shot_power * 3, 6, (shot_power > 8) ? GFX_RED : 0x07E0);
+    gfx_text(111, 8, "5:HIT", 5, 1, UI_HINT, UI_BG);
+    gfx_text(142, 8, "B:X", 3, 1, UI_HINT, UI_BG);
 }
 
 static void reset_rack(void)
@@ -386,7 +386,7 @@ unsigned module_main(const struct h9_api *api, unsigned self)
 
         /* * pauses the game */
         if (k == KEY_STAR) {
-            gfx_text(88, 0, "PAUSED ", 7, 1, COL_AIM, GFX_BLACK);
+            gfx_text(116, 0, "PAUSED ", 7, 1, COL_AIM, GFX_BLACK);
             gfx_wait_release();
             for (;;) {
                 unsigned pk = poll_key();

@@ -250,7 +250,7 @@ unsigned module_main(const struct h9_api *api, unsigned self)
     (void)self;
     rng = RELAY_TICK | 1;
     gfx_fill(0, 0, H9_WIDTH, H9_HEIGHT, UI_BG);
-    gfx_text(14, 31, "RELAY TANKS", 11, 2, UI_ACCENT, UI_BG);
+    gfx_text(14, 31, "BATTLE CITY", 11, 2, UI_ACCENT, UI_BG);
     gfx_text(20, 64, "LIGHT ALL 3 RELAYS", 18, 1, UI_TEXT, UI_BG);
     gfx_text(20, 78, "THEN REACH THE GATE", 19, 1, UI_TEXT, UI_BG);
     ui_footer("MENU START   BACK EXIT");

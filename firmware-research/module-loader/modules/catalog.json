@@ -85,12 +85,13 @@
     },
     {
       "id": "reversi",
-      "name": "REVERSI",
-      "title": "Reversi",
+      "name": "OTHELLO",
+      "previousName": "REVERSI",
+      "title": "Othello",
       "version": "1.0",
       "category": "Games",
       "optional": true,
-      "description": "Play Reversi against the radio. Place discs to flip your opponent's discs and finish with the most on the board.",
+      "description": "Play Othello against the radio. Place discs to flip your opponent's discs and finish with the most on the board.",
       "controls": [
         "Move the cursor with 2, 4, 6 and 8. You can also use 5 to move down.",
         "Press 0 to place a disc, # for a new game, or Back to leave."
@@ -104,8 +105,9 @@
     },
     {
       "id": "mines",
-      "name": "MINES",
-      "title": "Mines",
+      "name": "MINESWIPER",
+      "previousName": "MINES",
+      "title": "Mineswiper",
       "version": "1.0",
       "category": "Games",
       "optional": true,
@@ -123,7 +125,8 @@
     },
     {
       "id": "pool",
-      "name": "8 BALL POOL",
+      "name": "8BALLPOOL",
+      "previousName": "8 BALL POOL",
       "title": "8 Ball Pool",
       "version": "1.0",
       "category": "Games",
@@ -142,8 +145,9 @@
     },
     {
       "id": "fuse_maze",
-      "name": "FUSE MAZE",
-      "title": "Fuse Maze",
+      "name": "BOMBERMAN",
+      "previousName": "FUSE MAZE",
+      "title": "Bomberman",
       "version": "1.0",
       "category": "Games",
       "description": "Recover energy cores from a generated maze while avoiding roaming hazards.",
@@ -161,8 +165,9 @@
     },
     {
       "id": "blast_grid",
-      "name": "BLAST GRID",
-      "title": "Blast Grid",
+      "name": "BOMBERMAN2",
+      "previousName": "BLAST GRID",
+      "title": "Bomberman 2",
       "version": "1.0",
       "category": "Games",
       "description": "Place a batch of pulse anchors to clear crystals from a generated board.",
@@ -180,8 +185,9 @@
     },
     {
       "id": "relay_tanks",
-      "name": "RELAY TANKS",
-      "title": "Relay Tanks",
+      "name": "BATTLECITY",
+      "previousName": "RELAY TANKS",
+      "title": "Battle City",
       "version": "1.0",
       "category": "Games",
       "description": "Activate three relays and drive to the gate while facing enemy drones.",
@@ -199,8 +205,9 @@
     },
     {
       "id": "shaft_runner",
-      "name": "SHAFT RUNNER",
-      "title": "Shaft Runner",
+      "name": "LOADRUNNER",
+      "previousName": "SHAFT RUNNER",
+      "title": "Load Runner",
       "version": "1.0",
       "category": "Games",
       "description": "Collect four survey kits and reach the hatch before the air runs out.",
@@ -218,8 +225,9 @@
     },
     {
       "id": "stack_shift",
-      "name": "STACK SHIFT",
-      "title": "Stack Shift",
+      "name": "TETRIS",
+      "previousName": "STACK SHIFT",
+      "title": "Tetris",
       "version": "1.0",
       "category": "Games",
       "description": "Clear rows with five custom pieces and reach a charge of 12.",
@@ -236,7 +244,8 @@
     },
     {
       "id": "sea_fight",
-      "name": "SEA FIGHT",
+      "name": "SEAFIGHT",
+      "previousName": "SEA FIGHT",
       "title": "Sea Fight",
       "version": "1.0",
       "category": "Games",
@@ -258,14 +267,15 @@
       },
       "optional": true,
       "modules": [
-        "SEA FIGHT",
+        "SEAFIGHT",
         ".SF RADIO"
       ]
     },
     {
       "id": "radio_pool",
-      "name": "RADIO POOL",
-      "title": "Radio Pool",
+      "name": "APRSPOOL",
+      "previousName": "RADIO POOL",
+      "title": "APRS Pool",
       "version": "1.0",
       "category": "Games",
       "description": "Play pool locally or take turns with a second radio.",
@@ -286,7 +296,7 @@
       },
       "optional": true,
       "modules": [
-        "RADIO POOL",
+        "APRSPOOL",
         ".PL RADIO"
       ]
     },
@@ -492,13 +502,14 @@
     },
     {
       "id": "waypoints",
-      "name": "WAYPOINTS",
-      "title": "Waypoints",
+      "name": "TRACKSVR",
+      "previousName": "WAYPOINTS",
+      "title": "Tracker Saver",
       "version": "1.0",
       "category": "Tools",
       "description": "Save, browse, and navigate to named waypoints on the radio.",
       "controls": [
-        "Open Apps → Waypoints to add, browse, edit, or delete saved positions. Press 5 (NAV) on a saved position to open Tracker Radar."
+        "Open Apps → TRACKSVR to add, browse, edit, or delete saved positions. Press 5 (NAV) on a saved position to open Tracker Radar."
       ],
       "credits": {
         "author": "dkxce",
@@ -508,17 +519,18 @@
       },
       "optional": true,
       "modules": [
-        "WAYPOINTS",
+        "TRACKSVR",
         ".WPT EDIT"
       ],
       "notes": [
-        "Waypoints stores up to 254 points separately from the app bundle. Install Tracker to navigate to a waypoint."
+        "Tracker Saver stores up to 254 points separately from the app bundle. Install Tracker to navigate to a waypoint."
       ]
     },
     {
       "id": "picture_viewer",
-      "name": "PICTURE VIEWER",
-      "title": "Picture Viewer",
+      "name": "DKXCEPIC",
+      "previousName": "PICTURE VIEWER",
+      "title": "DKXCEPIC",
       "version": "1.0",
       "category": "Tools",
       "description": "Browse saved Robot 36 images, compatible DKXCEPI image packs, and the boot logo.",
@@ -556,8 +568,9 @@
     },
     {
       "id": "lock_status",
-      "name": "LOCK STATUS",
-      "title": "Lock Status",
+      "name": "DIAGLOCK",
+      "previousName": "LOCK STATUS",
+      "title": "Diaglock",
       "version": "1.0",
       "category": "Diagnostics",
       "description": "Read the stock keypad lock state without changing radio settings.",
