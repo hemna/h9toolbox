@@ -12,7 +12,7 @@
  *
  * Packets go out like APRS SEND's: through stock's own KISS transmit routine
  * 0x01E5DBCC (it keys, sends, waits the airtime and unkeys with stock's checks),
- * on the APRS TX CH side, only on the 2 m band, with your callsign.
+ * on the APRS TX CH side with your callsign.
  * Back leaves an armed beacon running on the radio screen. Opening
  * Toolbox pauses it. Reopen BEACON to resume, or hold Menu there to stop it.
  * Keys: Up/Down choose MODE, EVERY or SYMBOL, Menu changes it; HOLD Menu (0.6 s)
@@ -128,10 +128,10 @@ static unsigned transmit(struct screen *s, int background)
     struct beacon_gps g = s->g;
     if (!g.fix) g.knots10 = 0;                          /* no course or speed without a fix */
     beacon_info(info, &g, SYMBOL[B_SYMBOL], g.fix ? COMMENT : "H9 Toolbox, last known");
-    if (!background) aprs_side(aprs_tx_side());         /* the TX check reads this side */
+    if (!background) aprs_side(aprs_tx_side());
     unsigned why = 0;
     unsigned len = 0;
-    if (TX_FREQ < TX_LOW || TX_FREQ > TX_HIGH) why = BW_TX_INVALID;
+    if (!TX_FREQ) why = BW_TX_INVALID;
     else if (!(len = aprs_tx_kiss(kiss, A->mycall, APRS_TX_DEST, APRS_TX_PATH, info))) why = BW_NO_CALL;
     else {
         ((void (*)(const uint8_t *, unsigned))STOCK_KISS_TX)(kiss, len);
@@ -202,7 +202,7 @@ static void draw(const struct screen *s)
     b[n++] = '.';
     for (unsigned digit = 10000; digit >= 10; digit /= 10) b[n++] = (char)('0' + frequency / digit % 10);
     put_str(b + n, " MHZ");
-    aprs_line(y, b, !A->mycall[0] ? UI_DANGER : frequency >= TX_LOW && frequency <= TX_HIGH ? UI_TEXT : UI_ACCENT, UI_BG); y += ROW;
+    aprs_line(y, b, A->mycall[0] && frequency ? UI_TEXT : UI_DANGER, UI_BG); y += ROW;
     if (s->g.fix) {
         n = put_str(b, "GPS "); n += put_uint(b + n, (s->g.kmh10 + 5u) / 10u);
         n += put_str(b + n, " KM/H  COURSE "); put_uint(b + n, s->g.course);
@@ -302,8 +302,8 @@ static unsigned resident_main(const struct h9_api *api, unsigned self)
     uint32_t frequency = TX_FREQ;
     aprs_side(A->home_side);
     SPEAKER_ON(A->home_speaker);
-    if (frequency < TX_LOW || frequency > TX_HIGH) {
-        aprs_line(BODY_Y, "TX NOT ON 2M", UI_DANGER, UI_BG);
+    if (!frequency) {
+        aprs_line(BODY_Y, "NO TX FREQUENCY", UI_DANGER, UI_BG);
         h9_delay(1200);
         return 0;
     }

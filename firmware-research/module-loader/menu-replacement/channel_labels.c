@@ -150,6 +150,35 @@ enum channel_labels_result channel_labels_open(const struct channel_labels_io *i
     return scan(io, selected, states);
 }
 
+void channel_label_display_name(const struct channel_labels_io *io, unsigned channel,
+                                char label[CHANNEL_LABELS_MAX + 1])
+{
+    uint32_t newest = 0;
+    label[0] = 0;
+    if (!channel || channel > CHANNEL_LABELS_COUNT) return;
+    for (unsigned bank = 0; bank < 2; ++bank) {
+        uint32_t words[BLOCK / 4];
+        uint8_t *data = (uint8_t *)words;
+        uint32_t base = banks[bank];
+        if (!io->read(io->ctx, base, data, BLOCK) || !same(data, magic, sizeof magic) ||
+            get32(data + COMMIT_AT) != committed) continue;
+        uint32_t generation = get32(data + GEN_AT), expected = get32(data + CRC_AT);
+        if (!generation || generation < newest) continue;
+        uint32_t crc = crc_block(~UINT32_C(0), data, CRC_AT);
+        unsigned offset = BLOCK;
+        for (; offset < BANK_BODY && io->read(io->ctx, base + offset, data, BLOCK); offset += BLOCK)
+            crc = crc_block(crc, data, BLOCK);
+        if (offset != BANK_BODY || ~crc != expected) continue;
+        label[0] = 0;
+        if (generation != newest && io->read(io->ctx, base + channel * BLOCK, data, BLOCK) &&
+            data[0] != 0xff && valid_record(data)) {
+            for (unsigned i = 0; i < BLOCK; ++i) label[i] = (char)data[i];
+            label[BLOCK] = 0;
+        }
+        newest = generation;
+    }
+}
+
 static int valid_channel(unsigned channel) { return channel && channel <= CHANNEL_LABELS_COUNT; }
 
 enum channel_labels_result channel_labels_get(const struct channel_labels_io *io, const struct channel_labels *selected,

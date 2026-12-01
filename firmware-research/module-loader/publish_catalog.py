@@ -25,10 +25,13 @@ BUNDLE = ROOT / "build" / "h9_modules.bin"
 OUT = ROOT.parents[1] / "dist" / "apps" / "catalog"
 
 
-def smartbeacon_catalog(meta: dict, bundle_path: Path, data: bytes, built: dict) -> dict:
+def smartbeacon_catalog(meta: dict, bundle_path: Path, data: bytes, built: dict,
+                       firmware_version: str | None = None) -> dict:
     manifest_path = bundle_path.with_name("h9_toolbox_modules-manifest.json")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     firmware = manifest["firmware"]
+    version = firmware_version or firmware["firmware_version"]
+    feature_presets = version in {"0.1.10-rc.10", "0.1.10-rc.11"}
     resident = firmware["resident_beacon"] or {}
     if (firmware["loader_api"] != 5 or not resident.get("auto_tx")
             or manifest["bundle"]["sha256"] != sha256(data).hexdigest()
@@ -50,12 +53,15 @@ def smartbeacon_catalog(meta: dict, bundle_path: Path, data: bytes, built: dict)
             summary="Press Menu to open Toolbox from the channel screen.",
             notes=["Use H9 Toolbox Firmware v0.1.6."],
         )
-        version = firmware["firmware_version"]
         if (build.firmware_version_word(version) & 0xffffff) >= 0x000107:
+            quick = "optional Quick Change" if feature_presets else "Quick Change"
+            shortcut = "Hold Back on the channel screen to open Quick Change."
+            if feature_presets:
+                shortcut = "If Quick Change was included at install, hold Back on the channel screen to open it."
             menu.update(
                 version="2.2",
-                description="Unified Menu-key interface with settings, channels, APRS and Quick Change.",
-                controls=[*menu["controls"], "Hold Back on the channel screen to open Quick Change."],
+                description=f"Unified Menu-key interface with settings, channels, APRS and {quick}.",
+                controls=[*menu["controls"], shortcut],
                 notes=[f"Use matching H9 Toolbox Firmware v{version}."],
             )
     apps = []
@@ -79,20 +85,37 @@ def smartbeacon_catalog(meta: dict, bundle_path: Path, data: bytes, built: dict)
                 notes=["Automatic beacons need a fresh GPS fix and send from the normal channel screen.",
                        "Persistent messages need the matching firmware guard and unclaimed sectors at 0x3FA000–0x3FBFFF. The radio reports when storage is unavailable."],
             )
+            if feature_presets:
+                app["notes"].append("For packet clients, use Bluetooth LE KISS or select USB KISS in Radio Tools. Turn USB KISS off to resume USB programming.")
+        if app["id"] == "sat_pass" and "ROBOT 36" in built:
+            app["notes"] = [*app["notes"], "With Robot 36 installed, press 5 on the ISS-TV Track screen to decode on the radio."]
         apps.append(app)
     apps.append({
-        "id": "about", "name": "ABOUT", "title": "About", "version": "1.1",
+        "id": "about", "name": "ABOUT", "title": "About", "version": "1.2" if feature_presets else "1.1",
         "category": "Setup", "description": "Show the installed firmware version and build options.",
     })
+    if "ROBOT 36" in built:
+        apps.append({
+            "id": "robot_36", "name": "ROBOT 36", "title": "Robot 36",
+            "version": "0.2" if feature_presets else "0.1", "category": "Radio",
+            "description": "Decode received Robot 36 SSTV images on the radio's display.",
+            "controls": [
+                "Tune the FM downlink, open Robot 36 and press Menu to receive.",
+                "For ISS Doppler correction, select ISS-TV in SAT PASS and press 5 on its Track screen.",
+                *(["Press 2 from the Robot 36 setup screen to view saved images. Back stops reception and saves decoded rows."] if feature_presets else []),
+            ],
+            "notes": ["Requires firmware with Robot 36 audio capture support."],
+        })
     return {"profile": "smartbeacon", "menu": menu, "apps": apps}
 
 
-def publish(bundle_path: Path = BUNDLE, out: Path = OUT, *, smartbeacon: bool = False) -> dict:
+def publish(bundle_path: Path = BUNDLE, out: Path = OUT, *, smartbeacon: bool = False,
+            firmware_version: str | None = None) -> dict:
     meta = json.loads(SOURCE.read_text(encoding="utf-8"))
     data = bundle_path.read_bytes()
     built = {m["name"]: m for m in build.parse_bundle(data)}
     if smartbeacon:
-        meta = smartbeacon_catalog(meta, bundle_path, data, built)
+        meta = smartbeacon_catalog(meta, bundle_path, data, built, firmware_version)
     out.mkdir(parents=True, exist_ok=True)
 
     def entry(item: dict) -> dict:
@@ -134,8 +157,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bundle", type=Path, default=BUNDLE)
     parser.add_argument("--smartbeacon", action="store_true", help="Publish the matching API 5 bench catalog")
+    parser.add_argument("--firmware-version", help="Version after combining the verified main build with the modem updater")
     parser.add_argument("--output", type=Path, help="Override the catalog output directory")
     args = parser.parse_args()
     out = args.output or (OUT / "smartbeacon" if args.smartbeacon else OUT)
-    c = publish(args.bundle, out, smartbeacon=args.smartbeacon)
+    c = publish(args.bundle, out, smartbeacon=args.smartbeacon, firmware_version=args.firmware_version)
     print(json.dumps({"menu": c["menu"]["file"], "apps": [a["file"] for a in c["apps"]]}, indent=1))

@@ -51,6 +51,7 @@ static uint8_t host_ring[2048];
 static uint16_t host_write, host_read;
 static uint32_t host_tx_freq = 14439000;   /* 144.3900 MHz in 10 Hz units */
 #define TX_FREQ host_tx_freq
+#define APRS_WORKING_TX() host_tx_freq
 #define RING host_ring
 #define RING_WRITE host_write
 #define RING_READ host_read

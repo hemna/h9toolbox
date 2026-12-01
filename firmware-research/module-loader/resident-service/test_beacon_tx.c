@@ -172,6 +172,18 @@ static void reset(void)
 int main(void)
 {
     reset();
+    assert(h9_beacon_receive(&board, 1));
+    assert(!h9_beacon_receive(&board, 1));
+    h9_beacon_tx_stock(&board, "pk", 2, external);
+    assert(h9_beacon_tx_try(&board, &request) == H9_BS_BUSY);
+    assert(!stock_calls && !native_calls && !keyed);
+    h9_beacon_receive(&board, 0);
+    TX_FLAG = 1;
+    assert(!h9_beacon_receive(&board, 1) && !board.active);
+    TX_FLAG = 0;
+    assert(h9_beacon_tx_try(&board, &request) == H9_TX_SUBMITTED);
+
+    reset();
     rf_irq = 1;  /* An unrelated receiver interrupt does not indicate a carrier. */
     consume_during_beacon = entered_during_stock = 1;
     h9_beacon_tx_stock(&board, "pk", 2, external);
@@ -182,6 +194,18 @@ int main(void)
     assert(SIDE_BYTE == 0x39 && ROUTE_BYTE == 0 && word(0x11C9C) == 44539000 &&
            redraws == 1 && receiving_side == 0 && settles == 1);
     assert(h9_beacon_tx_emit(&board) == 7 && h9_beacon_tx_airtime(&board) == 900);
+
+    reset();
+    request.settings.tx_frequency = 43550000;
+    put_word(0x11CA8, request.settings.tx_frequency);
+    put_word(0x11CAC, request.settings.tx_frequency);
+    reject_prepare = 1;
+    assert(h9_beacon_tx_try(&board, &request) == H9_BS_TX_ERROR);
+    assert(native_calls == 1 && !keys && !frames && !TX_FLAG && !board.active);
+    assert(ROUTE_BYTE == 0 && word(0x11C9C) == 44539000 && !keyed);
+    reject_prepare = 0;
+    assert(h9_beacon_tx_try(&board, &request) == H9_TX_SUBMITTED && frames == 1);
+    assert(ROUTE_BYTE == 0 && word(0x11C9C) == 44539000 && !keyed);
 
     reset();
     request.settings.tx_setting = TX_SETTING = 1;
@@ -239,5 +263,13 @@ int main(void)
     assert(h9_beacon_tx_try(&board, &request) == H9_BS_TX_FAULT && board.fault);
     assert(ROUTE_BYTE == 1 && keyed);   /* never select A while TX is still indicated */
     assert(h9_beacon_tx_try(&board, &request) == H9_BS_TX_FAULT && frames == 1 && native_calls == 1);
+    assert(!h9_beacon_tx_packet(&board, "pk", 2, external));
+
+    reset();
+    assert(h9_beacon_receive(&board, 1));
+    assert(!h9_beacon_tx_packet(&board, "pk", 2, external));
+    h9_beacon_receive(&board, 0);
+    assert(h9_beacon_tx_packet(&board, "pk", 2, external));
+    assert(stock_calls == 1 && !board.active && !board.stock_calls);
     puts("Beacon TX VFO, stock ownership, frame, retries, and RX restoration PASS (simulated radio)");
 }

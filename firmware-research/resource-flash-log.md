@@ -4486,7 +4486,7 @@ result yet.**
 ## 2026-11-18 App Manager over USB-C serial
 
 - **Static evidence:** decoded the stock v1.0.38 app (SHA-256 `11a07bc0b7f23ba809451256004f26e31547f1c251bbbc5f02ef905c968f9cd3`).
-  The serial wrapper at app+`0x78A6A` calls the shared clone handler at app+`0x5CF18` and supplies USB send callbacks for transport 2.
+  The serial wrapper at app+`0x78A6A` calls the shared clone handler at app+`0x5CF18`. The task at app+`0x78BAA` passes transport 1 for USB CDC and 2 for the K-plug UART.
   The handler reaches the resource service patches at app+`0x5D018` (32-byte reads, including the selected bank and high data window)
   and app+`0x5D122` (guarded writes). PTT+2 exposes `4C4A:4155` HID only on the Mac. App Manager needs the normal channel screen.
 - The App Manager offers experimental Web Serial at 115200 baud and checks for the resource service before enabling writes.
@@ -6162,3 +6162,348 @@ result yet.**
 - Simulated all eight images with a changed final managed sector. The
   optional backup recovered both firmware regions byte for byte in 2,271
   checksum requests per image. Physical-radio testing was not performed.
+
+### 2026-11-28 Factory Spectrum shortcut on unified firmware
+
+- Factory 1.0.38 dispatches hold-7 as event 28 at app+0x81E86. It selects
+  Scan row 5 and view 15, whose callback at app+0x6F358 routed to the Toolbox
+  menu in v0.1.8. The Spectrum loop at app+0x83FBC was still present.
+- The revised callback replays the stock list clear, Spectrum setup and
+  title/footer drawing for that event. The existing stock poll enters the
+  OEM loop. Its Back path consumes the event before stock RF cleanup, then
+  the wrapper restores view zero and its draw callback. The Toolbox menu
+  still opens its own sweep from VFO & Scan.
+- Built and decoded the modem-enabled trial. The package differs from
+  published v0.1.8 in 188 application bytes, all in the six expected
+  patch ranges. The boot region and far payload match the published
+  package. The combined builder verified the reconstructed modem image
+  and its package round trip. Trial package SHA-256
+  38f491f3e7c11c1947b587d297ac1067ba0c713084f22da3998dadcbcbf0d3bd.
+  Menu, scan and patch tests passed offline. Keypad entry, Back and normal
+  receive after exiting still need a radio check.
+
+### 2026-11-29 Factory Spectrum only
+
+- Removed the Toolbox sweep action from VFO & Scan and from the unified
+  firmware. Stock-menu coverage maps Spectrum to the hold-7 shortcut.
+  CTCSS/DCS seek, frequency capture and saved-range scan still build.
+- Host and patch tests passed. The rebuilt modem-enabled package retained
+  the factory Spectrum hooks and the default bundle has no Spectrum app.
+  Trial package SHA-256
+  bf529eb1b481da8b118287121ca8627bb38f78fdcec7ab3a9cd6ab5c76051ad2.
+  Physical H9 verification is pending.
+
+### Robot 36 SSTV audio and ISS Doppler tracking
+
+- PySSTV encoded a 320 × 240 test card to Robot 36 audio. An independent
+  host decoder recovered one complete color image at both 48 kHz and
+  12 kHz. The WAV was generated on the host. Capturing demodulated audio
+  samples on the TD-H9's main processor remains unverified.
+- The ISS-TV preset uses the downlink advertised for ARISS Series 35,
+  437.550 MHz FM with Robot 36. Use fresh orbital elements and the
+  frequency and mode announced for each future event. Doppler correction
+  adjusts the radio's RF tuning before its FM demodulator supplies audio
+  to the decoder.
+- SAT TRACK now defaults to VFO A and omits send controls for satellites
+  with no uplink. The resident tracker leaves the other VFO, TX tone and
+  PF1 alone even if old tracking flags request those changes. Its host
+  test replayed an archived ISS pass over Chicago and verified tuning
+  about 10 kHz above nominal at rise and 10 kHz below at set.
+  Continuous reception across retunes still needs an RF bench check.
+
+### On-device Robot 36 receive
+
+- The Pi32 Robot 36 module detects VIS 8, decodes alternating chroma and
+  streams a 160 × 120 RGB565 image to the H9 LCD. Host UBSan replay
+  verified full frames at 8,000, 9,524, 11,025, 12,000 and 16,000 samples/s,
+  plus VIS rejection, scanline timing and image colors.
+- The stock BR23 ADC DMA callback supplies 16 kHz PCM. The direct
+  candidate is PA1/LINE0 R. PB7–PB10 belong to the resource-flash bus and
+  PA0 is driven. The alternate input uses the radio's PC6 microphone
+  with its own speaker. The app's key 1 AF test uses the BK4819's internal
+  1200 Hz tone without keying the transmitter. See the
+  [audio trace](module-loader/modules/robot36/AUDIO.md) for stock addresses.
+- A receive lease blocks the existing guarded stock and automatic TX
+  paths. Capture releases the stock DMA callback and restores the radio
+  when leaving. SAT TRACK hands the app a sampled ISS Doppler schedule.
+  It centers the next frame and avoids retunes during VIS and image audio.
+- Built the v0.1.10-rc.1 main/far pair and verified modem-stage packaging.
+  The Robot 36 module is 5,140 bytes, below its 5,328-byte code limit.
+  No physical H9 was available to confirm the audio route or live decode.
+
+### Robot 36 audio test produced no audible tone
+
+- A physical H9 reported failure on both inputs and silence during the
+  Speaker to Mic test in v0.1.10-rc.2. The original test set the AF DAC
+  bit without switching the BK4819 to the stock local-tone power state.
+- The app now mirrors stock's test-tone setup at CPU 0x01E88EA2, using
+  AF mode 2, the 0-to-0x0302 power transition and speaker output on PA3.
+  The tone uses 0x3065 for 1200 Hz. The captured receiver registers,
+  speaker state and direction are restored afterward. The local tone
+  state leaves the RF PLL and PA disabled.
+- ADC startup errors, no callbacks, interrupted samples, low input level
+  and a different measured tone now have separate messages. The test
+  shows the measured frequency and peak when it captures audio. The
+  existing v0.1.10-rc.2 firmware supports this replacement app module.
+  The revised test still needs to be run on the user's H9.
+
+### Robot 36 image storage in the resource chip
+
+- Reserve `0x3B6000` through `0x3F5FFF` (256 KiB) in the factory-erased
+  voice tail. The six 40 KiB slots hold 38,400 bytes of little-endian RGB565
+  apiece (160 × 120) after a 256-byte header page. The last 16 KiB of the
+  reservation is unused. The existing channel-label and APRS journals
+  start at `0x3F6000`.
+- Both S2 write checks and the web game uploader stop before the new range.
+  Game capacity is 3,768,320 bytes and the 1,056,192-byte Freedoom pack
+  fits. The storage writer checks the game directory for older extents
+  before claiming a slot and scans the whole slot for erased bytes.
+- Decode queues two flash pages and drains at most one per PCM loop.
+  The stock read and program routines take the same NOR lock. The
+  image is read back after ADC stops and the `H9SSTV01` header is
+  committed last with the verified CRC32. No erase is performed by the
+  app. A failed or interrupted save leaves an occupied slot, hidden
+  from the gallery opened with **2**. Saved images are never overwritten.
+- The native tests exercise all six slots, interrupted programming,
+  legacy directory claims, readback and exact RGB565 rows. Capture timing,
+  flash persistence after a reboot, and both audio routes still need an
+  H9 bench test.
+- The v0.1.10-rc.3 bench build verified against the Type-C v1.0.38
+  reference. Robot 36 occupies 6,401 bytes of its 6,424-byte RAM
+  window and the resident body occupies 7,336 of 8,192 far-flash bytes.
+  The firmware SHA-256 is
+  `56fece296ddf47f1e0524f7edd388ce0c480f471ef1081871f59bd4606ea3a7f`.
+  The matching far image SHA-256 is
+  `48b9ac124fc1ceafe6556e7c65dd091ccaca4d19b808ef1939e15e4d6ec81588`.
+  The v0.1.10-rc.4 modem-updater build also round-tripped its separated
+  modem image in the standard packer.
+
+### Interrupted Robot 36 images
+
+- `H9SSTV02` uses the same six image slots and RGB565 offsets. The spare
+  tail of each slot records a CRC32 and its complement for each verified
+  256-byte page. The reader validates the longest consecutive sequence
+  of pages and displays only its complete 320-byte rows. Existing complete
+  `H9SSTV01` images are still readable.
+- Back, signal loss or an ADC failure stops capture and drains the queued
+  rows. A sudden power cut can lose data still waiting for the next
+  page or checkpoint. In either case the gallery blanks missing rows and
+  labels the image `PARTIAL`. No NOR sectors are erased.
+- The lossless compression of the stock QR images reduced the far menu
+  from 59,892 to 58,708 bytes. The C renderer matched all 14,700 stock
+  pixels. The v0.1.10-rc.5 bench package and v0.1.10-rc.6 modem-updater
+  build passed offline checks. The rc.5 package SHA-256 is
+  `164708f5abe84ebdcae3cc7065106a0531a8225b91d7aaa1379e068e1c5b500d`.
+  The matching far SHA-256 is
+  `55d5485d80135885c6de98f718b9cec35535969847ce6ca6a1d80625cfe67f53`.
+
+### Bluetooth stability and H9 OPS P2
+
+- Reproduced a Toolbox web bug in the simulated radio. Cancelling a bulk
+  read after requesting the 15 ms BLE link interval skipped restoration
+  and programming exit. The shared resource transport now attempts both
+  during cleanup and keeps a successful read if the restore reply is lost.
+- Stock v1.0.38's Bluetooth row applies an explicit transition with a
+  settling pause. The unified Toolbox menu reapplies Bluetooth as part
+  of the general settings reload, including for unrelated saved settings.
+  Whether this reproduces the reported headset or speaker symptoms on a
+  physical radio is still open.
+- Applied the published H9 OPS P2 package delta as data to the pinned
+  Type-C v1.0.38 reference and verified output SHA-256
+  `255c907b5a23228b2b8dffff4ebe0f3dbbea5eee55f772d944b890a7b3e50124`.
+  The 148 patch runs replace 5,202 package bytes. Compared with Toolbox
+  v0.1.10-rc.2 using the decoded app, 2,386 of P2's changed bytes conflict
+  with different Toolbox edits. This includes the main-loop hook and
+  reclaimed code at app+`0xA77F0`. P2's watchdog also uses RAM at
+  `0x2BEE0`, which Toolbox reserves for its app handoff.
+- P2 audits BLE advertising, stuck handles, and repeated notification
+  stalls. Its Android client uses its own BLE UUIDs and KISS in both
+  directions. Toolbox's AF00 service sends raw AX.25 notifications.
+  Any compatibility service needs a separate entry alongside the
+  existing one. P2's watchdog and headset stability need separate
+  hardware tests. [Upstream firmware and patcher](https://github.com/Deadly447/H9-OPS/tree/1a4c2df23f3275e533b77feb3d4b727d08c971df/firmware)
+
+### Native BLE KISS and H9 OPS compatibility
+
+- The published Mobilinkd/aprs.fi BLE KISS UUIDs match P2. The relocated
+  403-byte v1.0.38 ATT table preserves FF00 programming and packet handles
+  0x17, 0x19 and 0x1A. The 25-byte advertisement includes the service UUID
+  and the original scan response supplies the device name. The packet
+  stream accepts both ATT write modes and uses 20-byte notifications.
+- The stock callback hands the stream fragments or an RF packet. The
+  native radio loop processes queued commands, sends notifications,
+  and performs recovery. A per-connection heap allocation keeps stream
+  buffers out of the app overlay. The 128-byte shared control reservation
+  is `0x29880–0x298FF`. The existing APRS scheduler, receive apps and
+  packet transmit now share exclusive ownership of the transmitter.
+- H9 OPS radio info, watchdog counters, PIN setup and one-shot unlock
+  match the phone protocol. A verified stock VM record at key 248
+  persists the PIN. Confirming APRS Mute on the radio enables a 60-second
+  setup window. The same mute already restricts the speaker gate to
+  received APRS on B. Toolbox's menu processes info and PIN setup while
+  withholding packet transmit.
+- The watchdog waits for sustained notification backpressure. It requests
+  disconnect before recovery of a stale handle and defers during
+  programming. Transmit timing counts HDLC stuffing and FCS on the
+  actual frame at 1200 bit/s. Requested lead times above 500 ms extend
+  pre-key carrier time before handing the frame to the stock modem.
+- BLE main code, the ATT profile and RF setting shims occupy portions of
+  the original raw HAM QR asset. The unified menu uses its own
+  lossless compressed copy. A separate 1,536-byte subrange stages part
+  of the optional APRS modem update. The packer checks the reserved
+  range and round-trips the modem bytes.
+- The v0.1.10-rc.8 combined bench build passed offline validation. Its
+  main package SHA-256 is
+  `b771e15c7d305e039990024fec6e6391d0a8b1691102cba6dbdd1e2ce964a0f5`
+  and its far SHA-256 is
+  `dc0031173384b272d15de1249b8bc4a15cc455bc594b2eff96805fe1d1a22f8b`.
+  Native host tests cover the 20-byte BLE stream, H9 OPS queries,
+  local PIN setup, the RX and radio menu shims, and stalled connection
+  recovery. The desktop bridge tests passed with a simulated radio
+  over TCP. Physical BLE and RF checks are still pending.
+
+### KISS transport and AX.25 frame limits
+
+- The stock Type-C v1.0.38 main sender at `0x01E5B4BE` clears bits 8–15
+  of the escaped size before calling the UART write wrapper `0x01E5B4AA`.
+  The underlying UART1 DMA writer `0x01EC5F94` accepts the full count.
+  A stock transmit frame adds five `C0` bytes, a command byte, and
+  three trailing `C0` bytes, so the prior 255-byte limit allowed a
+  246-byte AX.25 body when no escaping was needed.
+- Static analysis of the separate APRS v1.0.15 modem found a 792-byte
+  decoded command buffer and a 512-byte UART receive DMA buffer. Its
+  idle handler publishes the receive burst. The native path uses one
+  burst of at most 511 bytes, with a 329-byte AX.25 ceiling (up to eight
+  digipeaters and 256 information bytes). It calls the full-width UART
+  writer under the resident transmitter lock with stock key/unkey and
+  frame-based airtime. Stock RF receive uses a wider length and subtracts
+  the FCS before forwarding. BLE and USB RF receive can pass all 329
+  bytes even if the escaped stream exceeds 511 bytes.
+- Pinned app+`0x78BAA` routes transport 1 to USB KISS only after local
+  opt-in. Transport 2 and ordinary USB sessions use the original clone
+  wrapper at app+`0x78A6A`. Output runs in the CDC task via `0x01E5EE0C`,
+  retaining the unsent suffix after short writes. The menu or USB removal
+  releases the shared KISS session. The stock CDC readiness bits do not
+  establish that a host still has the serial port open. A wired session
+  uses local opt-in for TX authorization and observes normal RF guards.
+- The stock Classic service exposes UUID `0x1101` on RFCOMM channel 2.
+  It carries remote PTT and other commands. Its lifecycle disconnects
+  BLE and pauses advertising while active. The Toolbox watchdog now
+  honors that pause by reading the stock handle slots through `0xCF1C`.
+  Native Classic KISS would require a separate session or service to
+  isolate binary input from those commands.
+- The desktop bridge shares its KISS TCP and AGWPE paths between BLE
+  and 115200-baud USB serial. The Pat launcher accepts the same port
+  option. BLE TX can request one-shot authorization through a hidden
+  PIN prompt. The bridge's 32 tests used local TCP and simulated BLE
+  and USB devices.
+- The native code occupies 5,132 bytes at app+`0xA5510`. The modem
+  staging reservation now starts at app+`0xA6940`, with 1,472 bytes
+  before the relocated BLE profile. The combined v0.1.10-rc.10 build
+  verified the package and modem image offline. Main SHA-256
+  `ba885d538e77e953605e9120809652df73811ec58259a05cc4c52721019e74b1`,
+  far SHA-256
+  `5a248640d08d26403f78d133f39221cdcfdd990e460fd5857da82f5c23ef35a1`.
+  Host tests checked fragmented BLE and USB input, the 511/512-byte
+  boundary, short USB writes, and cable removal. Physical USB, BLE, and
+  RF testing remains pending.
+
+### Battery percentage in the unified radio UI
+
+- The stock mode-3 battery painter at app+`0x5133E` resolves the native
+  rectangle, with fallback x=140, y=26, width=14, height=9. Only the
+  mode-3 battery helper calls that painter, so no additional screen owner
+  or timer was introduced. The periodic stock battery check already
+  updates the cached pack voltage at RAM `0x11B80` before redrawing.
+- The port hooks the stock painter before any drawing at app+`0x51396`.
+  A 62-byte shim at app+`0x87DD0` uses the unified far-menu CRC result.
+  It returns to the stock painter on invalid geometry or an unavailable
+  voltage. The new renderer uses the stock rectangle and the existing
+  LCD helpers, displaying white percentage text above 10% and red
+  at 10% and below. Its two-cell estimate interpolates from 0% at 6.70 V
+  to 100% at 8.24 V using the observed P2 curve.
+- Host tests validate the voltage curve, clipped geometry, pixel output,
+  and low-battery color. Pi32 assembly and target decoding validate the
+  patch width and both return paths. Radio display checks remain pending.
+
+### v0.1.10-rc.10 installer variants
+
+- The four native feature combinations and their modem-updater pairs all
+  identify themselves as v0.1.10-rc.10 from the loader version word
+  `0x0a00010a`. The Full modem-updater main and far images reproduce the
+  transport bench archive byte for byte. The verified bundle is shared
+  across all eight pairs and updates Robot 36, SAT PASS, and About.
+- Builds without Quick Change retain the factory keypad dispatcher and
+  Back-to-GNSS call at app+`0x818F0` and app+`0x81FCA`. The unified Menu,
+  channel editor, faster scrolling, and factory Spectrum remain available.
+  Builds without experimental 33 cm features retain all factory RF
+  instructions, skip the 33 cm VM restore, and omit the 900TX menu row.
+  Previously saved 33 cm opt-ins remain stored.
+- Offline checks decoded all eight main packages, verified version,
+  Quick Change, 33 cm, and modem-updater hook signatures, and checked each
+  paired far file and file hash. Rebuild commands and exact SHA-256 values
+  are in [the release](module-loader/releases/0.1.10-rc.10/README.md).
+  The native module and menu host tests, 30 Python patch/build tests,
+  and 32 KISS bridge tests passed. Physical radio checks remain pending.
+
+### App Manager sector updates
+
+- The shared uploader erased the previous bundle on every digest change.
+  App Manager now compares 4 KiB sectors in the modules slot before
+  writing. The bundle builder keeps existing module offsets when there
+  is room and compacts the layout when necessary. The radio still reads
+  the existing `H9MODS01` entries and `H9DATA01` directory.
+- The in-progress directory can record retired sectors in an `H9EX`
+  entry at byte 96. It is written before the directory header and keeps
+  the previous extent addressable when an update shrinks the bundle.
+  The uploader verifies the payload and the erased tail before writing
+  `H9DATA-COMPLETE`. A retry from the same App Manager tab checks that the
+  old payload still matches its verified copy if the directory rewrite
+  stopped before the header was valid. On a first upload, a matching
+  partial header can be rewritten while the target payload is still erased.
+- Offline tests cover a single-sector body change, a stale completion
+  marker, interruption during the directory and data writes, and rejection
+  of directory claims that point into the music slot. A simulated USB-C
+  App Manager update rewrote three sectors of a five-sector upload.
+
+### APRS Send frequency preview (issue #15)
+
+- The Send editor previously read the working TX word before the APRS TX
+  side was selected. Entering APRS can tune the APRS RX side first, so the
+  editor could show a frequency from that side. Send follows the stock
+  APRS TX setting, which can select A, B, or the logical side in A+B mode.
+  Stock KISS selects PTT from the logical side at `0x01E5DC76`, regardless
+  of which Dual Watch side was last tuned.
+- The editor now shows the configured side and the review screen shows
+  the effective TX frequency after stock RF setup. It uses the same inputs
+  and frequency conversion as stock TX prepare. Confirmation checks the
+  setting, logical and RF routing sides, and effective frequency before
+  submitting the frame to stock KISS TX. The completion screen reports a TX
+  request.
+- A simulated A/B setup reproduced the discrepancy and verified that a
+  changed route or an out-of-band TX frequency blocks submission. The native
+  module suite passed and the APRS Send module built for rc.10. RF output
+  reported in the issue still needs a radio check.
+
+### APRS Send channel name and transmit band
+
+- Send shows `TX <channel name> - <frequency> MHz` while composing and
+  reviewing. It uses the valid committed long label, stock short name,
+  channel number, or VFO label in that order where applicable. Longer lines
+  scroll a character at a time and repaint only the TX row. The timer yields
+  to keypad and mailbox events.
+- Compose reads the selected side without applying RF setup. For ordinary
+  memories it uses the cached A/B pair at `0x11CA0` with Reverse at `0x11AED`
+  and Talk Around at `0x12BBA`. Memory setup clears the offset. Off-side VFO
+  preview reads the saved direction and offset and checks the same VHF
+  bounds for ordinary shifts. Unresolved cases display `-- MHz` until review
+  runs the stock setup and reads the live effective TX frequency.
+- Removed the Toolbox-only 144–148 MHz condition from Send, beacon arming,
+  the beacon journal, and both legacy and resident beacon checks. The
+  resident path still requires the saved selector and VFO, valid working
+  route, idle RF, and stock TX preparation. A simulated 435.500 MHz case
+  checks a stock refusal restores the original side and an allowed retry
+  submits the beacon. The Send test also checks non-2 m validation.
+- Native tests passed. The four RC10 presets and their modem-updater pairs
+  built with a shared app catalog and passed offline readback. Over-the-air
+  testing is pending.

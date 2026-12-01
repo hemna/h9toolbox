@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BLOCK, BULK_SIZES, CHIP_SIZE, LOGO_ADDRESS, LOGO_BYTES, OP, fitRect, logoFromBin, logoSectorPlan, logoToRgba, rgbaToLogo, assembleBulk, bulkSlotAddress, isBulkPacket, parseBulkReply, PARTITIONS, SECTOR, controlFrame, crc16, dataAddress, dataFrame, describeJedec, parseStatus, readPlan, statusAddress, testPattern, writable } from '../dist/boot-logo/resource.mjs';
+import { BLOCK, BULK_SIZES, CHIP_SIZE, LOGO_ADDRESS, LOGO_BYTES, MissingResourceServiceError, OP, fitRect, logoFromBin, logoSectorPlan, logoToRgba, rgbaToLogo, assembleBulk, bulkSlotAddress, isBulkPacket, parseBulkReply, PARTITIONS, SECTOR, controlFrame, crc16, dataAddress, dataFrame, describeJedec, parseStatus, readPlan, statusAddress, testPattern, writable } from '../dist/boot-logo/resource.mjs';
 
 function status(bank, overrides = {}) {
   const bytes = new Uint8Array(BLOCK);
@@ -47,7 +47,7 @@ test('read plan selects each bank before its first block', () => {
 test('status parser checks magic, version, bank echo, and trailer', () => {
   assert.deepEqual(parseStatus(status(320), 320), { version: 1, ready: true, jedec: [0xc8, 0x40, 0x18], bank: 320 });
   assert.equal(parseStatus(status(2, { 8: 0 }), 2).ready, false);
-  assert.throws(() => parseStatus(new Uint8Array(BLOCK), 0), /other firmware/);
+  assert.throws(() => parseStatus(new Uint8Array(BLOCK), 0), MissingResourceServiceError);
   assert.throws(() => parseStatus(status(1), 2), /expected 2/);
   assert.throws(() => parseStatus(status(1, { 4: 3 }), 1), /version 3/);
   assert.throws(() => parseStatus(status(1, { 11: 0 }), 1), /trailer/);

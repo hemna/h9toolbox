@@ -49,7 +49,7 @@ int aprs_select_tx(struct ts_settings *s)
     if (selector > 4) return 0;
     unsigned side = selector == 4 ? ACTIVE_SIDE : selector & 1u;
     uint32_t frequency = *(const volatile uint32_t *)(uintptr_t)(0x11CA4u + side * 8u);
-    if (frequency < 14400000u || frequency > 14800000u) return 0;
+    if (!frequency) return 0;
     s->tx_setting = (uint8_t)selector;
     s->tx_side = (uint8_t)side;
     s->tx_frequency = frequency;

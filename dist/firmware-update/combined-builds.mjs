@@ -47,12 +47,163 @@ const builds = {
       farSha256: '0a171b874a01b448f1897169652f13315f668b10ae4ed88111fb745fd7b3a865',
     },
   ],
+  '0.1.9': [
+    {
+      id: '0.1.9-no-modem', file: 'dev/h9-toolbox-firmware-v0.1.9-no-modem.fw',
+      packageSha256: '59b9b37849fe3c3e505efbfe216b2efd8118d8b0ea245e60d0afb3b9b444a79f',
+      imageSha256: 'a913e615f5f238da96a1f6fe787a49080d30757890d73c23db78966370119c61',
+      farFile: 'dev/h9-toolbox-v0.1.9-no-modem-far.bin',
+      farSha256: '5cf3c421ffa63bc58d14793edf2d6064f5504f4ab44bd361ac7b3006c1ddfdfa',
+    },
+    {
+      id: '0.1.9', file: 'dev/h9-toolbox-firmware-v0.1.9.fw',
+      packageSha256: '37ab003adfc3162fcfcbc97c25af15ab783cb24d5b00630e188e6a2931744598',
+      imageSha256: 'bc8013dbb275166f2a3f512fea5ab189a0d9368d829b07231c75d9ae7d09ac88',
+      farFile: 'dev/h9-toolbox-v0.1.9-far.bin',
+      farSha256: '3d0e3fb8a8d8dd04bce9f1c7dda67bdbc5361acfadd3b8a7d2802344e0fa2768',
+    },
+  ],
+  '0.1.10-rc.2': [
+    {
+      id: '0.1.10-rc.2-no-modem', file: 'dev/h9-toolbox-firmware-v0.1.10-rc.2-no-modem.fw',
+      packageSha256: '39cb3442da4fea56d68988572a5203eb63034d3a683f04842105c131e2c49de4',
+      imageSha256: 'fc601f7e0d77bd37497043956050d095dc61f595e683674f0ea1e48b074575d5',
+      farFile: 'dev/h9-toolbox-v0.1.10-rc.2-no-modem-far.bin',
+      farSha256: 'd3d1f73ed30ee42caad030362faac61bd934f0c0c1de9076f5c51767e0e89e2e',
+    },
+    {
+      id: '0.1.10-rc.2', file: 'dev/h9-toolbox-firmware-v0.1.10-rc.2.fw',
+      packageSha256: '3556511e5ba482371c2d239db31f9f3719150cd66e85262a4ebfbc6b252c5a17',
+      imageSha256: 'dde444e8a54e8170ff36da5217b25b1a84ee9ab7a4a6bb09033484c023b0e919',
+      farFile: 'dev/h9-toolbox-v0.1.10-rc.2-far.bin',
+      farSha256: '0994774bb36c32c480cd1e569f3216be61cd939577f337c1a415eb22807afab3',
+    },
+  ],
 };
 
-export function selectCombinedBuild({ quickControls = false, band33cm = false, includeModem = true, allow33cm = false } = {}) {
+const rc10Builds = {
+  '': {
+    packageSha256: 'ba885d538e77e953605e9120809652df73811ec58259a05cc4c52721019e74b1',
+    imageSha256: '6f54728e1c32bfdc5854c62a749802ebaca78354ac0e72ced8cecfd920b2f035',
+    farSha256: '5a248640d08d26403f78d133f39221cdcfdd990e460fd5857da82f5c23ef35a1',
+  },
+  '-no-modem': {
+    packageSha256: 'ddfd359f466d8187deeddd3fec936fe1580dacee06c894a9d5e3ac9c1ddfa6c7',
+    imageSha256: '78deb86f9f8f851e4c9016877ea88f711ab003b96a27c707043722db6dfc5227',
+    farSha256: 'a4fa76f297e764cc16d668fdba1db46cb716df408c502a6111f16fb3c0b66a01',
+  },
+  '-no-33cm': {
+    packageSha256: 'eb824e7e69869d6e7bc5893b407b34004a88f3b8f91dc235fd559daf176a0a7c',
+    imageSha256: '50a56a277699f750984eef3714005dd26cb2d12bf14e5519e3a9341baf5fbd4a',
+    farSha256: '4a6349c2ca92f255ec3edeb781f1a8d6ec7a4fb88f6cb598930befb4d09e6b88',
+  },
+  '-no-33cm-no-modem': {
+    packageSha256: '9107089b1e3f3891d986a08368390ffd6f5701a564714969014341ad80bea074',
+    imageSha256: 'd19e733815cecaf7ce4f970dbc52672975ace46ca3ac9fd450c0e458097bc342',
+    farSha256: '9ea5b1ba574878323a0d6665524a2ed40a9151780eb8bef5d28f747a5c73b73c',
+  },
+  '-no-quick': {
+    packageSha256: '3aa0bcec20ac71f0e24240a7f8ac40e25f01957dde898bdd100008db5812d9b8',
+    imageSha256: '084dac6a89caed321f5d01612e87e9d65bd7f6fa30b9bda2924015247a3feefe',
+    farSha256: 'd88567321e532918a45a3d1d96caf09bae1e437ba87e512061e80a49af4691b3',
+  },
+  '-no-quick-no-modem': {
+    packageSha256: 'e94c2ce4ba2808fbc67a18a2e5112ce68038f51f43ec8081fada383467f272b9',
+    imageSha256: '9a922e32e46967b3f1733bb2d845aa3b52a9172a621eae1f2f4e72b1ba366a03',
+    farSha256: 'bb52526e40bc7ea6f884b57049bf48ad49eabb11f46cc225b045b21d01326407',
+  },
+  '-no-quick-no-33cm': {
+    packageSha256: 'c25c91019f9a87388cdd1bfb4ce1e73a056bd9e184cf81baf42f4dbcc23effb7',
+    imageSha256: '5fd3a846b7b3c3c531f4969be819fce3013fab8e08ee0d1894bd1065ad8586f7',
+    farSha256: '070809f7b1ac906922d389135a2f98d110583ff9ff92e610a1d7c14b4a2ca631',
+  },
+  '-no-quick-no-33cm-no-modem': {
+    packageSha256: '97854677381d8417b1cd93526516281f86cc511b7af8f26bdd1848f3b4b812ed',
+    imageSha256: 'e2dc3a7dcd783bc82fec3359bbcbc6bf79002d835479f421b5b110d0528d3730',
+    farSha256: '754936208aa2d35c278f99c931d4354de308a6dad16d0fd33fc1134d521b0682',
+  },
+};
+
+const rc11Builds = {
+  '': {
+    packageSha256: 'fb93a396b3ca832fec10f3f1fba710f782d32bb5f1be72d4785474cbb3b5b5ac',
+    imageSha256: 'ddaaa7affc8300526bfe12966e357613ec7c57db68eb37683a6eac01b89764fd',
+    farSha256: 'cb497d7e40e235ca156bce7b479febee713c98df3edace7190988a80cdc3d01f',
+  },
+  '-no-modem': {
+    packageSha256: 'adfc91e2ae379230d3ce6d7eb8a2a6e0455a25f0d8027da9cf11c5fa34d926c0',
+    imageSha256: '827ddde394a145586b8b8bb1f3920441e76faa3f4938ec070f48c5ab3493f060',
+    farSha256: 'b2461e8e0a7dd7e0092c34273f19b2e76a85219637719e6b578ac4ecc5d77dea',
+  },
+  '-no-33cm': {
+    packageSha256: 'bab8f06e26b11105edaaa10622b522a693d895b0d51a88f37552492e3bd6fc96',
+    imageSha256: '10cd584ad22fee9f2180082ff674ed0d445dd866549884f71016e8408568b345',
+    farSha256: '660a181313222b4c6921652fb628feb3793b628f8a2e0600fe3cf5825f59d84b',
+  },
+  '-no-33cm-no-modem': {
+    packageSha256: '0062468aab9cb92e9b509dbad1a92e45c5081938c5d6024e833c428f17e8f5a0',
+    imageSha256: '138aa43ba57c1322e5d34e9272ff4de6ba82de8908cacb6e2a4f1bc3f7d959f9',
+    farSha256: '60bb5fbc3aa61eed420888c0aa126f8fe0a345bb1fb210c2f74c33a800ed476b',
+  },
+  '-no-quick': {
+    packageSha256: 'bf44b3de487d81503ac28e8dfb028063337d51dc2324c6ab3f43aca99d1b719b',
+    imageSha256: 'cdc400b70b33ca10a224e6536cccc906496c0772a6057be630504180341c4d4d',
+    farSha256: '70ff458a291a4184ae59220a45403b08afd542c0d7b28b27471716de9b0ec1e8',
+  },
+  '-no-quick-no-modem': {
+    packageSha256: '1916771052ae4ec89e02e4bafb740f539f51bbfcf25fda6eea5b8d3cbc8fcb4b',
+    imageSha256: '1530280b71bfba1c1d135411fcf25055562a783e0004398f990726e581ddfba2',
+    farSha256: 'cea03c16c920a99d8a40737f29824f802a84dd7ebbaacb17fdeaa09119759f37',
+  },
+  '-no-quick-no-33cm': {
+    packageSha256: '13f5edeb3e88d6c83ff24159e67c059911ac7cc60ef87a61c407986fe4367f2a',
+    imageSha256: '90c21104bfd97a0d38784880eb802070d7ec47d9055846fff1ef9d2b07ed2c59',
+    farSha256: '94433db631dcd5ea490b092481b9ce96e2eae0ea503062d9c405b1e2948d8827',
+  },
+  '-no-quick-no-33cm-no-modem': {
+    packageSha256: '7055907c4543f4f9dbdace5402bc2cc146315c23b5b529255632f4bb6a78d0fa',
+    imageSha256: '953b1e094bca6933d7c4b134e48a57ea4a8d4f579bd860df1aaf9c1ca3c3fcc8',
+    farSha256: '3d876382d578d8a162a7dab7d48fb912812f922d1bf145d8ce29eb918c7ed681',
+  },
+};
+const featureBuilds = {
+  '0.1.10-rc.10': rc10Builds,
+  '0.1.10-rc.11': rc11Builds,
+};
+const bandVersions = ['0.1.8', '0.1.9', '0.1.10-rc.2', ...Object.keys(featureBuilds)];
+
+export function availableBandVersions(latest) {
+  return bandVersions.slice(0, bandVersions.indexOf(latest) + 1);
+}
+
+export function supportsFeatureSelection(version) {
+  return Object.hasOwn(featureBuilds, version);
+}
+
+function buildForFeatures(version, suffix) {
+  const checksums = featureBuilds[version][suffix];
+  if (!checksums) throw new Error('This combination of H9 Toolbox features is unavailable.');
+  const id = version + suffix;
+  return {
+    ...checksums,
+    id,
+    file: `dev/h9-toolbox-firmware-v${id}.fw`,
+    farFile: `dev/h9-toolbox-v${id}-far.bin`,
+    version,
+    catalog: version,
+    label: `H9 Toolbox Firmware v${version}`,
+  };
+}
+
+export function selectCombinedBuild({ quickControls = false, band33cm = false, includeModem = true,
+  allow33cm = false, bandVersion = '0.1.8', featureRelease } = {}) {
+  if (supportsFeatureSelection(featureRelease || bandVersion)) {
+    const suffix = `${quickControls ? '' : '-no-quick'}${band33cm ? '' : '-no-33cm'}${includeModem ? '' : '-no-modem'}`;
+    return buildForFeatures(featureRelease || bandVersion, suffix);
+  }
   if (band33cm && !allow33cm) throw new Error('Experimental 33 cm controls are unavailable in this firmware release.');
   if (band33cm && !quickControls) throw new Error('Experimental 33 cm controls require Quick Change.');
-  const version = band33cm ? '0.1.8' : quickControls ? '0.1.7' : '0.1.6';
+  const version = band33cm ? bandVersion : quickControls ? '0.1.7' : '0.1.6';
   return {
     ...builds[version][Number(includeModem)],
     version,
@@ -61,8 +212,13 @@ export function selectCombinedBuild({ quickControls = false, band33cm = false, i
   };
 }
 
-export function availableCombinedBuilds(allow33cm) {
+export function availableCombinedBuilds(allow33cm, bandVersion = '0.1.8') {
   const options = [{}, { quickControls: true }];
-  if (allow33cm) options.push({ quickControls: true, band33cm: true, allow33cm });
-  return options.flatMap(option => [true, false].map(includeModem => selectCombinedBuild({ ...option, includeModem })));
+  const versions = allow33cm ? availableBandVersions(bandVersion) : [];
+  for (const version of versions.filter(version => !supportsFeatureSelection(version)))
+    options.push({ quickControls: true, band33cm: true, allow33cm, bandVersion: version });
+  const legacyBuilds = options.flatMap(option => [true, false].map(includeModem => selectCombinedBuild({ ...option, includeModem })));
+  const selectableBuilds = versions.filter(supportsFeatureSelection).flatMap(version =>
+    Object.keys(featureBuilds[version]).map(suffix => buildForFeatures(version, suffix)));
+  return [...legacyBuilds, ...selectableBuilds];
 }

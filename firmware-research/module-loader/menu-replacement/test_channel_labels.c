@@ -86,6 +86,9 @@ static void round_trip(void)
     const char *full = "01234567890123456789012345678901";
     assert(channel_labels_set(&io, &current, 199, full) == CHANNEL_LABELS_OK);
     label_is(&io, &current, 199, full);
+    char display[CHANNEL_LABELS_MAX + 1];
+    channel_label_display_name(&io, 199, display);
+    assert(!strcmp(display, full));
     label_is(&io, &current, 1, "");
     unsigned unchanged = flash.changes;
     assert(channel_labels_set(&io, &current, 199, full) == CHANNEL_LABELS_OK && flash.changes == unchanged);
@@ -99,6 +102,8 @@ static void round_trip(void)
     assert(channel_labels_open(&io, &current) == CHANNEL_LABELS_OK && current.generation == 3);
     label_is(&io, &current, 1, "Downtown repeater / CH A");
     label_is(&io, &current, 199, "");
+    channel_label_display_name(&io, 199, display);
+    assert(!display[0]);
 }
 
 static void power_cuts(void)
@@ -182,6 +187,9 @@ static void ownership_and_corruption(void)
     assert(channel_labels_set(&io, &snapshot, 1, "Older") == CHANNEL_LABELS_OK);
     assert(channel_labels_set(&io, &snapshot, 1, "Newer") == CHANNEL_LABELS_OK);
     flash.labels[CHANNEL_LABELS_BANK_B - CHANNEL_LABELS_BANK_A + 32] ^= 1;
+    char display[CHANNEL_LABELS_MAX + 1];
+    channel_label_display_name(&io, 1, display);
+    assert(!strcmp(display, "Older"));
     assert(channel_labels_open(&io, &snapshot) == CHANNEL_LABELS_OK && snapshot.generation == 1);
     label_is(&io, &snapshot, 1, "Older");
     assert(channel_labels_set(&io, &snapshot, 1, "Repaired") == CHANNEL_LABELS_OK);

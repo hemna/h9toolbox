@@ -22,6 +22,7 @@ test('layout fills resource after the directory, then font, then voice', () => {
   assert.deepEqual(two.map(s => [s.area, s.address, s.length]), [['resource', 0xa20000, resourceRoom], ['font', 0x717000, 5]]);
   const capacity = SLOTS.game.areas.reduce((n, a) => n + a.end - a.start, 0);
   const last = planLayout(capacity).at(-1);
+  assert.equal(VOICE_UPLOAD_END, 0x3b6000);
   assert.equal(last.address + last.length, VOICE_UPLOAD_END);
   assert.throws(() => planLayout(capacity + 1), /larger than the stock-safe space/);
   assert.throws(() => planLayout(5 << 20), /larger than the stock-safe space/);
@@ -40,7 +41,8 @@ test('sector plans never leave the stock-safe areas or overwrite foreign data', 
   const blank = new Uint8Array(SECTOR).fill(0xff);
   assert.throws(() => sectorPlan(0xa1e000, blank, blank), /outside the stock-safe areas/);   // boot-logo/stock images
   assert.throws(() => sectorPlan(0x900000, blank, blank), /outside the stock-safe areas/);   // rw_freq
-  for (let address = 0x3f6000; address < 0x400000; address += SECTOR)
+  assert.equal(sectorPlan(VOICE_UPLOAD_END - SECTOR, blank, pack(SECTOR)).length, 1);
+  for (let address = VOICE_UPLOAD_END; address < 0x400000; address += SECTOR)
     assert.throws(() => sectorPlan(address, blank, blank), /outside the stock-safe areas/);
   const foreign = new Uint8Array(SECTOR).fill(7);
   assert.throws(() => sectorPlan(0xa20000, foreign, pack(SECTOR)), /did not write/);
@@ -50,6 +52,7 @@ test('sector plans never leave the stock-safe areas or overwrite foreign data', 
 test('upload writes the pack and directory, verifies, and leaves stock data alone', async () => {
   const sim = new SimulatedRadio();
   stockLikeChip(sim);
+  sim.chip.fill(0x49, 0x3b6000, 0x3f6000);              // saved Robot 36 images
   sim.chip.fill(0x4e, 0x3f6000, 0x3fa000);              // channel labels journal
   sim.chip.fill(0x4f, 0x3fa000, 0x3fb000);              // APRS mailbox journal
   sim.chip.fill(0x50, 0x3fb000, 0x3fc000);
@@ -114,15 +117,16 @@ test('an interrupted upload is marked in progress and resumes where it stopped',
   assert.deepEqual(sim.chip.subarray(0xa20000, 0xa20000 + data.length), data);
 });
 
-test('a deep restore clears the tails whatever is there', async () => {
+test('a deep restore clears writable tails and preserves the saved images', async () => {
   const sim = new SimulatedRadio();
   stockLikeChip(sim);
+  sim.chip.fill(0x49, 0x3b6000, 0x3f6000);              // saved Robot 36 images
   sim.chip.fill(0x51, 0x3fc000, 0x3fd000);              // prospective mute settings
   sim.chip.fill(0x52, 0x3fd000, 0x3fe000);
   sim.chip.fill(0x53, 0x3fe000, 0x3ff000);              // VFO recovery
   sim.chip.fill(0x54, 0x3ff000, 0x400000);              // last GPS fix
   const before = sim.chip.slice();
-  sim.chip.fill(0x11, 0x3a8000, 0x3a9000);                   // stray data in the voice tail
+  sim.chip.fill(0x11, VOICE_UPLOAD_END - SECTOR, VOICE_UPLOAD_END); // last writable voice sector
   await uploadPack(sim.radio, pack(SECTOR), { name: 'd' });
   await restore(sim.radio, { deep: true });
   assert.deepEqual(sim.chip, before);
@@ -131,7 +135,7 @@ test('a deep restore clears the tails whatever is there', async () => {
 test('legacy game allocation crossing the reserved tail requires migration', async () => {
   const legacySlot = { ...SLOTS.game, areas: [
     ...SLOTS.game.areas.slice(0, 2),
-    { name: 'voice', start: 0x3a7000, end: 0x3fe000 },
+    { name: 'voice', start: 0x3a7000, end: 0x3f6000 },
   ] };
   const beforeVoice = legacySlot.areas.slice(0, 2).reduce((n, a) => n + a.end - a.start, 0);
   const length = beforeVoice + VOICE_UPLOAD_END - 0x3a7000 + 1;
@@ -148,6 +152,13 @@ test('legacy game allocation crossing the reserved tail requires migration', asy
   await assert.rejects(restore(sim.radio, { deep: true }), /legacy game upload claims/);
   await assert.rejects(uploadPack(sim.radio, new Uint8Array([1, 2, 3])), /legacy game upload claims/);
   assert.deepEqual(sim.chip, before);
+
+  sim.chip.fill(0xff, DIRECTORY + COMPLETE_OFFSET, DIRECTORY + SECTOR);
+  const interrupted = await readPack(sim.radio, SLOTS.game);
+  assert.equal(interrupted.pack, null);
+  assert.equal(interrupted.dir.complete, false);
+  await assert.rejects(restore(sim.radio, { deep: true }), /legacy game upload claims/);
+  assert.deepEqual(sim.chip.subarray(VOICE_UPLOAD_END, 0x400000), before.subarray(VOICE_UPLOAD_END, 0x400000));
 });
 
 test('restore returns every written sector to erased, stock data untouched', async () => {
@@ -204,6 +215,76 @@ test('modules slot: own directory between the game pack and music, matches the l
   assert.ok(sim.chip.subarray(MODULES_DIRECTORY, MUSIC_DIRECTORY).every(b => b === 0xff));
   assert.deepEqual(sim.chip.subarray(0xa20000, 0xa20000 + game.length), game);
   assert.deepEqual(sim.chip.subarray(MUSIC_DIRECTORY + SECTOR, MUSIC_DIRECTORY + SECTOR + song.length), song);
+});
+
+test('a module update rewrites only its changed sector and directory', async () => {
+  const sim = new SimulatedRadio();
+  const options = { slot: SLOTS.modules, name: 'H9 modules' };
+  const address = SLOTS.modules.areas[0].start;
+  const original = pack(4 * SECTOR + 7);
+  await uploadPack(sim.radio, original, options);
+  const erases = sim.erases;
+  const replacement = original.slice();
+  replacement[2 * SECTOR + 16] ^= 1;
+  const result = await uploadPack(sim.radio, replacement, options);
+  assert.equal(sim.erases - erases, 2);
+  assert.equal(result.sectorsWritten, 2);
+  assert.deepEqual((await readPack(sim.radio, SLOTS.modules)).pack, replacement);
+
+  // A COMPLETE directory from an interrupted older operation is insufficient.
+  sim.chip[address + SECTOR + 16] ^= 1;
+  await assert.rejects(readPack(sim.radio, SLOTS.modules), /recorded SHA-256/);
+  assert.equal((await uploadPack(sim.radio, replacement, options)).sectorsWritten, 2);
+  assert.deepEqual((await readPack(sim.radio, SLOTS.modules)).pack, replacement);
+  assert.equal((await uploadPack(sim.radio, replacement, options)).sectorsWritten, 0);
+});
+
+test('a shrinking module upload resumes after interruption in the directory or payload', async () => {
+  const sim = new SimulatedRadio();
+  const options = { slot: SLOTS.modules, name: 'H9 modules' };
+  const address = SLOTS.modules.areas[0].start;
+  const original = pack(4 * SECTOR + 19);
+  await uploadPack(sim.radio, original, options);
+  const replacement = pack(SECTOR + 7, 9);
+  sim.failProgramAt = MODULES_DIRECTORY + 2 * 32;
+  await assert.rejects(uploadPack(sim.radio, replacement, { ...options, previousPack: original }));
+  assert.equal((await readPack(sim.radio, SLOTS.modules)).dir, null);
+  assert.deepEqual(sim.chip.slice(address, address + original.length), original);
+
+  sim.failProgramAt = address + 32;
+  await assert.rejects(uploadPack(sim.radio, replacement, { ...options, previousPack: original }));
+  const interrupted = await readPack(sim.radio, SLOTS.modules);
+  assert.equal(interrupted.dir.complete, false);
+  assert.equal(interrupted.dir.extent, 5 * SECTOR);
+
+  await uploadPack(sim.radio, replacement, options);
+  assert.deepEqual((await readPack(sim.radio, SLOTS.modules)).pack, replacement);
+  assert.ok(sim.chip.slice(address + replacement.length, address + 5 * SECTOR).every(byte => byte === 0xff));
+});
+
+test('a first modules install retries a partially written directory', async () => {
+  const sim = new SimulatedRadio();
+  const options = { slot: SLOTS.modules, name: 'H9 modules' };
+  const original = pack(1024);
+  sim.failProgramAt = MODULES_DIRECTORY + 32;
+  await assert.rejects(uploadPack(sim.radio, original, options));
+  assert.equal((await readPack(sim.radio, SLOTS.modules)).dir, null);
+  await assert.rejects(uploadPack(sim.radio, pack(1024, 11), options), /did not write/);
+  await uploadPack(sim.radio, original, options);
+  assert.deepEqual((await readPack(sim.radio, SLOTS.modules)).pack, original);
+});
+
+test('a modules directory cannot claim another slot or adopt its data', async () => {
+  const sim = new SimulatedRadio();
+  const original = pack(284);
+  const { sector } = await buildDirectory(original, 'wrong slot', SLOTS.music);
+  sector.set(completeBlock(), COMPLETE_OFFSET);
+  sim.chip.set(sector, MODULES_DIRECTORY);
+  sim.chip.set(original, MUSIC_DIRECTORY + SECTOR);
+  const before = sim.chip.slice(MODULES_DIRECTORY);
+  await assert.rejects(uploadPack(sim.radio, original, { slot: SLOTS.modules }), /did not write/);
+  await assert.rejects(restore(sim.radio, { slot: SLOTS.modules }), /could not be verified/);
+  assert.deepEqual(sim.chip.subarray(MODULES_DIRECTORY), before);
 });
 
 test('an upload that is already complete reads only its directory sector', async () => {

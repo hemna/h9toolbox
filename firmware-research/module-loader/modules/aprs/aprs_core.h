@@ -32,7 +32,7 @@
 
 enum { STATIONS = 16, CALL = 10, TEXT = 24, MESSAGES = 6, MSG_TEXT = 40, FRAME_MAX = 124, NMEA_MAX = 64 };
 enum { TITLE_H = 18, BODY_Y = 20, FOOT_Y = 120 };
-enum { EV_REDRAW = 1, EV_UP, EV_DOWN, EV_MENU, EV_HOLD, EV_BACK, EV_STORE };
+enum { EV_REDRAW = 1, EV_UP, EV_DOWN, EV_MENU, EV_HOLD, EV_BACK, EV_STORE, EV_IDLE };
 enum { MAIL_UNKNOWN, MAIL_READY, MAIL_UNAVAILABLE, MAIL_BLOCKED, MAIL_OTHER_OWNER };
 enum { MAIL_OP_NONE, MAIL_OP_LOAD, MAIL_OP_SAVE };
 enum { MAIL_PAGE_LIST, MAIL_PAGE_INFO, MAIL_PAGE_MAP, MAIL_PAGE_MSG, MAIL_PAGE_SEND };
@@ -109,9 +109,13 @@ void aprs_quiet(void);
 #define SPEAKER_ON(on) ((void (*)(unsigned))0x01E52328u)(on)
 unsigned aprs_rx_side(void);
 unsigned aprs_tx_side(void);
+unsigned aprs_tx_setting(void);
+unsigned aprs_logical_side(void);
+int aprs_route_on_side(unsigned side);
 /* Poll the ring and keys until something happens; returns EV_*.
  * Menu: EV_MENU on a short press, EV_HOLD once when held. */
 unsigned aprs_event(void);
+unsigned aprs_event_until(const uint32_t *deadline);
 /* If module `name` is installed, ask the loader to run it next and return 1
  * (module_main then returns 0); otherwise return 0. */
 int aprs_go(const struct h9_api *api, const char *name);

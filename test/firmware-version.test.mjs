@@ -9,6 +9,11 @@ import { BUILD, decodePackage, sha256 } from '../dist/firmware-update/firmware.m
 import { availableCombinedBuilds, selectCombinedBuild } from '../dist/firmware-update/combined-builds.mjs';
 
 const root = new URL('../', import.meta.url);
+const previousRobot36Release = '0.1.10-rc.2';
+const featureRelease = '0.1.10-rc.11';
+const featureReleases = ['0.1.10-rc.10', featureRelease];
+const legacyBandReleases = ['0.1.8', '0.1.9', previousRobot36Release];
+const stagedBandReleases = [...legacyBandReleases, ...featureReleases];
 function numericVersion(version) {
   assert.match(version, /^\d{1,3}\.\d{1,3}\.\d{1,3}$/);
   const parts = version.split('.').map(Number);
@@ -16,10 +21,10 @@ function numericVersion(version) {
   return parts.reduce((value, part) => value * 256 + part, 0);
 }
 
-function nativeMenuWrapper(image) {
-  const start = 0x5100 + 0x6d326;
+function decodeApplicationBytes(image, offset, length) {
+  const start = 0x5100 + offset;
   const aligned = start & ~31;
-  const decoded = Buffer.from(image.subarray(aligned, (start + 104 + 31) & ~31));
+  const decoded = Buffer.from(image.subarray(aligned, (start + length + 31) & ~31));
   for (let block = 0; block < decoded.length; block += 32) {
     let key = (0xf181 ^ ((aligned + block - 0x5000) >> 2)) & 0xffff;
     for (let i = block; i < block + 32; i++) {
@@ -27,7 +32,7 @@ function nativeMenuWrapper(image) {
       key = ((key << 1) ^ ((key & 0x8000) ? 0x1021 : 0)) & 0xffff;
     }
   }
-  return decoded.subarray(start - aligned, start - aligned + 104);
+  return decoded.subarray(start - aligned, start - aligned + length);
 }
 
 test('the updater retains the pinned v0.1.5 recovery package', async () => {
@@ -46,7 +51,7 @@ test('the updater retains the pinned v0.1.5 recovery package', async () => {
   assert.equal(BUILD.packageFile, `h9-toolbox-firmware-v${BUILD.version}.fw`);
 });
 
-test('the GitHub Pages build publishes v0.1.8 as the default firmware with its app catalog', async t => {
+test('production and staging publish RC11 Full with matching apps and keep older releases for recovery', async t => {
   const workflow = await readFile(new URL('.github/workflows/pages.yml', root), 'utf8');
   assert.match(workflow, /run: bash scripts\/build-site\.sh/);
   const site = await mkdtemp(join(tmpdir(), 'h9-pages-'));
@@ -61,14 +66,18 @@ test('the GitHub Pages build publishes v0.1.8 as the default firmware with its a
   }
   await promisify(execFile)('bash', ['scripts/build-site.sh'], { cwd: site });
   const updater = await readFile(join(site, 'dist/firmware-update/index.html'), 'utf8');
-  assert.match(updater, /id="optBuild" data-release-firmware data-next-firmware data-33cm-firmware/);
-  assert.match(updater, /Load H9 Toolbox v0\.1\.8/);
+  assert.match(updater, /id="optBuild" data-release-firmware data-next-firmware/);
+  assert.ok(updater.includes(`Load H9 Toolbox v${featureRelease}`));
+  assert.ok(updater.includes(`data-33cm-firmware="${featureRelease}"`));
+  assert.ok(updater.includes(`data-feature-release="${featureRelease}"`));
+  assert.ok(updater.includes(`update APRS in <a href="../apps/?catalog=${featureRelease}">App Manager</a>`));
   assert.doesNotMatch(updater, /data-legacy-dev-firmware|Load H9 Toolbox v0\.1\.5/);
   assert.match(updater, /href="\.\/h9-desktop-backup\.zip"/);
   assert.match(updater, /<input id="exactBackup" type="checkbox" disabled>/);
   assert.match(updater, /<input type="checkbox" id="includeModem" checked>/);
   assert.match(updater, /id="flashMap"/);
   assert.doesNotMatch(updater, /id="skipBackup"/);
+  await assert.rejects(stat(join(site, 'dist/aprs-update/index.html')), { code: 'ENOENT' });
   const zip = join(site, 'dist/firmware-update/h9-desktop-backup.zip');
   await promisify(execFile)('python3', ['-m', 'zipfile', '-e', zip, site]);
   const { stdout } = await promisify(execFile)('python3', [
@@ -76,8 +85,12 @@ test('the GitHub Pages build publishes v0.1.8 as the default firmware with its a
   ]);
   assert.match(stdout, /--device.*--output/s);
   const apps = await readFile(join(site, 'dist/apps/index.html'), 'utf8');
-  assert.match(apps, /id="catalog" data-release-catalog data-next-catalog data-33cm-catalog/);
+  assert.match(apps, /id="catalog" data-release-catalog data-next-catalog/);
+  assert.ok(apps.includes(`data-33cm-catalog="${featureRelease}"`));
   assert.doesNotMatch(apps, /data-legacy-dev-catalog/);
+  const firmware = await readFile(join(site, 'dist/firmware/index.html'), 'utf8');
+  assert.ok(firmware.includes(`V${featureRelease}`));
+  assert.match(firmware, /href="\/apps\/"/);
   const catalog = JSON.parse(await readFile(join(site, 'dist/apps/catalog/rc5/catalog.json'), 'utf8'));
   assert.ok(catalog.apps.some(app => app.id === 'aprs'));
   for (const file of ['h9-toolbox-firmware-v0.1.6-rc.4.fw', 'h9-toolbox-v0.1.6-rc.4-far.bin',
@@ -103,30 +116,74 @@ test('the GitHub Pages build publishes v0.1.8 as the default firmware with its a
       const image = decodePackage(pkg);
       assert.equal(await sha256(image), build.imageSha256);
       // Stock view reset, draw callback and tail call from the white-screen fix.
-      assert.ok(nativeMenuWrapper(image).includes(Buffer.from('c4ffd01a0100402052ee4603c0ff445de501d2ec4d003404d000', 'hex')), build.id);
+      assert.ok(decodeApplicationBytes(image, 0x6d326, 104)
+        .includes(Buffer.from('c4ffd01a0100402052ee4603c0ff445de501d2ec4d003404d000', 'hex')), build.id);
       assert.equal(far.length, 0x12000);
       assert.equal(await sha256(far), build.farSha256);
+      const hasFeatureOptions = featureReleases.includes(build.version);
+      if (hasFeatureOptions) {
+        const loader = decodeApplicationBytes(image, 0xa77f0, 0xa7e50 - 0xa77f0);
+        const api = loader.indexOf('H9AP');
+        assert.ok(api >= 0 && api + 28 <= loader.length, build.id);
+        const candidate = Number(build.version.split('.').at(-1));
+        assert.deepEqual(loader.subarray(api + 24, api + 28), Buffer.from([10, 1, 0, candidate]), build.id);
+
+        const noModem = build.id.endsWith('-no-modem');
+        const variant = build.id.slice(build.version.length);
+        assert.equal(decodeApplicationBytes(image, 0x818f0, 4).toString('hex') === '7f04e292',
+          variant.includes('-no-quick'), build.id);
+        assert.equal(decodeApplicationBytes(image, 0x56616, 6).toString('hex') === 'c5fff0c00000',
+          variant.includes('-no-33cm'), build.id);
+        assert.equal(decodeApplicationBytes(image, 0x8847e, 4).toString('hex'), noModem ? 'bfea688d' : 'beea56fe', build.id);
+        assert.equal(decodeApplicationBytes(image, 0x88488, 4).toString('hex'), noModem ? 'bfea398e' : 'beea9efe', build.id);
+      }
       const catalogDir = build.catalog === '0.1.6' ? 'rc5' : build.catalog;
       const matching = JSON.parse(await readFile(join(site, 'dist/apps/catalog', catalogDir, 'catalog.json'), 'utf8'));
       assert.ok(matching.apps.some(app => app.id === 'aprs'));
+      const robot36 = matching.apps.find(app => app.id === 'robot_36');
+      if (build.version === previousRobot36Release || hasFeatureOptions) {
+        assert.deepEqual(robot36?.modules.map(module => module.name), ['ROBOT 36']);
+        const satPass = matching.apps.find(app => app.id === 'sat_pass');
+        assert.ok(satPass?.modules.some(module => module.name === '.SAT TRACK'));
+        assert.match(satPass.notes.join(' '), /press 5 on the ISS-TV Track screen/);
+      } else {
+        assert.equal(robot36, undefined);
+      }
       assert.match(matching.menu.notes.join(' '), new RegExp(build.version.replaceAll('.', '\\.')));
       for (const item of [matching.menu, ...matching.apps])
         assert.equal(await sha256(await readFile(join(site, 'dist/apps/catalog', catalogDir, item.file))), item.sha256);
       const about = matching.apps.find(app => app.id === 'about');
-      assert.equal(about.version, '1.1');
+      assert.equal(about.version, hasFeatureOptions ? '1.2' : '1.1');
       assert.equal(await sha256(await readFile(join(site, 'dist/apps/catalog', catalogDir, about.file))), about.sha256);
+      if (hasFeatureOptions) {
+        assert.equal(robot36.version, '0.2');
+        assert.match(robot36.controls.join(' '), /Press 2.*saved images/);
+        assert.match(matching.menu.controls.join(' '), /If Quick Change was included at install/);
+      }
     }
   }
-  assert.match(await readFile(join(site, 'dist/firmware/index.html'), 'utf8'), /V0\.1\.8/);
-  await verifyBuilds(availableCombinedBuilds(true));
+  const publishedBuilds = availableCombinedBuilds(true, featureRelease);
+  const versionedBuilds = publishedBuilds
+    .filter(build => stagedBandReleases.includes(build.version));
+  assert.deepEqual(versionedBuilds.map(build => build.id).sort(),
+    [...legacyBandReleases.flatMap(version => [version, `${version}-no-modem`]),
+      ...featureReleases.flatMap(version => ['', '-no-33cm', '-no-quick', '-no-quick-no-33cm'].flatMap(suffix =>
+        [`${version}${suffix}`, `${version}${suffix}-no-modem`]))].sort());
+  await verifyBuilds(publishedBuilds);
+  await promisify(execFile)('python3', ['-m', 'zipfile', '-e',
+    join(site, 'dist/firmware-update/h9-kiss-bridge.zip'), site]);
+  assert.deepEqual(await readFile(join(site, 'H9-KISS-Bridge/bridge.py')),
+    await readFile(join(site, 'firmware-research/kiss-tnc/host/bridge.py')));
+
   await promisify(execFile)('bash', ['scripts/build-dev-site.sh'], {
     cwd: site, env: { ...process.env, CF_PAGES_COMMIT_SHA: 'test' },
   });
-  assert.match(await readFile(join(site, 'dist/firmware-update/index.html'), 'utf8'), /data-33cm-firmware data-legacy-dev-firmware/);
-  assert.match(await readFile(join(site, 'dist/apps/index.html'), 'utf8'), /data-33cm-catalog data-legacy-dev-catalog/);
-  assert.match(await readFile(join(site, 'dist/firmware-update/index.html'), 'utf8'), /Load H9 Toolbox v0\.1\.8/);
-  assert.match(await readFile(join(site, 'dist/firmware/index.html'), 'utf8'), /V0\.1\.8/);
-  await verifyBuilds(availableCombinedBuilds(true).filter(build => build.version === '0.1.8'));
+  const stagedUpdater = await readFile(join(site, 'dist/firmware-update/index.html'), 'utf8');
+  assert.equal(stagedUpdater, updater.replace('data-next-firmware ', 'data-next-firmware data-legacy-dev-firmware '));
+  const stagedApps = await readFile(join(site, 'dist/apps/index.html'), 'utf8');
+  assert.equal(stagedApps, apps.replace('data-next-catalog ', 'data-next-catalog data-legacy-dev-catalog '));
+  assert.equal(await readFile(join(site, 'dist/firmware/index.html'), 'utf8'), firmware);
+  assert.ok((await stat(join(site, 'dist/aprs-update/index.html'))).size > 0);
 });
 
 test('installer options resolve separately from the modem updater and require release support for 33 cm', () => {
@@ -134,6 +191,19 @@ test('installer options resolve separately from the modem updater and require re
   assert.equal(selectCombinedBuild({ quickControls: true }).id, '0.1.7');
   assert.equal(selectCombinedBuild({ quickControls: true, includeModem: false }).id, '0.1.7-no-modem');
   assert.equal(selectCombinedBuild({ quickControls: true, band33cm: true, allow33cm: true, includeModem: false }).id, '0.1.8-no-modem');
+  assert.equal(selectCombinedBuild({ quickControls: true, band33cm: true, allow33cm: true, bandVersion: '0.1.9' }).id, '0.1.9');
+  assert.equal(selectCombinedBuild({ quickControls: true, band33cm: true, allow33cm: true, bandVersion: previousRobot36Release }).id, previousRobot36Release);
+  for (const version of featureReleases) {
+    for (const [quickControls, band33cm, variant] of [[true, true, ''], [true, false, '-no-33cm'],
+      [false, true, '-no-quick'], [false, false, '-no-quick-no-33cm']]) {
+      for (const includeModem of [true, false]) {
+        const build = selectCombinedBuild({ featureRelease: version, quickControls, band33cm, includeModem, allow33cm: true });
+        assert.equal(build.id, `${version}${variant}${includeModem ? '' : '-no-modem'}`);
+        assert.equal(build.version, version);
+        assert.equal(build.catalog, version);
+      }
+    }
+  }
   assert.throws(() => selectCombinedBuild({ quickControls: true, band33cm: true }), /unavailable in this firmware release/);
   assert.throws(() => selectCombinedBuild({ band33cm: true, allow33cm: true }), /Quick Change/);
 });

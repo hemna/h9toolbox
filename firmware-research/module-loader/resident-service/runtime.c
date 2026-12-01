@@ -35,6 +35,7 @@ struct resident_state {
 _Static_assert(sizeof(struct resident_state) <= H9_RUNTIME_BYTES, "Resident APRS exceeds its RAM reservation");
 _Static_assert(offsetof(struct resident_state, prefix.mute) == 4, "Mute hook offset");
 _Static_assert(offsetof(struct resident_state, prefix.inspected) == 5, "Startup hook offset");
+_Static_assert(offsetof(struct resident_state, prefix.features) == 6, "Runtime features offset");
 
 #define STATE ((struct resident_state *)(uintptr_t)H9_RUNTIME_RAM)
 #define NOR_READY (*(const volatile uint16_t *)0x12234u)
@@ -112,12 +113,18 @@ static void stock_tx(const void *arg, unsigned size, h9_stock_action stock)
 {
     h9_beacon_tx_stock(&STATE->tx, arg, size, stock);
 }
+static unsigned receive(unsigned hold) { return h9_beacon_receive(&STATE->tx, hold); }
+static unsigned packet_tx(const void *arg, unsigned size, h9_stock_action stock)
+{
+    return h9_beacon_tx_packet(&STATE->tx, arg, size, stock);
+}
 #endif
 
 static const struct h9_runtime_api api = {
     H9_RUNTIME_ABI, read_status, publish_settings,
 #ifdef H9_RESIDENT_TX
-    normal_tx, prepare_tx, emit_frame, airtime, stock_tx,
+    normal_tx, prepare_tx, emit_frame, airtime, stock_tx, receive,
+    &h9_sstv_storage, packet_tx,
 #endif
 };
 
@@ -199,6 +206,9 @@ const struct h9_runtime_api *h9_runtime_start(void)
     enum tsp_result result = tsp_load(&io, &s->live.settings);
     s->live.store_result = result;
     s->prefix.mute = s->live.settings.mute;
+#ifdef H9_RESIDENT_TX
+    s->prefix.features = H9_RUNTIME_RECEIVE | H9_RUNTIME_SSTV | H9_RUNTIME_PACKET;
+#endif
     if (result != TSP_OK) s->live.settings.armed = 0;
     const struct ts_settings *settings = &s->live.settings;
     if (settings->armed)

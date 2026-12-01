@@ -214,7 +214,8 @@ static void reboot_preserves_aprs_preferences(void)
     saved.tx_frequency = 0;
     assert(tsp_save(&io, &saved) == TSP_INVALID);
     saved.tx_frequency = 43550000;
-    assert(tsp_save(&io, &saved) == TSP_INVALID);
+    assert(tsp_save(&io, &saved) == TSP_OK);
+    assert(tsp_load(&io, &active) == TSP_OK && active.armed && active.tx_frequency == 43550000);
 }
 
 static void game_directory(uint8_t *p, uint32_t start, uint32_t length, unsigned complete)

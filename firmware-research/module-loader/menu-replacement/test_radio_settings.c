@@ -3,6 +3,7 @@
 #include <string.h>
 #include "radio_settings_catalog.h"
 #include "radio_33cm.h"
+#include "radio_rx_options.h"
 
 static unsigned char image[0x6100];
 static unsigned writes, fail_write, corrupt_write;
@@ -24,13 +25,17 @@ static const struct radio_storage storage = { read_image, write_image };
 
 int main(void)
 {
-    assert(RADIO_SETTING_COUNT == 123);
+    assert(RADIO_SETTING_COUNT == 126);
     unsigned tx500 = 0;
     while (tx500 < RADIO_SETTING_COUNT && strcmp(radio_settings[tx500].id, "tx500")) ++tx500;
     assert(tx500 + 1 < RADIO_SETTING_COUNT);
     const struct radio_setting *band = &radio_settings[tx500 + 1];
     assert(!strcmp(band->label, "900TX") && band->group == radio_settings[tx500].group);
     assert(band->offset == RADIO_33CM_SETTING && band->choice_count == 2);
+    const struct radio_setting *scan = &radio_settings[RADIO_SETTING_COUNT - 3];
+    assert(scan[0].offset == RADIO_RX_SCAN_SETTING && scan[0].group == RADIO_GROUP_VFO_SCAN && scan[0].choice_count == 3);
+    assert(scan[1].offset == RADIO_RX_TAIL_SETTING && scan[1].group == RADIO_GROUP_RADIO && scan[1].choice_count == 5);
+    assert(scan[2].offset == RADIO_RX_FILTER_SETTING && scan[2].group == RADIO_GROUP_RADIO && scan[2].choice_count == 3);
     for (unsigned i = 0; i < RADIO_SETTING_COUNT; ++i) {
         const struct radio_setting *s = &radio_settings[i];
         struct radio_edit edit, reloaded;
@@ -115,5 +120,6 @@ int main(void)
             assert(radio_set_number(&edit, (unsigned)-32769) == RADIO_INVALID);
         }
     }
-    puts("123 radio fields: round trips, calibration, DTMF, coordinates, shared bits and I/O failures passed.");
+    printf("%u radio fields passed round trips, calibration, DTMF, coordinates, shared bits and I/O failures.\n",
+           (unsigned)RADIO_SETTING_COUNT);
 }

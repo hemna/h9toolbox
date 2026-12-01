@@ -176,12 +176,6 @@
   background: #152c36;
 }
 
-@media (min-width: 621px) {
-  .hosted-package { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; }
-  .hosted-package > :not(fieldset) { grid-column: 1 / -1; }
-  .hosted-package > fieldset[hidden] + fieldset { grid-column: 1 / -1; }
-}
-
 :is(.hosted-package, .stock-install-content) strong { font-size: 15px; }
 :is(.hosted-package, .stock-install-content) small { color: #b0c6c8; font-size: 13px; line-height: 1.5; }
 :is(.hosted-package, .stock-install).selected { border-color: #8bdcb6; background: #173a30; }
@@ -268,21 +262,72 @@
 .build-profiles, .firmware-features {
   display: grid;
   align-content: start;
-  gap: 12px;
+  gap: 9px;
   min-inline-size: 0;
-  margin: 4px 0;
-  padding: 8px 0 2px;
+  margin: 8px 0;
+  padding: 9px 0 0;
   border: 0;
-  border-top: 1px solid #416168;
 }
 .build-profiles[hidden] { display: none; }
-:is(.build-profiles, .firmware-features) legend { padding: 0 8px 0 0; color: #bfdfd6; font-size: 12px; font-weight: 700; }
-:is(.build-profiles, .firmware-features) label { grid-template-columns: 15px minmax(0, 1fr); align-items: start; }
-:is(.build-profiles, .firmware-features) input { padding: 0; margin: 2px 0; accent-color: #9ce8c1; }
-:is(.build-profiles, .firmware-features) small { display: block; font-size: 11px; font-weight: 400; }
-.firmware-features h3 { margin: 0 0 6px; font-size: 12px; color: #bfdfd6; }
-.firmware-features ul { margin: 0; padding-left: 17px; font-size: 13px; }
-.firmware-features label + label { margin-top: 8px; }
+:is(.build-profiles, .firmware-features) legend { padding: 0; color: #e0f3eb; font-size: 13px; font-weight: 700; }
+:is(.build-profiles, .firmware-features) input { inline-size: 16px; block-size: 16px; padding: 0; margin: 0; accent-color: #9ce8c1; }
+:is(.build-profiles, .firmware-features) small { display: block; font-size: 12px; font-weight: 400; }
+
+.preset-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); gap: 8px; }
+.build-profiles .preset-card {
+  position: relative;
+  grid-template-rows: auto 1fr auto;
+  min-inline-size: 0;
+  padding: 11px 12px;
+  border: 1px solid #416168;
+  border-radius: 8px;
+  background: #10232d;
+  cursor: pointer;
+}
+.build-profiles .preset-card:has(input:checked) { border-color: #8bdcb6; background: #193b33; }
+.build-profiles .preset-card:has(input:disabled) { cursor: default; }
+.preset-card input { position: absolute; inset-block-start: 12px; inset-inline-end: 11px; }
+.preset-name { padding-inline-end: 20px; color: #e1f3eb; font-size: 14px; }
+.preset-count, .feature-count { color: #a8e9c9; font-size: 11px; font-weight: 700; }
+
+.feature-group { border: 1px solid #416168; border-radius: 8px; background: #10232d; }
+.feature-group summary {
+  display: grid;
+  grid-template-columns: 9px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-block-size: 44px;
+  padding: 8px 12px;
+  color: #e0f3eb;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.feature-group summary::before {
+  content: '';
+  inline-size: 6px;
+  block-size: 6px;
+  border: solid #a8e9c9;
+  border-width: 1px 1px 0 0;
+  transform: rotate(45deg);
+}
+.feature-group[open] summary::before { transform: rotate(135deg); }
+.feature-options { display: grid; border-top: 1px solid #315057; }
+.firmware-features .feature-options label {
+  grid-template-columns: 16px minmax(0, 1fr);
+  align-items: start;
+  gap: 9px;
+  min-block-size: 44px;
+  padding: 10px 12px;
+}
+.feature-options label + label { border-top: 1px solid #29444b; }
+.feature-options label:has(input:enabled) { cursor: pointer; }
+.feature-options label:has(input:disabled) { color: #a9bfc0; }
+.feature-options input { margin-block-start: 2px; }
+
+@media (max-width: 620px) {
+  .preset-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 
 .flash-map {
   margin: 16px 0;

@@ -23,7 +23,7 @@ void radio_scan_internal_spk(unsigned enabled);
 #define SCAN_GPIO_DIR (*(volatile uint32_t *)0x1e5008u)
 #endif
 
-enum { NONE = 0xffff, BINS = 80, TX_ON = 0x4000, MIN_RX = 1800000, MAX_RX = 60000000 };
+enum { NONE = 0xffff, TX_ON = 0x4000, MIN_RX = 1800000, MAX_RX = 60000000 };
 
 /* Same supported tones as dist/channel.mjs, in tenths of a Hz / packed octal.
  * Kept compact here instead of duplicating the channel editor's label table. */
@@ -181,15 +181,6 @@ static void restore(const struct saved_radio *saved)
     radio_scan_internal_spk(saved->bt_spk);
     SCAN_GPIO_OUT = (SCAN_GPIO_OUT & ~8u) | saved->gpio_out;
     SCAN_GPIO_DIR = (SCAN_GPIO_DIR & ~8u) | saved->gpio_dir;
-}
-
-static void listen(unsigned frequency)
-{
-    tune(frequency);
-    radio_scan_write_reg(0x47, 0x6140); /* native AF mode 1, app+0x592e4 */
-    radio_scan_write_reg(0x30, 0xbff5); /* native receive-open value, app+0x83a42 */
-    radio_scan_internal_spk(1);
-    SCAN_GPIO_DIR &= ~8u; SCAN_GPIO_OUT |= 8u;
 }
 
 static void limits(unsigned *low, unsigned *high)
@@ -352,95 +343,17 @@ static int finder(unsigned mode, const struct saved_radio *saved, unsigned *out_
     }
 }
 
-static void spectrum_bounds(unsigned centre, unsigned span, unsigned low, unsigned high, unsigned *start, unsigned *step)
-{
-    if (span > high - low) span = high - low;
-    unsigned first = centre > span / 2 ? centre - span / 2 : low;
-    if (first < low) first = low;
-    if (first > high - span) first = high - span;
-    *step = span / (BINS - 1); if (!*step) *step = 1;
-    *start = first;
-}
-
-static void show_spectrum(const uint16_t levels[BINS], const uint16_t peaks[BINS], unsigned start, unsigned step,
-                          unsigned peak, unsigned listening, unsigned span)
-{
-    gfx_fill(0, 0, H9_WIDTH, H9_HEIGHT, UI_BG);
-    ui_title(listening ? "SPECTRUM LISTEN" : "SPECTRUM");
-    unsigned floor = 511, top = 0;
-    for (unsigned i = 0; i < BINS; ++i) { if (levels[i] < floor) floor = levels[i]; if (peaks[i] > top) top = peaks[i]; }
-    if (top - floor < 40) top = floor + 40;
-    for (unsigned i = 0; i < BINS; ++i) {
-        unsigned h = levels[i] > floor ? (levels[i] - floor) * 50 / (top - floor) : 0;
-        unsigned ph = peaks[i] > floor ? (peaks[i] - floor) * 50 / (top - floor) : 0;
-        if (h > 50) h = 50;
-        if (ph > 50) ph = 50;
-        if (h) gfx_fill(i * 2, 91 - h, 1, h, i == peak ? UI_ACCENT : UI_OK);
-        gfx_fill(i * 2, 91 - ph, 1, 1, UI_HINT);
-    }
-    char text[32], *p = frequency_label(text, start + peak * step); append(p, " MHz");
-    gfx_text(3, 23, text, 26, 1, UI_TEXT, UI_BG);
-    p = append(text, "SPAN "); p = number(p, span / 100000, 1); append(p, " MHz");
-    gfx_text(3, 101, text, 26, 1, UI_DIM, UI_BG);
-    ui_footer(listening ? "MENU USE VFO BACK SCOPE" : "MENU LISTEN UP/DN SPAN BACK");
-}
-
-static int spectrum(const struct saved_radio *saved, unsigned *out_frequency)
-{
-    static const uint32_t spans[] = { 200000,300000,400000,600000 };
-    uint16_t levels[BINS] = {0}, peaks[BINS] = {0};
-    struct key_state key = {0};
-    unsigned low, high; limits(&low, &high);
-    unsigned centre = saved->frequency, span_index = 2, at = 0, best = 0, listening = 0;
-    unsigned start, step; spectrum_bounds(centre, spans[span_index], low, high, &start, &step);
-    uint32_t settled = SCAN_TICK + 1u;
-    tune(start);
-    show_spectrum(levels, peaks, start, step, best, 0, spans[span_index]);
-    for (;;) {
-        h9_delay(2);
-        unsigned pressed = key_press(&key);
-        if (radio_scan_read_reg(0x30) & TX_ON) return RADIO_CONFLICT;
-        if (pressed == H9_KEY_BACK) {
-            if (!listening) return RADIO_OK;
-            listening = 0; tune(start + at * step); settled = SCAN_TICK + 1u;
-        } else if (pressed == H9_KEY_MENU) {
-            if (listening) { *out_frequency = start + best * step; return -1; }
-            listening = 1; listen(start + best * step);
-            show_spectrum(levels, peaks, start, step, best, 1, spans[span_index]);
-        } else if (pressed == H9_KEY_UP || pressed == H9_KEY_DOWN) {
-            span_index = (span_index + (pressed == H9_KEY_UP ? 1 : 3)) % 4;
-            spectrum_bounds(centre, spans[span_index], low, high, &start, &step);
-            for (unsigned i = 0; i < BINS; ++i) levels[i] = peaks[i] = 0;
-            at = best = listening = 0; tune(start); settled = SCAN_TICK + 1u;
-        } else if (pressed == H9_KEY_1 || pressed == H9_KEY_3) {
-            centre = radio_scan_next(centre, low, high, spans[span_index] / 2, pressed == H9_KEY_1 ? -1 : 1);
-            spectrum_bounds(centre, spans[span_index], low, high, &start, &step);
-            for (unsigned i = 0; i < BINS; ++i) levels[i] = peaks[i] = 0;
-            at = best = listening = 0; tune(start); settled = SCAN_TICK + 1u;
-        }
-        if (!listening && (int32_t)(SCAN_TICK - settled) >= 0) {
-            levels[at] = signal_level();
-            if (levels[at] >= peaks[at]) peaks[at] = levels[at];
-            else if (peaks[at]) --peaks[at];
-            if (levels[at] > levels[best]) best = at;
-            ++at;
-            if (at == BINS) { show_spectrum(levels, peaks, start, step, best, 0, spans[span_index]); at = 0; }
-            tune(start + at * step); settled = SCAN_TICK + 1u;
-        }
-    }
-}
-
 int radio_scan(unsigned mode)
 {
-    if (mode > RADIO_SCAN_SPECTRUM) return RADIO_INVALID;
+    if (mode > RADIO_SCAN_RANGER) return RADIO_INVALID;
     if (radio_scan_read_reg(0x30) & TX_ON) return RADIO_CONFLICT;
     struct saved_radio saved; capture(&saved);
     if (saved.frequency < MIN_RX || saved.frequency > MAX_RX) return RADIO_INVALID;
     gfx_fill(0, 0, H9_WIDTH, H9_HEIGHT, UI_BG);
-    ui_title(mode == RADIO_SCAN_SPECTRUM ? "SPECTRUM" : "SCAN");
+    ui_title("SCAN");
     gfx_wait_release();
     unsigned frequency = 0, tone = NONE;
-    int result = mode == RADIO_SCAN_SPECTRUM ? spectrum(&saved, &frequency) : finder(mode, &saved, &frequency, &tone);
+    int result = finder(mode, &saved, &frequency, &tone);
     /* An asynchronous external transmit owns the chip until its TX bit drops.
      * Do not restore receive registers over a live PTT/KISS transmission. */
     while (radio_scan_read_reg(0x30) & TX_ON) h9_delay(10);

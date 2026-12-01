@@ -52,6 +52,54 @@ test('app-declared menu categories survive export and bundle rebuild', () => {
   assert.throws(() => buildBundle([MENU, { ...BB, category: 'unknown' }]), /category/);
 });
 
+function bundleOffsets(bytes) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  return parseBundle(bytes).map((_, i) => view.getUint32(HEADER + ENTRY * i + 16, true));
+}
+
+test('a larger replacement preserves unaffected module offsets and menu categories', () => {
+  const previous = buildBundle([MENU, BB, ABOUT]);
+  const [menuAt, oldGameAt, aboutAt] = bundleOffsets(previous);
+  const bigger = mod(BB.name, BB.body.length + 400, { entry: BB.entry, category: 'games' });
+  const next = buildBundle([MENU, bigger, ABOUT], previous);
+  const [nextMenuAt, nextGameAt, nextAboutAt] = bundleOffsets(next);
+  assert.equal(nextMenuAt, menuAt);
+  assert.equal(nextAboutAt, aboutAt);
+  assert.ok(nextGameAt >= aboutAt + ABOUT.body.length);
+  assert.ok(next.subarray(oldGameAt, oldGameAt + BB.body.length).every(byte => byte === 0xff));
+  const parsed = parseBundle(next);
+  assert.deepEqual(parsed.map(module => module.name), [MENU.name, BB.name, ABOUT.name]);
+  assert.deepEqual(parsed[1].body, bigger.body);
+  assert.equal(parsed[1].category, 'games');
+});
+
+test('adding an app reuses a removed app’s gap without moving surviving bodies', () => {
+  const scout = mod('SCOUT', 1000);
+  const previous = buildBundle([MENU, BB, ABOUT, scout]);
+  const [menuAt, gap, aboutAt, scoutAt] = bundleOffsets(previous);
+  const removed = buildBundle([MENU, ABOUT, scout], previous);
+  assert.deepEqual(bundleOffsets(removed), [menuAt, aboutAt, scoutAt]);
+
+  const added = mod('GPS', 1000, { category: 'tools' });
+  const next = buildBundle([MENU, ABOUT, scout, added], removed);
+  assert.deepEqual(bundleOffsets(next), [menuAt, aboutAt, scoutAt, gap]);
+  assert.deepEqual(parseBundle(next).at(-1).body, added.body);
+  assert.equal(parseBundle(next).at(-1).category, 'tools');
+});
+
+test('fragmented or invalid previous packs fall back to the compact layout', () => {
+  const modules = Array.from({ length: 15 }, (_, i) => mod(`APP ${i}`, 8000));
+  const previous = buildBundle(modules);
+  const updated = modules.slice();
+  updated[2] = mod(modules[2].name, 8100);
+  assert.deepEqual(buildBundle(updated, previous), buildBundle(updated));
+
+  const broken = buildBundle([MENU, BB, ABOUT]);
+  broken[0] ^= 1;
+  const remaining = [MENU, ABOUT];
+  assert.deepEqual(buildBundle(remaining, broken), buildBundle(remaining));
+});
+
 test('memory limits: RAM slot, chip slot, names', () => {
   assert.deepEqual(checkModule(mod('OK', RAM_SLOT)).errors, []);
   assert.match(checkModule(mod('BIG', RAM_SLOT, { bss: 1 })).errors.join(), /RAM/);

@@ -55,7 +55,7 @@ def wait_for_radio(children):
         except OSError:
             pass
         time.sleep(0.3)
-    raise RuntimeError("Timed out waiting for the H9 Bluetooth KISS connection")
+    raise RuntimeError("Timed out waiting for the H9 KISS bridge")
 
 
 def open_pat(children):
@@ -105,10 +105,15 @@ def run(args):
             children[name] = child
             cleanup.callback(stop, child)
 
-        radio = [sys.executable, "-u", str(HERE / "bridge.py"), "--device", args.device]
+        target = ["--usb-port", args.usb_port] if args.usb_port is not None else ["--device", args.device]
+        radio = [sys.executable, "-u", str(HERE / "bridge.py"), *target]
+        if args.legacy_af00:
+            radio.append("--legacy-af00")
         if args.allow_tx:
             radio.append("--allow-tx")
-        start("Bluetooth bridge", radio)
+        if args.radio_pin:
+            radio.append("--radio-pin")
+        start("Radio bridge", radio)
         wait_for_radio(children)
         pat_cmd = [pat, "--config", str(profile), "--log", str(session / "pat.log")]
         if args.mbox:
@@ -126,15 +131,24 @@ def run(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--device", required=True, help="Device identifier from bridge.py --scan")
+    target = parser.add_mutually_exclusive_group(required=True)
+    target.add_argument("--device", help="Device identifier from bridge.py --scan")
+    target.add_argument("--usb-port", help="Radio USB serial port such as COM4 or /dev/cu.usbmodem101")
     parser.add_argument("--pat-config", required=True, type=Path, help="PAT_CONFIG_PATH shown by pat env")
     parser.add_argument("--pat", default="pat", help="Pat program name or path")
     parser.add_argument("--mbox", type=Path, help="Use an alternate Pat mailbox")
     parser.add_argument("--gateway", help="Add an H9 connection alias for this callsign")
+    parser.add_argument("--legacy-af00", action="store_true", help="Use the older AF00 radio firmware service")
     parser.add_argument("--allow-tx", action="store_true", help="Enable RF transmission on manual connect")
+    parser.add_argument("--radio-pin", action="store_true", help="Prompt for the existing radio PIN in the BLE bridge")
     parser.add_argument("--open-browser", action="store_true", help="Open the Pat web interface when ready")
+    args = parser.parse_args()
+    if args.usb_port is not None and (args.legacy_af00 or args.radio_pin):
+        parser.error("--usb-port cannot be combined with legacy AF00 or radio PIN options")
+    if args.radio_pin and (not args.allow_tx or args.legacy_af00):
+        parser.error("--radio-pin requires --allow-tx and the canonical BLE profile")
     try:
-        run(parser.parse_args())
+        run(args)
     except KeyboardInterrupt:
         pass
     except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError) as exc:

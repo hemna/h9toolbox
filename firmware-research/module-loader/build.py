@@ -61,6 +61,19 @@ APRS_BOOT_SITE = 0x88186
 APRS_SERVICE_RAM = 0x29C00
 RESIDENT_RAM = 0x29A00
 CHANNEL_LABEL_RAM = 0x29900
+BLE_KISS_RAM = 0x29880
+BLE_KISS_CODE, BLE_KISS_CODE_END = 0xA5510, 0xA6940
+# Unified firmware draws a complete lossless copy of the native manual.
+# The tail before its relocated ATT table can hold staged modem data.
+BLE_KISS_MODEM_SPILL_END = 0xA6F00
+BLE_KISS_HOOKS = {
+    0x5DCDE: "h9_ble_att_write",
+    0x5DE56: "h9_ble_connected",
+    0x870E0: "h9_ble_modem_frame",
+    0x5DB86: "h9_ble_packet_begin",
+    0x5DB8C: "h9_ble_packet_airtime",
+    0x78BAA: "h9_usb_kiss_route",
+}
 CHANNEL_LABEL_SHIMS, CHANNEL_LABEL_SHIMS_END = 0x87C80, 0x87E38
 TX_33CM_SHIMS, TX_33CM_SHIMS_END = 0x87E76, 0x87F64
 TX_33CM_HOOKS = (
@@ -312,7 +325,8 @@ def far_menu_trampoline(out: Path) -> bytes:
 def build_modules(out: Path, toolchain: Path, resident: bool = False, *,
                   flash_shared: bool = False, auto_tx: bool = False,
                   far_menu: bool = False, radio_menu_preview: bool = False,
-                  unified_menu: bool = False) -> tuple[list[dict], bytes | None, bytes | None]:
+                  unified_menu: bool = False, quick_change: bool = True,
+                  band_33cm: bool = True) -> tuple[list[dict], bytes | None, bytes | None]:
     if far_menu and not flash_shared:
         raise ValueError("The far menu needs the stable API 5 flash helpers")
     if radio_menu_preview and not far_menu:
@@ -332,14 +346,15 @@ def build_modules(out: Path, toolchain: Path, resident: bool = False, *,
         flags += ("-DH9_FLASH_HELPERS",)
 
     def c_module(name: str, source: Path, *extra: Path, extra_flags: tuple[str, ...] = (),
-                 category: str = "") -> dict:
+                 category: str = "", native: tuple[Path, ...] = ()) -> dict:
         objs = [compile_c(src, out, toolchain, flags=flags + extra_flags) for src in (source, *extra)]
-        prog = link([*objs, *lib], LOAD, entry, out, "mod_" + source.stem)
+        prog = link([*objs, *native, *lib], LOAD, entry, out, "mod_" + source.stem)
         return {"name": name, "body": text_of(prog, LOAD), "bss": 0, "entry": prog.entry - LOAD,
                 **({"category": category} if category else {})}
 
     menu_dir = ROOT / "modules" / "menu"
     aprs_dir = ROOT / "modules" / "aprs"
+    radio_dir = ROOT / "menu-replacement"
     menu_sources = (common / "vfo_backup.c",)
     if flash_shared:
         menu_sources += (menu_dir / "toolbox_menu.c", aprs_dir / "aprs_resident_config.c",
@@ -347,28 +362,36 @@ def build_modules(out: Path, toolchain: Path, resident: bool = False, *,
     far_menu_body = None
     if far_menu:
         if unified_menu:
-            radio_dir = ROOT / "menu-replacement"
             run(["node", str(radio_dir / "generate_settings.mjs")])
             run(["node", str(radio_dir / "generate_channel_choices.mjs")])
             menu_sources += tuple(radio_dir / name for name in (
                 "radio_settings.c", "radio_storage.c", "radio_editor.c", "radio_channels.c", "radio_channel_editor.c",
                 "radio_actions.c", "radio_actions_catalog.c", "radio_bluetooth.c", "radio_scan.c",
                 "radio_system.c", "radio_system_native.c", "radio_aprs.c", "channel_labels.c",
-                "channel_labels_native.c", "channel_name_scroll.c", "channel_name_view.c", "radio_quick.c"))
+                "channel_labels_native.c", "channel_name_scroll.c", "channel_name_view.c"))
+            if quick_change:
+                menu_sources += (radio_dir / "radio_quick.c",)
+            menu_sources += (radio_dir / "radio_battery.c",)
         sources = (menu_dir / "menu.c", *menu_sources)
         menu_flags = flags + ("-DH9_GROUPED_MENU",)
         if radio_menu_preview:
             menu_flags += ("-DH9_RADIO_MENU_PREVIEW",)
         if unified_menu:
             menu_flags += ("-DH9_RADIO_SETTINGS",)
+            if not band_33cm:
+                menu_flags += ("-DH9_WITHOUT_33CM",)
+            if auto_tx:
+                menu_flags += ("-DH9_NATIVE_BLE_KISS",)
         objects = [compile_c(src, out, toolchain, flags=menu_flags) for src in sources]
         if unified_menu:
             objects.extend(assemble(radio_dir / name, out) for name in (
                 "radio_io.s", "radio_bluetooth_io.s", "radio_scan_io.s", "radio_system_io.s"))
         # The RAM trampoline targets the first far byte. Put the API gate
         # before the C objects and reject any linker layout that moves it.
-        program = link([*lib, *objects], FAR_MENU_CPU, entry, out, "far_menu",
-                       keep=(*CHANNEL_LABEL_EXPORTS.values(), "radio_quick_menu") if unified_menu else ())
+        keep = (*CHANNEL_LABEL_EXPORTS.values(),
+                *(("radio_quick_menu",) if quick_change else ()),
+                "radio_battery_draw") if unified_menu else ()
+        program = link([*lib, *objects], FAR_MENU_CPU, entry, out, "far_menu", keep=keep)
         if program.entry != FAR_MENU_CPU:
             raise ValueError("Far menu API gate is not at the trampoline target")
         far_menu_body = text_of(program, FAR_MENU_CPU)
@@ -397,7 +420,8 @@ def build_modules(out: Path, toolchain: Path, resident: bool = False, *,
                c_module("APRS MAP", aprs_dir / "aprs_map.c", core),
                c_module("APRS MSG", aprs_dir / "aprs_msg.c", core, text),
                c_module("APRS SEND", aprs_dir / "aprs_send.c", aprs_dir / "aprs_core_tx.c", aprs_dir / "aprs_tx.c",
-                        aprs_dir / "aprs_edit.c", text),
+                        aprs_dir / "aprs_edit.c", text, radio_dir / "channel_labels.c",
+                        native=(assemble(radio_dir / "radio_io.s", out),)),
                c_module(".APRS STORE", aprs_dir / "aprs_mail.c", aprs_dir / "aprs_core_tx.c",
                         common / "mail_pair.c", common / "toolbox_settings_pair.c")]
     if flash_shared:
@@ -438,6 +462,18 @@ def build_modules(out: Path, toolchain: Path, resident: bool = False, *,
     for m in (satpass, satplot, sattrack, satauto):
         if len(m["body"]) > sat_limit:
             raise SystemExit(f"{m['name']} code ({len(m['body'])} B) overlaps the shared SAT PASS / APRS state ({sat_limit} B max)")
+    sstv = []
+    if unified_menu and auto_tx:
+        # Keep the SAT TRACK handoff at 0x2B820 and the ADC driver state at 0x2B818.
+        if len(sattrack["body"]) > 0x2B820 - LOAD:
+            raise SystemExit(".SAT TRACK overlaps the Robot 36 pass handoff")
+        sstv_dir = ROOT / "modules" / "robot36"
+        robot36 = c_module("ROBOT 36", sstv_dir / "robot36_app.c", sstv_dir / "robot36.c",
+                           sstv_dir / "robot36_audio.c", sstv_dir / "robot36_gallery.c",
+                           native=(assemble(radio_dir / "radio_scan_io.s", out),))
+        if len(robot36["body"]) > 0x2B818 - LOAD:
+            raise SystemExit(f"ROBOT 36 code ({len(robot36['body'])} B) overlaps its ADC state")
+        sstv.append(robot36)
     # GPS information app (reads the saved fix; stays below APRS's state too).
     gps = c_module("GPS", ROOT / "modules" / "gps" / "gps.c", ROOT / "modules" / "common" / "fix_store.c")
     if len(gps["body"]) > aprs_limit:
@@ -474,7 +510,7 @@ def build_modules(out: Path, toolchain: Path, resident: bool = False, *,
     test_bundle = bundle([reset_test])
     parse_bundle(test_bundle)
     (out / "test-ml-reset-bundle.bin").write_bytes(test_bundle)
-    return [menu, bb, *screens, aprs, satpass, satplot, sattrack, satauto, satdata, gps, vfo_probe, maze, about], flash, far_menu_body
+    return [menu, bb, *screens, aprs, satpass, satplot, sattrack, satauto, satdata, *sstv, gps, vfo_probe, maze, about], flash, far_menu_body
 
 
 def call_bytes(target: int, site: int) -> bytes:
@@ -534,7 +570,7 @@ def build_resident(out: Path, toolchain: Path, *, auto_tx: bool = False) -> byte
                common / "toolbox_settings_pair.c", common / "gfx.c")  # compiler's freestanding memcpy
     flags = ()
     if auto_tx:
-        sources += (service / "beacon_tx.c", aprs / "aprs_tx.c")
+        sources += (service / "beacon_tx.c", aprs / "aprs_tx.c", service / "sstv_store.c")
         flags = ("-DH9_RESIDENT_TX",)
     objects = [assemble(service / "entry.s", out)]
     objects += [compile_c(src, out, toolchain, flags=flags) for src in sources]
@@ -571,6 +607,82 @@ def apply_resident_tx(app: bytearray, stock: bytes, resident: bytes, out: Path, 
     app[RESIDENT_TX_HOOKS:end] = code
     return {"api": hex(api), "shims_app_offset": hex(RESIDENT_TX_HOOKS),
             "shims_bytes": len(code), "call_sites": [hex(site) for site, _, _ in RESIDENT_TX_CALLS]}
+
+
+def build_ble_kiss(out: Path, toolchain: Path) -> tuple[bytes, dict]:
+    native = ROOT / "ble-kiss"
+    sources = [native / (name + ".c") for name in ("native", "ops_protocol", "stream", "policy")]
+    sources.append(ROOT / "modules/common/gfx.c")  # compiler's freestanding memcpy
+    objects = [assemble(native / "native_io.s", out), assemble(ROOT / "src/usb_kiss_route.s", out)]
+    objects += [compile_c(src, out, toolchain, flags=("-DH9_RESIDENT_TX",)) for src in sources]
+    origin = IMAGE_BASE + BLE_KISS_CODE
+    names = ("h9_ble_tick", "h9_ble_menu_entry", "h9_usb_kiss_menu_entry", *BLE_KISS_HOOKS.values())
+    program = link(objects, origin, "h9_ble_pin_entry", out, "ble_kiss_native", keep=names)
+    code = text_of(program, origin)
+    if (program.entry != origin or symbol(program, "h9_ble_menu_entry") != origin + 4
+            or symbol(program, "h9_usb_kiss_menu_entry") != origin + 8
+            or len(code) > BLE_KISS_CODE_END - BLE_KISS_CODE):
+        raise ValueError("BLE KISS code exceeds its original manual-image window")
+    return code, {name: symbol(program, name) for name in names}
+
+
+def apply_ble_kiss(stock, app, native, assembler, out):
+    import ble_kiss_profile
+
+    code, exports = native
+    end = BLE_KISS_CODE + len(code)
+    if not (BLE_KISS_CODE < end <= BLE_KISS_CODE_END):
+        raise ValueError("BLE KISS executable window")
+    if app[BLE_KISS_CODE:end] != stock[BLE_KISS_CODE:end]:
+        raise ValueError("BLE KISS region overlaps an existing main app patch")
+    if app[BLE_KISS_CODE_END:BLE_KISS_MODEM_SPILL_END] != stock[BLE_KISS_CODE_END:BLE_KISS_MODEM_SPILL_END]:
+        raise ValueError("Reserved modem staging area differs from stock manual data")
+    app[BLE_KISS_CODE:end] = code
+    spill_size = BLE_KISS_MODEM_SPILL_END - BLE_KISS_CODE_END
+    app[BLE_KISS_CODE_END:BLE_KISS_MODEM_SPILL_END] = bytes(spill_size)
+    resident_hooks = elf.read((out / "resident_tx_hooks.elf").read_bytes())
+    prior_targets = {
+        0x5DCDE: symbol(resident_hooks, "ml_guarded_kiss") - IMAGE_BASE,
+        0x5DE56: 0x5DD2E,
+        0x5DB8C: 0x5C26C,
+        0x78BAA: 0x78A6A,
+    }
+    for site in (0x5DB86, 0x870E0):
+        prior_targets[site] = KISS_RESIDENT_HELPER + KISS_CALLS[site] - KISS_HELPER
+    for site, name in BLE_KISS_HOOKS.items():
+        if app[site:site + 4] != call_bytes(prior_targets[site], site):
+            raise ValueError(f"BLE KISS call at {site:#x} differs from the expected target")
+        app[site:site + 4] = call_bytes(exports[name] - IMAGE_BASE, site)
+    report = ble_kiss_profile.apply(stock, app, assembler)
+    start_sector = (BLE_KISS_CODE + 0x5100) & ~0xFFF
+    end_sector = ((end - 1 + 0x5100) & ~0xFFF) + 0x1000
+    sectors = {int(sector, 16) for sector in report["changed_flash_sectors"]}
+    sectors.update(range(start_sector, end_sector, 0x1000))
+    sectors.update(range((BLE_KISS_CODE_END + 0x5100) & ~0xFFF,
+                         ((BLE_KISS_MODEM_SPILL_END - 1 + 0x5100) & ~0xFFF) + 1, 0x1000))
+    sectors.update((site + 0x5100) & ~0xFFF for site in BLE_KISS_HOOKS)
+    report.update(code_app_offset=hex(BLE_KISS_CODE), code_bytes=len(code),
+                  modem_spill=[hex(BLE_KISS_CODE_END), spill_size],
+                  control_ram=hex(BLE_KISS_RAM), hook_sites=[hex(site) for site in BLE_KISS_HOOKS],
+                  changed_flash_sectors=list(map(hex, sorted(sectors))))
+    return report
+
+
+def build_rx_options(out: Path, toolchain: Path) -> tuple[bytes, dict]:
+    sys.path.insert(0, str(ROOT / "menu-replacement"))
+    import radio_rx_options_patch as rx
+    source = out / "radio_rx_hooks.s"
+    source.write_text(rx.assembly())
+    radio = ROOT / "menu-replacement"
+    objects = [assemble(source, out), assemble(radio / "radio_io.s", out),
+               compile_c(radio / "radio_rx_options.c", out, toolchain)]
+    start = IMAGE_BASE + rx.START
+    names = tuple(name for _, _, name in rx.HOOKS)
+    program = link(objects, start, "h9_rx_restore", out, "radio_rx_options", keep=names)
+    code = text_of(program, start)
+    if len(code) > rx.END - rx.START:
+        raise ValueError("RX options exceed their stock manual-image window")
+    return code, {name: symbol(program, name) for name in ("h9_rx_restore", *names)}
 
 
 def apply_channel_labels(app: bytearray, stock: bytes, base: bytes, far: bytes, crc_entry: int, out: Path) -> dict:
@@ -646,7 +758,11 @@ def build_firmware(stock: bytes, stock_package: Path, out: Path, aprs_mute: bool
                    disable_morse: bool = False, dev_kiss: bool = False,
                    resident: bytes | None = None, resident_screen_crc: int | None = None, *,
                    flash: bytes | None = None, auto_tx: bool = False,
-                   unified_menu: bool = False, far_menu_body: bytes | None = None) -> dict:
+                   unified_menu: bool = False, far_menu_body: bytes | None = None,
+                   ble_native: tuple[bytes, dict] | None = None,
+                   rx_options: tuple[bytes, dict] | None = None,
+                   quick_change: bool = True, band_33cm: bool = True,
+                   firmware_version: str | None = None) -> dict:
     if resident and not (aprs_mute and disable_morse and dev_kiss):
         raise ValueError("Resident APRS requires --aprs-mute, --disable-morse and --dev-kiss")
     if resident and resident_screen_crc is None:
@@ -655,6 +771,8 @@ def build_firmware(stock: bytes, stock_package: Path, out: Path, aprs_mute: bool
         raise ValueError("Flash helpers require the resident dev build")
     if auto_tx and (not resident or flash is None):
         raise ValueError("Resident TX requires the shared-flash dev build")
+    if ble_native and not (unified_menu and auto_tx):
+        raise ValueError("BLE KISS needs the unified menu and resident TX guards")
     api_version = FLASH_HELPERS_API if flash is not None else 4 if resident else 3
     if not H9TB_RAW.is_file():
         raise SystemExit(f"Build H9 Toolbox Firmware first: resource-service/build.py --stage bb-s2 ({H9TB_RAW})")
@@ -676,24 +794,32 @@ def build_firmware(stock: bytes, stock_package: Path, out: Path, aprs_mute: bool
             if not far_menu_body:
                 raise ValueError("Unified loader requires its far body")
             far_program = elf.read((out / "far_menu.elf").read_bytes())
-            quick_entry = symbol(far_program, "radio_quick_menu")
-            if not FAR_MENU_CPU <= quick_entry < FAR_MENU_CPU + len(far_menu_body):
-                raise ValueError("Quick Change entry exceeds the verified far-menu body")
-            definitions += band_33cm_constants() + (f".equ ML_QUICK_ENTRY, {quick_entry:#x}\n"
-                            f".equ ML_STOCK_GNSS, {IMAGE_BASE + STOCK_GNSS:#x}\n"
-                            f".equ ML_STOCK_DISPATCH, {IMAGE_BASE + STOCK_DISPATCH + len(STOCK_DISPATCH_PROLOGUE):#x}\n"
-                            f".equ ML_LABELS_LOOP, {IMAGE_BASE + CHANNEL_LABEL_SHIMS:#x}\n"
+            if band_33cm:
+                definitions += band_33cm_constants()
+            if quick_change:
+                quick_entry = symbol(far_program, "radio_quick_menu")
+                if not FAR_MENU_CPU <= quick_entry < FAR_MENU_CPU + len(far_menu_body):
+                    raise ValueError("Quick Change entry exceeds the verified far-menu body")
+                definitions += (f".equ ML_QUICK_ENTRY, {quick_entry:#x}\n"
+                                f".equ ML_STOCK_GNSS, {IMAGE_BASE + STOCK_GNSS:#x}\n"
+                                f".equ ML_STOCK_DISPATCH, {IMAGE_BASE + STOCK_DISPATCH + len(STOCK_DISPATCH_PROLOGUE):#x}\n")
+            definitions += (f".equ ML_LABELS_LOOP, {IMAGE_BASE + CHANNEL_LABEL_SHIMS:#x}\n"
                             f".equ ML_UNIFIED_MENU, 1\n.equ ML_UNIFIED_CPU, {FAR_MENU_CPU:#x}\n"
                             f".equ ML_UNIFIED_BYTES, {len(far_menu_body)}\n.equ ML_UNIFIED_CRC, {crc16(far_menu_body)}\n")
         if resident:
             definitions += (f".equ ML_RUNTIME_BOOT, {IMAGE_BASE + OLD_LAUNCHER:#x}\n"
                            f".equ ML_RESIDENT_SCREEN_CRC, {resident_screen_crc}\n"
                            f".equ ML_API_VERSION, {api_version}\n")
+        if ble_native:
+            definitions += (f".equ ML_BLE_KISS_TICK, {ble_native[1]['h9_ble_tick']:#x}\n"
+                            f".equ ML_BLE_KISS_RAM, {BLE_KISS_RAM:#x}\n")
+        if rx_options:
+            definitions += f".equ ML_RX_RESTORE, {rx_options[1]['h9_rx_restore']:#x}\n"
         combined.write_text(definitions + stub_source.read_text() + "\n" + (ROOT / "src" / "aprs_mute.s").read_text())
         stub_source = combined
     stub_prog = link([assemble(stub_source, out)], IMAGE_BASE + CAVE, "ml_hotkey", out, "stub")
     stub = bytearray(text_of(stub_prog, IMAGE_BASE + CAVE))
-    version_text = (ROOT / "VERSION").read_text().strip()
+    version_text = firmware_version if firmware_version is not None else (ROOT / "VERSION").read_text().strip()
     version_word = firmware_version_word(version_text)
     version_at = symbol(stub_prog, "ml_fw_version") - (IMAGE_BASE + CAVE)
     if stub[version_at:version_at + 4] != b"\0\0\0\0":
@@ -734,7 +860,8 @@ def build_firmware(stock: bytes, stock_package: Path, out: Path, aprs_mute: bool
             or struct.unpack_from("<I", patched, api_at + 24)[0] != version_word):
         raise ValueError("the image's API table disagrees with the build")
     patched[HOOK:HOOK + 4] = call_bytes(CAVE, HOOK)
-    heap_end = CHANNEL_LABEL_RAM if unified_menu else RESIDENT_RAM if resident else APRS_SERVICE_RAM
+    heap_end = (BLE_KISS_RAM if ble_native else CHANNEL_LABEL_RAM if unified_menu
+                else RESIDENT_RAM if resident else APRS_SERVICE_RAM)
     patched[HEAP_END_SITE + 2:HEAP_END_SITE + 6] = heap_end.to_bytes(4, "little")
     patched[SERIAL_WRITE_SITE:SERIAL_WRITE_SITE + 4] = serial_write.to_bytes(4, "little")
     for site, original, name in S2_WRITE_GUARDS:
@@ -773,7 +900,7 @@ def build_firmware(stock: bytes, stock_package: Path, out: Path, aprs_mute: bool
     if auto_tx:
         tx_limit = next(end for start, end, _ in morse_disable.REMOVED if start == RESIDENT_TX_HOOKS)
         tx_hooks = apply_resident_tx(patched, stock, resident, out, tx_limit)
-    menu_patch = label_patch = band_33cm_patch = None
+    menu_patch = label_patch = band_33cm_patch = battery_patch = ble_patch = rx_patch = None
     if unified_menu:
         if not far_menu_body:
             raise ValueError("Unified menu needs its matching far body")
@@ -782,26 +909,40 @@ def build_firmware(stock: bytes, stock_package: Path, out: Path, aprs_mute: bool
         import radio_menu_patch
         def raw_assembly(source):
             return bytes(next(s for s in elf.read(asm.assemble_source(source)).sections if s.name == ".text").data)
-        band_33cm_patch = apply_33cm(patched, stock, out, raw_assembly)
+        if band_33cm:
+            band_33cm_patch = apply_33cm(patched, stock, out, raw_assembly)
         site = STOCK_DISPATCH
         end = site + len(STOCK_DISPATCH_PROLOGUE)
         if stock[site:end] != STOCK_DISPATCH_PROLOGUE or patched[site:end] != STOCK_DISPATCH_PROLOGUE:
             raise ValueError("Stock keypad dispatch prologue differs from the pinned bytes")
-        quick_dispatch = symbol(stub_prog, "ml_quick_dispatch") - IMAGE_BASE
-        redirect = raw_assembly(f"goto {quick_dispatch - end}\n")
-        if len(redirect) != len(STOCK_DISPATCH_PROLOGUE):
-            raise ValueError("Quick Change redirect must replace exactly the stock prologue")
-        patched[site:end] = redirect
         stock_back = call_bytes(STOCK_GNSS, BACK_ACTION_CALL)
         if stock[BACK_ACTION_CALL:BACK_ACTION_CALL + 4] != stock_back or patched[BACK_ACTION_CALL:BACK_ACTION_CALL + 4] != stock_back:
             raise ValueError("Stock Back action call differs from pinned call")
-        quick_back = symbol(stub_prog, "ml_quick_back") - IMAGE_BASE
-        patched[BACK_ACTION_CALL:BACK_ACTION_CALL + 4] = call_bytes(quick_back, BACK_ACTION_CALL)
+        if quick_change:
+            quick_dispatch = symbol(stub_prog, "ml_quick_dispatch") - IMAGE_BASE
+            redirect = raw_assembly(f"goto {quick_dispatch - end}\n")
+            if len(redirect) != len(STOCK_DISPATCH_PROLOGUE):
+                raise ValueError("Quick Change redirect must replace exactly the stock prologue")
+            patched[site:end] = redirect
+            quick_back = symbol(stub_prog, "ml_quick_back") - IMAGE_BASE
+            patched[BACK_ACTION_CALL:BACK_ACTION_CALL + 4] = call_bytes(quick_back, BACK_ACTION_CALL)
 
         menu_patch = radio_menu_patch.apply(stock, patched, symbol(stub_prog, "ml_main"),
                                            symbol(stub_prog, "ml_crc"), FAR_MENU_CPU,
                                            len(far_menu_body), crc16(far_menu_body), raw_assembly,
                                            preceding_patches=morse_disable.patches(stock) if disable_morse else ())
+        import radio_battery_patch
+        battery_entry = symbol(far_program, "radio_battery_draw")
+        if not FAR_MENU_CPU <= battery_entry < FAR_MENU_CPU + len(far_menu_body):
+            raise ValueError("Battery renderer exceeds the verified far-menu body")
+        battery_patch = radio_battery_patch.apply(stock, patched, battery_entry, raw_assembly)
+        if ble_native:
+            ble_patch = apply_ble_kiss(stock, patched, ble_native, raw_assembly, out)
+        if rx_options:
+            import radio_rx_options_patch
+            code, symbols = rx_options
+            targets = {name: address - IMAGE_BASE for name, address in symbols.items()}
+            rx_patch = radio_rx_options_patch.apply(stock, patched, code, targets, raw_assembly)
     raw = out / "h9_toolbox_modules_NOT_FOR_FLASH.raw"
     raw.write_bytes(patched)
 
@@ -826,13 +967,18 @@ def build_firmware(stock: bytes, stock_package: Path, out: Path, aprs_mute: bool
     if auto_tx:
         expected |= {(site + 0x5100) & ~0xFFF for site, _, _ in RESIDENT_TX_CALLS}
     if menu_patch:
-        expected |= {(site + 0x5100) & ~0xFFF for site in (STOCK_DISPATCH, BACK_ACTION_CALL)}
+        if quick_change:
+            expected |= {(site + 0x5100) & ~0xFFF for site in (STOCK_DISPATCH, BACK_ACTION_CALL)}
+        expected |= {(site + 0x5100) & ~0xFFF for site, _ in radio_menu_patch.SPECTRUM_STOCK_CALLS}
         for _, start, end in radio_menu_patch.REMOVED_UI:
             expected.update(range((start + 0x5100) & ~0xFFF, ((end - 1 + 0x5100) & ~0xFFF) + 0x1000, 0x1000))
     if label_patch:
         expected |= {(site + 0x5100) & ~0xFFF for site, _, _ in CHANNEL_NAME_CALLS + CHANNEL_CLONE_CALLS}
     if band_33cm_patch:
         expected |= {(site + 0x5100) & ~0xFFF for site, _, _ in TX_33CM_HOOKS}
+    for patch in (battery_patch, ble_patch, rx_patch):
+        if patch:
+            expected.update(int(sector, 16) for sector in patch["changed_flash_sectors"])
     if changed != expected:
         raise ValueError(f"changed sectors {sorted(map(hex, changed))}, expected {sorted(map(hex, expected))}")
     return {
@@ -847,7 +993,7 @@ def build_firmware(stock: bytes, stock_package: Path, out: Path, aprs_mute: bool
         "heap_end": hex(heap_end),
         "aprs_service_ram": {"start": hex(APRS_SERVICE_RAM), "end": hex(LOAD)},
         "serial_write": hex(serial_write),
-        "resource_write_protection": {"start": "0x3f6000", "end_exclusive": "0x400000"},
+        "resource_write_protection": {"start": "0x3b6000", "end_exclusive": "0x400000"},
         "morse_disabled": {"enabled": disable_morse, "menu_entry_hidden": disable_morse,
                            "code_bytes_removed": sum(end - start for start, end, _ in morse_disable.REMOVED)
                            if disable_morse else 0, "hardware_tested": False},
@@ -860,8 +1006,12 @@ def build_firmware(stock: bytes, stock_package: Path, out: Path, aprs_mute: bool
                            if resident else None,
         "resident_tx_hooks": tx_hooks,
         "unified_menu": menu_patch,
+        "quick_change": quick_change and unified_menu,
         "channel_labels": label_patch,
         "band_33cm": band_33cm_patch,
+        "battery_percent": battery_patch,
+        "ble_kiss": ble_patch,
+        "rx_options": rx_patch,
         "dev_kiss": kiss,
         "flash_helpers": {"app_offset": hex(FLASH_HELPERS), "bytes": len(flash),
                           "sha256": sha256(flash).hexdigest(), "exports": [name for name, _ in FLASH_EXPORTS]}
@@ -873,7 +1023,8 @@ def build(stock_image: Path, stock_package: Path, toolchain: Path, out: Path,
           aprs_mute: bool = False, disable_morse: bool = False, dev_kiss: bool = False,
           resident_beacon: bool = False, *, flash_shared: bool = False, auto_tx: bool = False,
           far_menu: bool = False, radio_menu_preview: bool = False,
-          unified_menu: bool = False) -> dict:
+          unified_menu: bool = False, quick_change: bool = True,
+          band_33cm: bool = True, firmware_version: str | None = None) -> dict:
     stock = stock_image.read_bytes()
     if sha256(stock).hexdigest() != STOCK_SHA256:
         raise ValueError("Expected the exact official v1.0.38 main application")
@@ -887,20 +1038,27 @@ def build(stock_image: Path, stock_package: Path, toolchain: Path, out: Path,
         raise ValueError("--radio-menu-preview needs --far-menu")
     if unified_menu and not (aprs_mute and disable_morse):
         raise ValueError("Unified menu uses the dev feature set: --aprs-mute --disable-morse")
+    if (not quick_change or not band_33cm) and not unified_menu:
+        raise ValueError("Quick Change and 33 cm options require the unified menu")
     if auto_tx and not (resident_beacon and flash_shared and aprs_mute and disable_morse and dev_kiss):
         raise ValueError("--resident-tx needs the full shared-flash dev build")
     out.mkdir(parents=True, exist_ok=True)
     if unified_menu:
         run([sys.executable, "-I", str(ROOT / "menu-replacement" / "generate_manuals.py"), str(stock_image)])
     resident = build_resident(out, toolchain, auto_tx=auto_tx) if resident_beacon else None
+    ble_native = build_ble_kiss(out, toolchain) if unified_menu and auto_tx else None
+    rx_options = build_rx_options(out, toolchain) if unified_menu else None
     modules, flash, far_menu_body = build_modules(out, toolchain, resident_beacon,
                                                  flash_shared=flash_shared, auto_tx=auto_tx,
                                                  far_menu=far_menu, radio_menu_preview=radio_menu_preview,
-                                                 unified_menu=unified_menu)
+                                                 unified_menu=unified_menu, quick_change=quick_change,
+                                                 band_33cm=band_33cm)
     screen_crc = crc16(next(m["body"] for m in modules if m["name"] == "APRS BEACON")) if resident else None
     firmware = build_firmware(stock, stock_package, out, aprs_mute, disable_morse, dev_kiss, resident, screen_crc,
                               flash=flash, auto_tx=auto_tx, unified_menu=unified_menu,
-                              far_menu_body=far_menu_body)
+                              far_menu_body=far_menu_body, ble_native=ble_native, rx_options=rx_options,
+                              quick_change=quick_change, band_33cm=band_33cm,
+                              firmware_version=firmware_version)
     data = bundle(modules)
     parse_bundle(data)
     coverage_report = None
@@ -962,6 +1120,9 @@ def main() -> int:
                         help="Show stock radio labels in the grouped menu without setting handlers; offline only")
     parser.add_argument("--unified-menu", action="store_true",
                         help="Replace native Menu entry and include saved radio setting editors")
+    parser.add_argument("--no-quick-change", action="store_true", help="Keep the stock Back and hold-# keypad actions")
+    parser.add_argument("--no-33cm", action="store_true", help="Keep the factory frequency limits and omit the 900TX setting")
+    parser.add_argument("--firmware-version", help="Override the default firmware version for this build")
     args = parser.parse_args()
     if args.resident_beacon and not (args.aprs_mute and args.disable_morse and args.dev_kiss):
         parser.error("--resident-beacon needs --aprs-mute, --disable-morse and --dev-kiss")
@@ -984,7 +1145,8 @@ def main() -> int:
                            args.dev_kiss, args.resident_beacon, flash_shared=args.flash_shared,
                            auto_tx=args.resident_tx, far_menu=args.far_menu,
                            radio_menu_preview=args.radio_menu_preview,
-                           unified_menu=args.unified_menu), indent=1))
+                           unified_menu=args.unified_menu, quick_change=not args.no_quick_change,
+                           band_33cm=not args.no_33cm, firmware_version=args.firmware_version), indent=1))
     print("Offline build only; not hardware tested")
     return 0
 
