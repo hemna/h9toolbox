@@ -1,5 +1,49 @@
 # TD-H9 KISS TNC for Pat and packet terminals
 
+## Native KISS in the unified Toolbox build
+
+Toolbox advertises the published Mobilinkd/aprs.fi BLE KISS service. It
+accepts a continuous KISS stream on the write characteristic and emits
+that stream on the notify characteristic. Packet sizes do not depend on
+whether a frame fits in one ATT write. The separate programming and App
+Manager service is available under the same radio name.
+
+Native KISS carries AX.25 frames up to 329 bytes, including AX.25
+addresses, control and protocol fields, and excluding the FCS. Transmit
+also has a 511-byte radio-to-modem limit after KISS escaping and the
+modem's nine framing bytes. A 329-byte frame can include up to 173
+`0xC0` or `0xDB` bytes. Receive supports the full 329 bytes regardless
+of how many bytes require escaping. Earlier AF00 firmware has a 255-byte
+modem limit and a 246-byte unescaped maximum.
+
+Enable APRS and select the intended RX and TX channels on the H9. Use
+the radio's APRS channel settings to choose whether it may borrow the
+other side to send. H9 OPS can read battery and channel status and
+watchdog diagnostics. To provision a PIN in H9 OPS, confirm **APRS Mute**
+on the radio and send the new PIN from the phone within 60 seconds.
+With a PIN configured, receive remains available and each phone-originated
+transmission needs a fresh authorization.
+
+For Pat or other clients that use KISS TCP or AGWPE, use the matching
+[host bridge](host/README.md). The published BLE profile is its default.
+Use `--radio-pin` to enter the wireless transmit PIN at a hidden prompt.
+Older builds use the legacy AF00 mode described below.
+
+### USB-C KISS
+
+Connect the radio with a USB-C data cable and open its serial port at
+115200 baud in a KISS client, or use `--usb-port` with the host bridge
+or Pat launcher. On the radio select **Radio Tools → USB KISS**, then
+return to the channel screen to transmit. This locally enabled mode
+uses the wired port for KISS, including transmit when a wireless PIN is
+configured. The normal APRS and channel settings still govern transmit.
+Turn the mode off from the same menu or unplug the cable to restore USB
+programming and return KISS to Bluetooth. The radio starts with USB KISS
+off after a power cycle. Classic Bluetooth serial KISS requires separate
+support.
+
+## Legacy AF00 firmware and modem
+
 This setup carried a Winlink upload over 1200-baud AX.25 through K9ESV-10. It pairs the TD-H9 Type-C main firmware with the separate APRS 1.0.15 modem and a local Bluetooth bridge. The same Python host setup targets macOS, Windows, and Linux.
 
 ## Radio firmware
@@ -71,13 +115,16 @@ Follow the [bridge README](host/README.md) for setup on macOS, Windows or Linux.
 The bridge exposes AGWPE at `127.0.0.1:8000` for Pat and Paracon, and keeps
 standard port-zero KISS TCP at `127.0.0.1:8100`. The Pat launcher uses the
 bridge's built-in AX.25 engine and the same local Pat mailbox.
+Use `--legacy-af00` with the historical main firmware linked above. The
+published BLE KISS service used by newer Toolbox builds is the default.
 
 The AX.25 engine retains the H9 profile used by the earlier host setup.
 It uses v2.0 sequencing, a one-frame window, up to 80 information bytes
 per frame, a 100 ms initial write batch, three retries and an 18-second
-idle poll. The bridge keeps the 1.60-second interval between BLE writes
-and 0.70-second receive-to-transmit guard. It fits encoded data into a single
-Bluetooth write, including when a digipeater path or escaping uses more bytes.
+idle poll. The bridge keeps a 1.60-second interval between frames and a
+0.70-second receive-to-transmit guard. The published BLE service accepts
+fragmented writes. The older AF00 service uses one write per frame, so its
+limit can be smaller when a digipeater path or escaping uses more bytes.
 
 The earlier host configuration completed a Winlink upload on macOS.
 The Pat and Paracon client libraries exchanged data through the integrated

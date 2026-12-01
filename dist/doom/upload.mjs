@@ -28,9 +28,9 @@ import {
 
 const ERASED_CRC = 0xe03e;
 const CHECK_EVERY = 16;
-// The channel labels, mailbox and settings pairs, VFO recovery and GPS fix
-// occupy the end of the voice tail. Game writes stop before their journals.
-export const VOICE_UPLOAD_END = 0x3f6000;
+// Saved Robot 36 images and the settings and APRS journals occupy the end of
+// the voice tail. Game writes stop before their reservations.
+export const VOICE_UPLOAD_END = 0x3b6000;
 const LEGACY_AREAS = [
   { name: 'resource', start: 0xa1f000, end: 0xd00000 },
   { name: 'font', start: 0x717000, end: 0x800000 },
@@ -58,8 +58,7 @@ export const SLOTS = {
     areas: [
       { name: 'resource', start: DIRECTORY + 0x1000, end: MODULES_DIRECTORY },
       { name: 'font', start: 0x717000, end: 0x800000 },
-      // Stops before mailbox, settings, VFO recovery and GPS fix. Older packs
-      // crossing this boundary require migration.
+      // Older packs crossing the saved-image boundary require migration.
       { name: 'voice', start: 0x3a7000, end: VOICE_UPLOAD_END },
     ],
   },

@@ -21,7 +21,7 @@
   <link rel="icon" href="../favicon.ico" type="image/x-icon">
   <link rel="stylesheet" href="../styles.css">
   <link rel="stylesheet" href="../landing.css?v=20261108c">
-  <link rel="stylesheet" href="./update.css?v=20261126layout">
+  <link rel="stylesheet" href="./update.css?v=20261201presets">
   <link rel="stylesheet" href="../boot-logo/logo.css?v=20261108c">
   <script src="../https-redirect.js"></script>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"H9 Toolbox TD-H9 Web Flasher","url":"https://h9toolbox.com/firmware-update/","description":"Install H9 Toolbox Firmware or restore stock v1.0.38 on a TIDRADIO TD-H9 over USB-C (PTT + 2 HID mode) in Chrome or Edge.","applicationCategory":"UtilitiesApplication","operatingSystem":"Windows, macOS, Linux, ChromeOS (desktop Chrome or Edge)","browserRequirements":"Requires WebHID in desktop Chrome or Edge over HTTPS","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"featureList":["Install H9 Toolbox Firmware","Restore stock v1.0.38","Quick firmware backup","Sector-by-sector verification","Resume after interruption","App Manager link for apps and boot logo"],"about":{"@type":"Product","name":"TIDRADIO TD-H9","brand":{"@type":"Brand","name":"TIDRADIO"},"category":"Handheld two-way radio"},"publisher":{"@type":"Organization","name":"H9 Toolbox","url":"https://h9toolbox.com/","sameAs":["https://github.com/melidosian/h9toolbox"]}}</script>
@@ -95,35 +95,42 @@
             <small>Includes the app loader, Bluetooth packet support, and an optional APRS modem update.</small>
             <fieldset class="build-profiles" id="buildProfiles" hidden>
               <legend>Build preset</legend>
-              <label><input type="radio" name="buildPreset" id="fullBuild" value="full"><span>Full <small id="fullBuildDescription">All options available in this installer.</small></span></label>
-              <label id="standardBuildOption" hidden><input type="radio" name="buildPreset" id="standardBuild" value="standard"><span>Standard <small>Quick Change and the APRS modem updater.</small></span></label>
-              <label><input type="radio" name="buildPreset" id="essentialsBuild" value="essentials"><span>Essentials <small>Core Toolbox features only.</small></span></label>
-              <label><input type="radio" name="buildPreset" id="customBuild" value="custom"><span>Custom <small>Choose which optional features to include.</small></span></label>
+              <div class="preset-grid">
+                <label class="preset-card"><input type="radio" name="buildPreset" id="fullBuild" value="full"><span class="preset-name">Full</span><small id="fullBuildDescription">All available features</small><span class="preset-count" data-preset-count="full"></span></label>
+                <label class="preset-card" id="standardBuildOption" hidden><input type="radio" name="buildPreset" id="standardBuild" value="standard"><span class="preset-name">Standard</span><small>Quick Change and the APRS modem updater</small><span class="preset-count" data-preset-count="standard"></span></label>
+                <label class="preset-card"><input type="radio" name="buildPreset" id="essentialsBuild" value="essentials"><span class="preset-name">Essentials</span><small>Core Toolbox features</small><span class="preset-count" data-preset-count="essentials"></span></label>
+                <label class="preset-card"><input type="radio" name="buildPreset" id="customBuild" value="custom"><span class="preset-name">Custom</span><small>Your feature selection</small><span class="preset-count" data-preset-count="custom"></span></label>
+              </div>
             </fieldset>
             <fieldset class="firmware-features" id="firmwareFeatures">
               <legend>Features</legend>
-              <div id="coreFeatures" hidden>
-                <h3>Included in every preset</h3>
-                <ul>
-                  <li>Toolbox menu and app loader</li>
-                  <li>Long channel names</li>
-                  <li>Bluetooth packet support</li>
-                  <li>Persistent APRS messages</li>
-                </ul>
-              </div>
-              <div id="radioFeatures" hidden>
-                <h3>Radio controls</h3>
-                <label><input type="checkbox" id="quickControls"><span>Quick Change and channel controls <small>Keypad shortcuts, direct channel editing and faster scrolling ship together.</small></span></label>
-                <label><input type="checkbox" id="band33cm"><span>Experimental 33 cm controls <small>Adds tuning and the 900TX setting. Requires Quick Change.</small></span></label>
-              </div>
-              <div>
-                <h3 id="packetFeatures" hidden>APRS and packet</h3>
-                <label><input type="checkbox" id="includeModem" checked><span>APRS modem updater <small>Adds the keypad updater for V1.0.15X.</small></span></label>
-              </div>
+              <details class="feature-group" id="coreFeatures" hidden>
+                <summary><span>Core Toolbox</span><span class="feature-count" data-feature-count></span></summary>
+                <div class="feature-options">
+                  <label><input type="checkbox" checked disabled data-fixed-feature><span>Toolbox menu and app loader</span></label>
+                  <label><input type="checkbox" checked disabled data-fixed-feature><span>Long channel names</span></label>
+                  <label><input type="checkbox" checked disabled data-fixed-feature><span>Bluetooth packet support</span></label>
+                  <label><input type="checkbox" checked disabled data-fixed-feature><span>Persistent APRS messages</span></label>
+                  <label id="coreChannelControls" hidden><input type="checkbox" checked disabled data-fixed-feature><span>Direct channel editing and faster scrolling</span></label>
+                </div>
+              </details>
+              <details class="feature-group" id="radioFeatures" hidden open>
+                <summary><span>Radio controls</span><span class="feature-count" data-feature-count></span></summary>
+                <div class="feature-options">
+                  <label><input type="checkbox" id="quickControls"><span>Quick Change <small>Keypad shortcut and its scan controls.</small></span></label>
+                  <label><input type="checkbox" id="band33cm"><span>Experimental 33 cm controls <small id="band33cmDescription">Adds tuning and the 900TX setting.</small></span></label>
+                </div>
+              </details>
+              <details class="feature-group" id="packetFeatures" open>
+                <summary><span>APRS and packet</span><span class="feature-count" data-feature-count></span></summary>
+                <div class="feature-options">
+                  <label><input type="checkbox" id="includeModem" checked><span>APRS modem updater <small>Adds the keypad updater for V1.0.15X.</small></span></label>
+                </div>
+              </details>
             </fieldset>
             <button class="button primary-button" id="loadBuild">Load H9 Toolbox v0.1.5</button>
           </div>
-          <p id="rcPreviewLink" hidden><a href="./">Return to the v0.1.6 installer</a>.</p>
+          <p id="rcPreviewLink" hidden><a href="./">Open the current installer</a>.</p>
           <p class="selection-state" id="firmwareState" aria-live="polite">No firmware selected</p>
           <details class="guide-help" id="firmwareHelp" hidden>
             <summary>The download or file check failed</summary>
@@ -235,6 +242,6 @@
     </main>
     <footer><div class="footer-links">H9 Toolbox <span>Independent, experimental software · <a href="https://github.com/melidosian/h9toolbox">Source on GitHub</a></span></div><p class="ai-disclosure"><strong>AI disclosure:</strong> H9 Toolbox was entirely and responsibly AI generated under human direction. The full browser install and restore flow has been tested on one TD-H9 from macOS.</p></footer>
   </div>
-  <script type="module" src="./update.js?v=20261128robot36"></script>
+  <script type="module" src="./update.js?v=20261201presets"></script>
 </body>
 </html>

@@ -13,7 +13,7 @@ storage and radio control routines until their replacements are verified.
 The coverage check accounts for all 110 active stock rows. It maps 105
 to a setting, action, Toolbox app or factory shortcut and marks the five
 radio SMS controls as retired. The nine CW rows remain disabled in this
-dev build. The result has 122 stored fields, two inline APRS controls,
+build. The result has 126 stored fields, two inline APRS controls,
 four APRS message entries and 15 native action rows.
 
 The top level starts with Radio Settings, Channel Settings and APRS.
@@ -150,6 +150,14 @@ brightness are saved as radio-wide preferences. Monitor is a live latch.
 With the squelch open, Squelch, Monitor and Bright are available. Other
 RF settings that require a reload can be saved when the squelch is closed.
 The keypad layout follows [RadioFoundry's FM quick settings](https://radiofoundry.org/docs/user/08-fm).
+
+### Scan and receive presets
+
+- **Radio Settings → VFO & scan → Scan Speed** selects Slow (stock), Normal or Fast.
+- **Radio Settings → Radio → SQ Tail** selects Stock, Short, Shorter, Shortest or Instant. Instant also lets the software squelch close after its first closed sample. The configured APRS receive channel keeps stock squelch-close timing.
+- **Radio Settings → Radio → RX Filter** selects Stock, Wide or Wide+. These presets widen the weak-signal receive filter. They preserve the selected channel bandwidth and transmit audio filter.
+
+All three selections are radio-wide and persist across power cycles. The initial defaults are Slow for scan and Stock for both receive controls.
 
 ### Experimental 33 cm transmit
 

@@ -134,15 +134,15 @@ class Link:
         if not self.queue or self.unacked is not None or self.busy or self.state != "open":
             return False
         pid, data = self.queue[0]
-        # Fit escaped bytes into one BLE write. The upper bound matches the
-        # direct Winlink profile and can shrink for digipeaters or a small MTU.
+        # The H9 modem has a fixed escaped frame limit. The legacy BLE
+        # profile can impose a smaller single-write limit.
         control = self.vs << 1 | self.vr << 5 | POLL
         for size in range(min(MAX_INFO, len(data)), 0, -1):
             part = bytes(data[:size])
             if self.fits(self.frame(control, data=part, pid=pid)):
                 break
         else:
-            self.fail(ConnectionError("BLE write size is too small for AX.25 data"))
+            self.fail(ConnectionError("KISS frame limit is too small for AX.25 data"))
             return False
         del data[:size]
         self.queued_bytes -= size

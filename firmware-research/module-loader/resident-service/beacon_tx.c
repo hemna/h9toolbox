@@ -140,7 +140,7 @@ static unsigned make_packet(struct h9_beacon_attempt *a, const struct h9_bs_stat
     return 0;
 }
 
-enum { BEACON_OWNER = 1, RECEIVE_OWNER };
+enum { BEACON_OWNER = 1, RECEIVE_OWNER, PACKET_OWNER };
 
 static unsigned acquire(struct h9_beacon_tx *tx, unsigned owner)
 {
@@ -180,6 +180,15 @@ void h9_beacon_tx_stock(struct h9_beacon_tx *tx, const void *arg, unsigned lengt
     LOCK_IRQ();
     --tx->stock_calls;
     UNLOCK_IRQ();
+}
+
+unsigned h9_beacon_tx_packet(struct h9_beacon_tx *tx, const void *arg, unsigned length, h9_stock_action stock)
+{
+    if (tx->fault || !acquire(tx, PACKET_OWNER)) return 0;
+    stock(arg, length);
+    if (TX_FLAG || (RF_READ(0x30) & RF_TX)) tx->fault = 1;
+    tx->active = 0;
+    return 1;
 }
 
 unsigned h9_beacon_tx_prepare(struct h9_beacon_tx *tx, const void *frequency)

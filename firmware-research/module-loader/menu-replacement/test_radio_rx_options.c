@@ -1,0 +1,168 @@
+#include <assert.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+static uint32_t option_cache, stock_vm;
+static uint8_t aprs_enabled, aprs_side;
+static uint32_t current_freq, a_freq, b_freq;
+static uint16_t stock_43, stock_4e, live_43, live_4e;
+static unsigned rf_busy, rf_writes;
+static int vm_length = -252;
+static int skip_write;
+static unsigned write_calls;
+
+#define RADIO_RX_STATE option_cache
+#define APRS_ENABLED aprs_enabled
+#define APRS_SIDE aprs_side
+#define CURRENT_FREQ current_freq
+#define VFO_A_FREQ a_freq
+#define VFO_B_FREQ b_freq
+#define STOCK_43 stock_43
+#define STOCK_4E stock_4e
+#define RF_BUSY rf_busy
+#define RX_OPTIONS option_cache
+#include "radio_rx_options.c"
+#include "radio_storage.c"
+
+int radio_vm_read(unsigned key, void *dst, unsigned length)
+{
+    assert(key == RADIO_RX_OPTIONS_VM_KEY && length == sizeof stock_vm);
+    if (vm_length == sizeof stock_vm) memcpy(dst, &stock_vm, length);
+    return vm_length;
+}
+
+int h9_rx_vm_read(unsigned key, void *dst, unsigned length)
+{ return radio_vm_read(key, dst, length); }
+
+void h9_rx_write(unsigned reg, unsigned value)
+{
+    ++rf_writes;
+    if (reg == 0x43) live_43 = value;
+    else if (reg == 0x4e) live_4e = value;
+    else assert(0);
+}
+
+int radio_vm_write(unsigned key, const void *src, unsigned length)
+{
+    assert(key == RADIO_RX_OPTIONS_VM_KEY && length == sizeof stock_vm);
+    ++write_calls;
+    if (!skip_write) memcpy(&stock_vm, src, length);
+    vm_length = length;
+    return length;
+}
+
+int radio_partition_read(unsigned p, unsigned offset, void *dst, unsigned length)
+{ (void)p; (void)offset; (void)dst; (void)length; assert(0); return RADIO_INVALID; }
+int radio_partition_write(unsigned p, unsigned offset, const void *src, unsigned length)
+{ (void)p; (void)offset; (void)src; (void)length; assert(0); return RADIO_INVALID; }
+int radio_bt_read(unsigned offset, void *dst, unsigned length)
+{ (void)offset; (void)dst; (void)length; assert(0); return RADIO_INVALID; }
+int radio_bt_write(unsigned offset, const void *src, unsigned length)
+{ (void)offset; (void)src; (void)length; assert(0); return RADIO_INVALID; }
+
+static unsigned get(unsigned setting)
+{
+    uint8_t value = 0xff;
+    assert(radio_stock_storage.read(setting, &value, 1) == RADIO_OK);
+    return value;
+}
+
+static int set(unsigned setting, uint8_t value)
+{ return radio_stock_storage.write(setting, &value, 1); }
+
+static void test_vm(void)
+{
+    h9_rx_restore();
+    assert(option_cache == RADIO_RX_OPTIONS_MAGIC);
+    assert(get(RADIO_RX_SCAN_SETTING) == 0 && get(RADIO_RX_TAIL_SETTING) == 0 &&
+           get(RADIO_RX_FILTER_SETTING) == 0);
+    assert(set(RADIO_RX_SCAN_SETTING, 2) == RADIO_OK);
+    assert(set(RADIO_RX_TAIL_SETTING, 4) == RADIO_OK);
+    assert(set(RADIO_RX_FILTER_SETTING, 2) == RADIO_OK);
+    assert(set(RADIO_RX_FILTER_SETTING, 2) == RADIO_OK);
+    assert(set(RADIO_RX_FILTER_SETTING, 3) == RADIO_INVALID);
+    assert(set(RADIO_RX_TAIL_SETTING, 5) == RADIO_INVALID);
+    assert(set(RADIO_RX_SCAN_SETTING, 3) == RADIO_INVALID);
+    assert(write_calls == 3);
+    option_cache = 0;
+    live_43 = h9_rx_register(0x43, 0x405c);
+    live_4e = h9_rx_register(0x4e, 0x6f15);
+    assert(live_43 == 0x405c && live_4e == 0x6f15);
+    h9_rx_restore();
+    assert(get(RADIO_RX_SCAN_SETTING) == 2 && get(RADIO_RX_TAIL_SETTING) == 4 &&
+           get(RADIO_RX_FILTER_SETTING) == 2);
+
+    assert(live_43 == 0x485c && live_4e == 0x6915 && rf_writes == 2);
+    h9_rx_restore();
+    assert(rf_writes == 2);
+    uint32_t wanted = option_cache;
+    skip_write = 1;
+    assert(set(RADIO_RX_TAIL_SETTING, 1) == RADIO_IO_ERROR);
+    assert(option_cache == wanted && stock_vm == wanted);
+    skip_write = 0;
+    stock_vm = 0x12345678;
+    assert(set(RADIO_RX_SCAN_SETTING, 1) == RADIO_IO_ERROR);
+    assert(write_calls == 4 && stock_vm == 0x12345678);
+    option_cache = 0;
+    h9_rx_restore();
+    assert(option_cache == RADIO_RX_OPTIONS_MAGIC);
+}
+
+static void test_rf(void)
+{
+    const unsigned squelch = 0x6f15, filter = 0x405c;
+    static const unsigned delay[] = { 3, 2, 1, 0, 0 };
+    for (unsigned tail = 0; tail < sizeof delay / sizeof *delay; ++tail) {
+        option_cache = RADIO_RX_OPTIONS_MAGIC | (tail << RADIO_RX_TAIL_SHIFT);
+        assert(h9_rx_register(0x4e, squelch) == ((squelch & ~0x600u) | (delay[tail] << 9)));
+        assert(h9_rx_register(0x4e, squelch & ~0x600u) == (squelch & ~0x600u));
+        assert(h9_rx_close_immediately() == (tail == 4));
+    }
+    option_cache |= 1 << RADIO_RX_FILTER_SHIFT;
+    assert(h9_rx_register(0x43, filter) == 0x445c);
+    assert(h9_rx_register(0x43, 0x485c) == 0x485c);
+    assert(h9_rx_register(0x43, 0x105c) == 0x125c);
+    assert(h9_rx_register(0x42, filter) == filter);
+    option_cache ^= 3 << RADIO_RX_FILTER_SHIFT;
+    assert(h9_rx_register(0x43, filter) == 0x485c);
+    assert(h9_rx_register(0x43, 0x4a5c) == 0x4a5c);
+
+    aprs_enabled = 1;
+    aprs_side = 0;
+    a_freq = 14439000;
+    b_freq = 14500000;
+    current_freq = a_freq;
+    assert(h9_rx_close_immediately());
+    aprs_side = 1;
+    assert(!h9_rx_close_immediately());
+    assert(h9_rx_register(0x4e, squelch) == squelch);
+    current_freq = b_freq;
+    assert(h9_rx_close_immediately());
+    aprs_side = 2;
+    assert(!h9_rx_close_immediately());
+    assert(h9_rx_register(0x4e, squelch) == squelch);
+    assert(h9_rx_register(0x43, filter) == 0x485c);
+
+    stock_vm = option_cache;
+    rf_busy = 1;
+    assert(set(RADIO_RX_FILTER_SETTING, 0) == RADIO_OK);
+    h9_rx_restore();
+    assert(live_43 == 0x485c && live_4e == 0x6915 && rf_writes == 2);
+    rf_busy = 0;
+    h9_rx_restore();
+    assert(live_43 == filter && live_4e == squelch && rf_writes == 4);
+    current_freq = a_freq;
+    h9_rx_restore();
+    assert(live_4e == 0x6915 && rf_writes == 5);
+    assert(set(RADIO_RX_TAIL_SETTING, 0) == RADIO_OK);
+    h9_rx_restore();
+    assert(live_4e == squelch && rf_writes == 6);
+}
+
+int main(void)
+{
+    test_vm();
+    test_rf();
+    puts("RX option storage, filter and squelch checks passed");
+}

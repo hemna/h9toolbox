@@ -1,12 +1,32 @@
-# H9 Bluetooth KISS bridge
+# H9 KISS bridge
 
-The bridge connects your computer to a TD-H9 over Bluetooth and makes the
+The bridge connects your computer to a TD-H9 over Bluetooth or USB and makes the
 radio available to packet software on that computer. Install H9 Toolbox
 Firmware, complete **Unlock KISS TNC** on the radio, and confirm **V1.0.15X**
 in APRS Info. Turn Bluetooth on, leave the radio on its normal channel screen,
 and close any other program currently connected to it.
 
-## Set up the bridge
+The bridge defaults to the published BLE KISS service. It splits encoded KISS
+frames into writes that fit the negotiated BLE link and preserves the H9
+modem's AX.25 limit. For older firmware with the AF00 service, add
+`--legacy-af00` to `bridge.py` or `run_pat.py`.
+
+## USB serial
+
+Install the optional USB dependency with `python -m pip install pyserial`
+using the Python environment you run the bridge in. Use
+`python -m serial.tools.list_ports` to find the radio's serial port. Start
+`python bridge.py --usb-port COM4` or substitute your actual serial port.
+Once the bridge has opened the port at 115200 baud, enable **Radio Tools →
+USB KISS** on the radio and return to the channel screen. Turn **USB KISS**
+off when finished to return the port to programming mode.
+
+Use the same local KISS TCP or AGWPE settings shown below. In the Pat
+launcher, use `--usb-port COM4` in place of `--device DEVICE_ID`. USB starts
+in receive-only mode. Add `--allow-tx` when you intend to transmit. The
+radio's Bluetooth PIN applies to Bluetooth sessions.
+
+## Set up Bluetooth
 
 Install [Python 3.11 or later](https://www.python.org/downloads/). Unzip this
 download and open a terminal in the **H9-KISS-Bridge** folder.
@@ -63,6 +83,11 @@ over the air, tune the radio to the packet station, configure your licensed
 callsign in Paracon, and restart the bridge with `--allow-tx` at the end
 of the command. The bridge handles one connected RF session at a time.
 Disconnect your KISS TCP program before opening an AGWPE radio connection.
+
+If your radio has a transmit PIN, add `--radio-pin` alongside `--allow-tx`.
+Both `bridge.py` and `run_pat.py` accept the flag. Enter the existing PIN
+at the hidden terminal prompt. The bridge uses it for each outgoing frame,
+and a PIN refusal pauses further sending for that connection.
 
 If Bluetooth cannot connect, close App Manager and other Bluetooth radio
 tools, then run the scan again. If port 8000 is busy, stop the earlier packet

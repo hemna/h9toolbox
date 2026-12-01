@@ -626,6 +626,23 @@ static const struct radio_choice radio_choices_122[] = {
     { 0, "Off" },
     { 1, "On" },
 };
+static const struct radio_choice radio_choices_123[] = {
+    { 0, "Slow (stock)" },
+    { 1, "Normal" },
+    { 2, "Fast" },
+};
+static const struct radio_choice radio_choices_124[] = {
+    { 0, "Stock" },
+    { 1, "Short" },
+    { 2, "Shorter" },
+    { 3, "Shortest" },
+    { 4, "Instant" },
+};
+static const struct radio_choice radio_choices_125[] = {
+    { 0, "Stock" },
+    { 1, "Wide" },
+    { 2, "Wide+" },
+};
 enum {
     RADIO_GROUP_RADIO = 0,
     RADIO_GROUP_VFO_SCAN = 1,
@@ -773,6 +790,9 @@ static const struct radio_setting radio_settings[] = {
     { "bOffset", "VFO B offset (10 Hz)", 3252, 4, RADIO_FREQUENCY, RADIO_GROUP_VFO_SCAN, 255, 0, 0, 60000000, 0, 0, 0 },
     { "btInternalMic", "Bluetooth internal mic", 24576, 1, RADIO_CHOICE, RADIO_GROUP_BLUETOOTH, 255, 0, 0, 0, radio_choices_121, 2, 0 },
     { "btInternalSpeaker", "Bluetooth internal speaker", 24577, 1, RADIO_CHOICE, RADIO_GROUP_BLUETOOTH, 255, 0, 0, 0, radio_choices_122, 2, 0 },
+    { "scanSpeed", "Scan Speed", 24579, 1, RADIO_CHOICE, RADIO_GROUP_VFO_SCAN, 255, 0, 0, 0, radio_choices_123, 3, 0 },
+    { "squelchTail", "SQ Tail", 24580, 1, RADIO_CHOICE, RADIO_GROUP_RADIO, 255, 0, 0, 0, radio_choices_124, 5, 0 },
+    { "rxFilter", "RX Filter", 24581, 1, RADIO_CHOICE, RADIO_GROUP_RADIO, 255, 0, 0, 0, radio_choices_125, 3, 0 },
 };
 enum { RADIO_SETTING_COUNT = sizeof radio_settings / sizeof *radio_settings,
        RADIO_SETTING_GROUP_COUNT = sizeof radio_setting_groups / sizeof *radio_setting_groups };

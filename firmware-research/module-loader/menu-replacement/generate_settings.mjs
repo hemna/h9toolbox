@@ -29,6 +29,12 @@ settings.push(
   {id:'bOffset',label:'VFO B offset (10 Hz)',section:'VFO & scan',offset:0xcbc,type:'frequency',min:0,max:60000000},
   {id:'btInternalMic',label:'Bluetooth internal mic',section:'Bluetooth',offset:0x6000+8,type:'select',options:[[0,'Off'],[1,'On']]},
   {id:'btInternalSpeaker',label:'Bluetooth internal speaker',section:'Bluetooth',offset:0x6001+8,type:'select',options:[[0,'Off'],[1,'On']]},
+  {id:'scanSpeed',label:'Scan Speed',section:'VFO & scan',offset:0x6003+8,type:'select',
+    options:[[0,'Slow (stock)'],[1,'Normal'],[2,'Fast']]},
+  {id:'squelchTail',label:'SQ Tail',section:'Radio',offset:0x6004+8,type:'select',
+    options:[[0,'Stock'],[1,'Short'],[2,'Shorter'],[3,'Shortest'],[4,'Instant']]},
+  {id:'rxFilter',label:'RX Filter',section:'Radio',offset:0x6005+8,type:'select',
+    options:[[0,'Stock'],[1,'Wide'],[2,'Wide+']]},
 );
 const groups = [...new Set(settings.map(s => s.section))];
 const q = x => JSON.stringify(x);

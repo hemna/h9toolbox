@@ -43,7 +43,7 @@
     .globl ml_hotkey
 ml_hotkey:
     [--sp] = {rets, r4}
-    .ifdef ML_UNIFIED_MENU
+    .ifdef RADIO_33CM_STATE
     call ml_33cm_restore
     .endif
     .ifdef ML_RUNTIME_BOOT
@@ -93,6 +93,14 @@ ml_back_released:
 ml_stock_loop_call:
     call res_tick
     call rec_tick
+    .ifdef ML_RX_RESTORE
+    r3 = ML_RX_RESTORE
+    call r3
+    .endif
+    .ifdef ML_BLE_KISS_TICK
+    r3 = ML_BLE_KISS_TICK
+    call r3
+    .endif
     .ifdef ML_LABELS_LOOP
     r3 = ML_LABELS_LOOP
     call r3
@@ -366,6 +374,7 @@ ml_main_return:
     {pc, r14-r4} = [sp++]
 
     .ifdef ML_UNIFIED_MENU
+    .ifdef ML_QUICK_ENTRY
 /* Translate hold-# before the native dispatcher handles it. */
     .globl ml_quick_dispatch
 ml_quick_dispatch:
@@ -414,6 +423,7 @@ ml_quick_gnss:
     {rets, r14-r4} = [sp++]
     r3 = ML_STOCK_GNSS
     goto r3
+    .endif
 
 ml_unified_menu:
     r0 = ML_UNIFIED_CPU
@@ -651,8 +661,9 @@ mlcrc_done:
     r0 = r2
     {pc, r5-r4} = [sp++]
 
-/* Keep the S2 uploader out of the channel labels, mailbox and settings
- * pairs, VFO recovery and last GPS fix. Check both the control request and each data block. */
+/* Keep the S2 uploader out of saved Robot 36 images, channel labels, mailbox
+ * and settings pairs, VFO recovery and last GPS fix. Check the control request
+ * and each data block. */
     .globl ml_s2_allowed
 ml_s2_allowed:
     r3 = 0x01ea552c
@@ -662,7 +673,7 @@ ml_s2_program_check:
     r3 = 0x01ea558e
 ml_s2_guard:
     r2 = r0 >> 12
-    if (r2 < 0x3f6) goto ml_s2_guard_pass
+    if (r2 < 0x3b6) goto ml_s2_guard_pass
     if (r2 >= 0x400) goto ml_s2_guard_pass
     r0 = 0
     rts
@@ -703,6 +714,9 @@ mlsw_stock:
  * Finish with the original stock delay, preserving its argument in r0. */
     .globl ml_aprs_boot
 ml_aprs_boot:
+    .ifdef ML_BLE_KISS_RAM
+    r1 = ML_BLE_KISS_RAM
+    .else
     .ifdef ML_LABELS_LOOP
     r1 = 0x29900
     .else
@@ -710,6 +724,7 @@ ml_aprs_boot:
     r1 = 0x29a00
     .else
     r1 = 0x29c00
+    .endif
     .endif
     .endif
     r2 = 0
@@ -721,7 +736,7 @@ ml_aprs_clear:
     r3 = 0x01e516c6
     goto r3
 
-    .ifdef ML_UNIFIED_MENU
+    .ifdef RADIO_33CM_STATE
 /* First stock task loop, after VM init. A missing or invalid record is Off. */
 ml_33cm_restore:
     r4 = RADIO_33CM_STATE

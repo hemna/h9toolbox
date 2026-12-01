@@ -3,7 +3,7 @@
 #include <stddef.h>
 
 enum { SAMPLE_RATE = 16000, DMA_POINTS = 128, RING_POINTS = 1024 };
-enum { ADC_ENABLE = 0x30, BT_ENABLED = 0xC1B0 };
+enum { ADC_ENABLE = 0x30, BT_EXTENDED_MODE = 0xC1B0 };
 #define ADC_FORMAT 0xFF0F0F0Fu
 
 struct audio_adc_output {
@@ -50,7 +50,7 @@ struct adc_session {
 
 struct audio_state {
     struct adc_session *capture;
-    unsigned input;
+    uint8_t input, last_error;
 };
 
 static const struct line_input {
@@ -127,23 +127,34 @@ static void receive(void *context, const int16_t *samples, int bytes)
     capture->head = (uint16_t)head;
 }
 
-static int idle(const struct line_input *input)
+static enum robot36_audio_error start_blocker(const struct line_input *input)
 {
-    return !REG8(BT_ENABLED) &&
-           (GPIO_DIR(input) & (1u << input->pin)) &&
-           !(REG32(ADC) & ADC_ENABLE) &&
-           DRIVER->first == (const void *)DRIVER &&
-           DRIVER->last == (const void *)DRIVER &&
-           DRIVER->platform != NULL &&
-           !DRIVER->references &&
-           !DRIVER->channels &&
-           (input->mask || ((const uint8_t *)DRIVER->platform)[2] == 0);
+    if (REG8(BT_EXTENDED_MODE))
+        return ROBOT36_AUDIO_BT_ON;
+    if (!(GPIO_DIR(input) & (1u << input->pin)))
+        return ROBOT36_AUDIO_PIN_OUTPUT;
+    if (!DRIVER->platform || !DRIVER->first || !DRIVER->last)
+        return ROBOT36_AUDIO_ADC_UNINITIALIZED;
+    if ((REG32(ADC) & ADC_ENABLE) ||
+        DRIVER->first != (const void *)DRIVER ||
+        DRIVER->last != (const void *)DRIVER ||
+        DRIVER->references || DRIVER->channels)
+        return ROBOT36_AUDIO_ADC_BUSY;
+    if (!input->mask && ((const uint8_t *)DRIVER->platform)[2])
+        return ROBOT36_AUDIO_MIC_CAPLESS;
+    return ROBOT36_AUDIO_OK;
+}
+
+enum robot36_audio_error robot36_audio_last_error(void)
+{
+    return AUDIO.last_error;
 }
 
 void robot36_audio_init(void)
 {
     AUDIO.capture = NULL;
     AUDIO.input = ROBOT36_AUDIO_PA1;
+    AUDIO.last_error = ROBOT36_AUDIO_OK;
 }
 
 void robot36_audio_select(unsigned input)
@@ -157,13 +168,17 @@ unsigned robot36_audio_start(void)
     if (AUDIO.capture)
         return SAMPLE_RATE;
     const struct line_input *input = &inputs[AUDIO.input];
-    if (!idle(input))
+    AUDIO.last_error = start_blocker(input);
+    if (AUDIO.last_error != ROBOT36_AUDIO_OK)
         return 0;
 
     struct adc_session *capture = STOCK_ALLOCATE(sizeof *capture);
-    if (!capture)
+    if (!capture) {
+        AUDIO.last_error = ROBOT36_AUDIO_NO_MEMORY;
         return 0;
-    if (!idle(input)) {
+    }
+    AUDIO.last_error = start_blocker(input);
+    if (AUDIO.last_error != ROBOT36_AUDIO_OK) {
         STOCK_FREE(capture);
         return 0;
     }
@@ -201,6 +216,11 @@ unsigned robot36_audio_start(void)
         STOCK_MIC_START(&capture->channel.mic);
     }
     AUDIO.capture = capture;
+    if ((REG32(ADC) & ADC_ENABLE) != ADC_ENABLE) {
+        robot36_audio_stop();
+        AUDIO.last_error = ROBOT36_AUDIO_DMA_START;
+        return 0;
+    }
     return SAMPLE_RATE;
 }
 

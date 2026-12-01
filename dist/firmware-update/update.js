@@ -4,7 +4,7 @@ import { extractPinnedStockFirmware, loadStockReference, stockReferenceForScan, 
 import { backedUpFar, FarFirmwareHid, planFarFirmware, planFarFirmwareWithoutBackup, writeFarFirmware } from './far-region.mjs?v=20261126sectors';
 import { loadAprsStage, planStageRegion, writeStageRegion } from './aprs-stage.mjs?v=20261126sectors';
 import { createFlashMap } from './flash-map.mjs?v=20261126sectors';
-import { availableBandVersions, availableCombinedBuilds, selectCombinedBuild } from './combined-builds.mjs?v=20261128robot36';
+import { availableBandVersions, availableCombinedBuilds, selectCombinedBuild } from './combined-builds.mjs?v=20261201rc10';
 
 const $ = id => document.getElementById(id);
 const slides = [...document.querySelectorAll('.guide-slide')];
@@ -42,13 +42,50 @@ const useLegacyDevBuild = firmwareOption.hasAttribute('data-legacy-dev-firmware'
 const useRc = firmwareOption.hasAttribute('data-release-firmware') && !useLegacyDevBuild;
 const allow33cm = useRc && firmwareOption.hasAttribute('data-33cm-firmware');
 const latestBandVersion = firmwareOption.getAttribute('data-33cm-firmware') || '0.1.8';
-const requestedVersion = requestedRelease.replace(/-no-modem$/, '');
-const bandVersion = availableBandVersions(latestBandVersion).includes(requestedVersion)
-  ? requestedVersion : latestBandVersion;
+const advertisedFeatureRelease = firmwareOption.getAttribute('data-feature-release');
+const bandVersions = allow33cm ? availableBandVersions(latestBandVersion) : [];
+const featureSuffix = advertisedFeatureRelease && requestedRelease.startsWith(advertisedFeatureRelease)
+  ? requestedRelease.slice(advertisedFeatureRelease.length) : '';
+const validFeatureSuffix = /^(?:-no-quick)?(?:-no-33cm)?(?:-no-modem)?$/.test(featureSuffix);
+const requestedBase = featureSuffix && validFeatureSuffix ? advertisedFeatureRelease : requestedRelease.replace(/-no-modem$/, '');
+const selectableVersions = ['0.1.6', '0.1.6-rc.4', '0.1.6-rc.5', '0.1.7', ...bandVersions, advertisedFeatureRelease];
+const requestedVersion = selectableVersions.includes(requestedBase) ? requestedBase : '';
+const featureRelease = useRc && (!requestedVersion || requestedVersion === advertisedFeatureRelease)
+  ? advertisedFeatureRelease : null;
+const historicalFeatures = Boolean(useRc && advertisedFeatureRelease && !featureRelease);
+const latestLegacyBandVersion = bandVersions.filter(version => version !== advertisedFeatureRelease).at(-1);
+const bandVersion = bandVersions.includes(requestedVersion) ? requestedVersion
+  : featureRelease || latestLegacyBandVersion || latestBandVersion;
 const usePackagedRelease = useRc || useLegacyDevBuild;
 const previewBuild = selectCombinedBuild();
 const packagedBuild = useRc ? previewBuild : legacyDevBuild;
 const release = usePackagedRelease ? packagedBuild : BUILD;
+const presetOptions = {
+  full: { quickControls: true, band33cm: allow33cm, includeModem: true },
+  standard: { quickControls: true, band33cm: false, includeModem: true },
+  essentials: { quickControls: false, band33cm: false, includeModem: false },
+};
+const featureControls = ['quickControls', 'band33cm', 'includeModem'].map($);
+
+function refreshFeatureCounts() {
+  let featureCount = 0;
+  let availableCount = 0;
+  let coreCount = 0;
+  for (const group of firmwareOption.querySelectorAll('.feature-group:not([hidden])')) {
+    const options = [...group.querySelectorAll('input[type="checkbox"]')].filter(input => !input.closest('label').hidden);
+    const enabled = options.filter(input => input.checked).length;
+    group.querySelector('[data-feature-count]').textContent = `${enabled} of ${options.length}`;
+    if (group.id === 'coreFeatures') coreCount = enabled;
+    featureCount += enabled;
+    availableCount += options.length;
+  }
+  if (!useRc) return;
+  for (const count of $('buildProfiles').querySelectorAll('[data-preset-count]')) {
+    const options = presetOptions[count.dataset.presetCount];
+    const total = options ? coreCount + Object.values(options).filter(Boolean).length : featureCount;
+    count.textContent = `${total} of ${availableCount} features`;
+  }
+}
 
 function selectedCombinedBuild() {
   return selectCombinedBuild({
@@ -57,28 +94,38 @@ function selectedCombinedBuild() {
     includeModem: $('includeModem').checked,
     allow33cm,
     bandVersion,
+    featureRelease,
   });
 }
 if (useRc) {
-  const defaultVersion = allow33cm ? latestBandVersion : firmwareOption.hasAttribute('data-next-firmware') ? '0.1.7' : '0.1.6';
-  const initialVersion = requestedVersion || defaultVersion;
-  for (const id of ['buildProfiles', 'coreFeatures', 'radioFeatures', 'packetFeatures']) $(id).hidden = false;
+  const defaultVersion = allow33cm ? bandVersion : firmwareOption.hasAttribute('data-next-firmware') ? '0.1.7' : '0.1.6';
+  const initialVersion = requestedVersion || featureRelease || defaultVersion;
+  for (const id of ['coreFeatures', 'radioFeatures']) $(id).hidden = false;
+  $('buildProfiles').hidden = historicalFeatures;
+  $('rcPreviewLink').hidden = !historicalFeatures;
+  $('packetFeatures').open = false;
+  $('coreChannelControls').hidden = !featureRelease;
+  $('band33cm').closest('label').hidden = !allow33cm;
+  $('standardBuildOption').hidden = !allow33cm;
   if (allow33cm) {
-    $('standardBuildOption').hidden = false;
-    $('fullBuildDescription').textContent = 'All options, including experimental 33 cm controls.';
+    $('fullBuildDescription').textContent = 'Includes experimental 33 cm controls';
+    if (!featureRelease) $('band33cmDescription').textContent += ' Requires Quick Change.';
   }
-  $('band33cm').checked = allow33cm && initialVersion === bandVersion;
-  $('quickControls').checked = $('band33cm').checked || initialVersion === '0.1.7';
-  $('includeModem').checked = requestedRelease !== '0.1.6-rc.4' &&
-    !(requestedRelease.endsWith('-no-modem') && ($('quickControls').checked || initialVersion === '0.1.6'));
-  if ($('quickControls').checked && $('includeModem').checked) {
-    $(!$('band33cm').checked && allow33cm ? 'standardBuild' : 'fullBuild').checked = true;
-  } else if (!$('quickControls').checked && !$('includeModem').checked) {
-    $('essentialsBuild').checked = true;
+  if (featureRelease) {
+    const suffix = validFeatureSuffix ? featureSuffix : '';
+    $('quickControls').checked = !suffix.includes('-no-quick');
+    $('band33cm').checked = allow33cm && !suffix.includes('-no-33cm');
+    $('includeModem').checked = !suffix.includes('-no-modem');
   } else {
-    $('customBuild').checked = true;
+    $('band33cm').checked = allow33cm && initialVersion === bandVersion;
+    $('quickControls').checked = $('band33cm').checked || initialVersion === '0.1.7';
+    $('includeModem').checked = requestedVersion !== '0.1.6-rc.4' &&
+      !(requestedVersion && requestedRelease.endsWith('-no-modem'));
   }
-  firmwareOption.querySelector('small').textContent = 'Select a preset or customize the features installed on your radio.';
+  const preset = Object.keys(presetOptions).find(name => featureControls.every(input => input.checked === presetOptions[name][input.id]));
+  $(`${preset || 'custom'}Build`).checked = true;
+  firmwareOption.querySelector('small').textContent = historicalFeatures
+    ? 'This link opens a previous firmware release.' : 'Choose a preset or adjust individual features.';
 } else if (useLegacyDevBuild) {
   firmwareOption.querySelector('strong').textContent = legacyDevBuild.label;
   firmwareOption.querySelector('small').textContent = 'Includes the Toolbox app loader, Bluetooth packet support, SmartBeacon, timed APRS beacons, and APRS Mute.';
@@ -233,10 +280,10 @@ function refresh() {
   $('firmwareFile').disabled = busy;
   $('loadBuild').disabled = busy;
   $('buildProfiles').disabled = busy;
-  const canCustomize = useRc && $('customBuild').checked && !busy;
-  $('includeModem').disabled = useRc ? !canCustomize : busy;
-  $('quickControls').disabled = !canCustomize;
-  $('band33cm').disabled = !canCustomize || !allow33cm || !$('quickControls').checked;
+  $('includeModem').disabled = busy || historicalFeatures;
+  $('quickControls').disabled = busy || historicalFeatures || !useRc;
+  $('band33cm').disabled = busy || historicalFeatures || !allow33cm || (!featureRelease && !$('quickControls').checked);
+  refreshFeatureCounts();
   if (useRc) {
     const { version } = selectedCombinedBuild();
     firmwareOption.querySelector('strong').textContent = `H9 Toolbox Firmware v${version}`;
@@ -473,18 +520,18 @@ function applyBuildSelection() {
 }
 
 $('buildProfiles').addEventListener('change', event => {
-  const preset = event.target.value;
-  if (preset === 'custom') {
+  const options = presetOptions[event.target.value];
+  if (!options) {
     refresh();
     return;
   }
-  $('quickControls').checked = preset !== 'essentials';
-  $('band33cm').checked = preset === 'full' && allow33cm;
-  $('includeModem').checked = preset !== 'essentials';
+  for (const input of featureControls) input.checked = options[input.id];
   applyBuildSelection();
 });
-$('firmwareFeatures').addEventListener('change', () => {
-  if (!$('quickControls').checked) $('band33cm').checked = false;
+$('firmwareFeatures').addEventListener('change', event => {
+  if (!featureControls.includes(event.target)) return;
+  if (useRc) $('customBuild').checked = true;
+  if (!featureRelease && !$('quickControls').checked) $('band33cm').checked = false;
   applyBuildSelection();
 });
 $('exactBackup').addEventListener('change', () => { resetPreview(); refresh(); });

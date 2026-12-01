@@ -9,8 +9,9 @@ import { BUILD, decodePackage, sha256 } from '../dist/firmware-update/firmware.m
 import { availableCombinedBuilds, selectCombinedBuild } from '../dist/firmware-update/combined-builds.mjs';
 
 const root = new URL('../', import.meta.url);
-const robot36Release = '0.1.10-rc.2';
-const stagedBandReleases = ['0.1.8', '0.1.9', robot36Release];
+const previousRobot36Release = '0.1.10-rc.2';
+const featureRelease = '0.1.10-rc.10';
+const stagedBandReleases = ['0.1.8', '0.1.9', previousRobot36Release, featureRelease];
 function numericVersion(version) {
   assert.match(version, /^\d{1,3}\.\d{1,3}\.\d{1,3}$/);
   const parts = version.split('.').map(Number);
@@ -18,10 +19,10 @@ function numericVersion(version) {
   return parts.reduce((value, part) => value * 256 + part, 0);
 }
 
-function nativeMenuWrapper(image) {
-  const start = 0x5100 + 0x6d326;
+function decodeApplicationBytes(image, offset, length) {
+  const start = 0x5100 + offset;
   const aligned = start & ~31;
-  const decoded = Buffer.from(image.subarray(aligned, (start + 104 + 31) & ~31));
+  const decoded = Buffer.from(image.subarray(aligned, (start + length + 31) & ~31));
   for (let block = 0; block < decoded.length; block += 32) {
     let key = (0xf181 ^ ((aligned + block - 0x5000) >> 2)) & 0xffff;
     for (let i = block; i < block + 32; i++) {
@@ -29,7 +30,7 @@ function nativeMenuWrapper(image) {
       key = ((key << 1) ^ ((key & 0x8000) ? 0x1021 : 0)) & 0xffff;
     }
   }
-  return decoded.subarray(start - aligned, start - aligned + 104);
+  return decoded.subarray(start - aligned, start - aligned + length);
 }
 
 test('the updater retains the pinned v0.1.5 recovery package', async () => {
@@ -48,7 +49,7 @@ test('the updater retains the pinned v0.1.5 recovery package', async () => {
   assert.equal(BUILD.packageFile, `h9-toolbox-firmware-v${BUILD.version}.fw`);
 });
 
-test('production keeps v0.1.7 while staging adds Robot 36 firmware and apps', async t => {
+test('production keeps v0.1.7 while staging publishes the v0.1.10 release candidate and matching apps', async t => {
   const workflow = await readFile(new URL('.github/workflows/pages.yml', root), 'utf8');
   assert.match(workflow, /run: bash scripts\/build-site\.sh/);
   const site = await mkdtemp(join(tmpdir(), 'h9-pages-'));
@@ -70,7 +71,7 @@ test('production keeps v0.1.7 while staging adds Robot 36 firmware and apps', as
   assert.match(updater, /<input id="exactBackup" type="checkbox" disabled>/);
   assert.match(updater, /<input type="checkbox" id="includeModem" checked>/);
   assert.match(updater, /id="flashMap"/);
-  assert.doesNotMatch(updater, /data-33cm-firmware/);
+  assert.doesNotMatch(updater, /data-33cm-firmware|data-feature-release/);
   assert.doesNotMatch(updater, /id="skipBackup"/);
   const zip = join(site, 'dist/firmware-update/h9-desktop-backup.zip');
   await promisify(execFile)('python3', ['-m', 'zipfile', '-e', zip, site]);
@@ -106,14 +107,30 @@ test('production keeps v0.1.7 while staging adds Robot 36 firmware and apps', as
       const image = decodePackage(pkg);
       assert.equal(await sha256(image), build.imageSha256);
       // Stock view reset, draw callback and tail call from the white-screen fix.
-      assert.ok(nativeMenuWrapper(image).includes(Buffer.from('c4ffd01a0100402052ee4603c0ff445de501d2ec4d003404d000', 'hex')), build.id);
+      assert.ok(decodeApplicationBytes(image, 0x6d326, 104)
+        .includes(Buffer.from('c4ffd01a0100402052ee4603c0ff445de501d2ec4d003404d000', 'hex')), build.id);
       assert.equal(far.length, 0x12000);
       assert.equal(await sha256(far), build.farSha256);
+      if (build.version === featureRelease) {
+        const loader = decodeApplicationBytes(image, 0xa77f0, 0xa7e50 - 0xa77f0);
+        const api = loader.indexOf('H9AP');
+        assert.ok(api >= 0 && api + 28 <= loader.length, build.id);
+        assert.equal(loader.subarray(api + 24, api + 28).toString('hex'), '0a01000a', build.id);
+
+        const noModem = build.id.endsWith('-no-modem');
+        const variant = build.id.slice(featureRelease.length);
+        assert.equal(decodeApplicationBytes(image, 0x818f0, 4).toString('hex') === '7f04e292',
+          variant.includes('-no-quick'), build.id);
+        assert.equal(decodeApplicationBytes(image, 0x56616, 6).toString('hex') === 'c5fff0c00000',
+          variant.includes('-no-33cm'), build.id);
+        assert.equal(decodeApplicationBytes(image, 0x8847e, 4).toString('hex'), noModem ? 'bfea688d' : 'beea56fe', build.id);
+        assert.equal(decodeApplicationBytes(image, 0x88488, 4).toString('hex'), noModem ? 'bfea398e' : 'beea9efe', build.id);
+      }
       const catalogDir = build.catalog === '0.1.6' ? 'rc5' : build.catalog;
       const matching = JSON.parse(await readFile(join(site, 'dist/apps/catalog', catalogDir, 'catalog.json'), 'utf8'));
       assert.ok(matching.apps.some(app => app.id === 'aprs'));
       const robot36 = matching.apps.find(app => app.id === 'robot_36');
-      if (build.version === robot36Release) {
+      if ([previousRobot36Release, featureRelease].includes(build.version)) {
         assert.deepEqual(robot36?.modules.map(module => module.name), ['ROBOT 36']);
         const satPass = matching.apps.find(app => app.id === 'sat_pass');
         assert.ok(satPass?.modules.some(module => module.name === '.SAT TRACK'));
@@ -125,8 +142,13 @@ test('production keeps v0.1.7 while staging adds Robot 36 firmware and apps', as
       for (const item of [matching.menu, ...matching.apps])
         assert.equal(await sha256(await readFile(join(site, 'dist/apps/catalog', catalogDir, item.file))), item.sha256);
       const about = matching.apps.find(app => app.id === 'about');
-      assert.equal(about.version, '1.1');
+      assert.equal(about.version, build.version === featureRelease ? '1.2' : '1.1');
       assert.equal(await sha256(await readFile(join(site, 'dist/apps/catalog', catalogDir, about.file))), about.sha256);
+      if (build.version === featureRelease) {
+        assert.equal(robot36.version, '0.2');
+        assert.match(robot36.controls.join(' '), /Press 2.*saved images/);
+        assert.match(matching.menu.controls.join(' '), /If Quick Change was included at install/);
+      }
     }
   }
   await verifyBuilds(availableCombinedBuilds(false));
@@ -141,17 +163,25 @@ test('production keeps v0.1.7 while staging adds Robot 36 firmware and apps', as
     cwd: site, env: { ...process.env, CF_PAGES_COMMIT_SHA: 'test' },
   });
   const stagedUpdater = await readFile(join(site, 'dist/firmware-update/index.html'), 'utf8');
-  assert.ok(stagedUpdater.includes(`data-33cm-firmware="${robot36Release}"`));
-  assert.ok(stagedUpdater.includes(`Load H9 Toolbox v${robot36Release}`));
+  assert.ok(stagedUpdater.includes(`data-33cm-firmware="${featureRelease}"`));
+  assert.ok(stagedUpdater.includes(`data-feature-release="${featureRelease}"`));
+  assert.ok(stagedUpdater.includes(`Load H9 Toolbox v${featureRelease}`));
   const stagedApps = await readFile(join(site, 'dist/apps/index.html'), 'utf8');
-  assert.ok(stagedApps.includes(`data-33cm-catalog="${robot36Release}"`));
+  assert.ok(stagedApps.includes(`data-33cm-catalog="${featureRelease}"`));
   const stagedFirmware = await readFile(join(site, 'dist/firmware/index.html'), 'utf8');
-  assert.ok(stagedFirmware.includes(`V${robot36Release}`));
-  const stagedBuilds = availableCombinedBuilds(true, robot36Release)
+  assert.ok(stagedFirmware.includes(`V${featureRelease}`));
+  assert.match(stagedFirmware, /href="\/apps\/"/);
+  const stagedBuilds = availableCombinedBuilds(true, featureRelease)
     .filter(build => stagedBandReleases.includes(build.version));
   assert.deepEqual(stagedBuilds.map(build => build.id).sort(),
-    stagedBandReleases.flatMap(version => [version, `${version}-no-modem`]).sort());
+    [...stagedBandReleases.slice(0, -1).flatMap(version => [version, `${version}-no-modem`]),
+      ...['', '-no-33cm', '-no-quick', '-no-quick-no-33cm'].flatMap(suffix =>
+        [`${featureRelease}${suffix}`, `${featureRelease}${suffix}-no-modem`])].sort());
   await verifyBuilds(stagedBuilds);
+  await promisify(execFile)('python3', ['-m', 'zipfile', '-e',
+    join(site, 'dist/firmware-update/h9-kiss-bridge.zip'), site]);
+  assert.deepEqual(await readFile(join(site, 'H9-KISS-Bridge/bridge.py')),
+    await readFile(join(site, 'firmware-research/kiss-tnc/host/bridge.py')));
 });
 
 test('installer options resolve separately from the modem updater and require release support for 33 cm', () => {
@@ -160,7 +190,16 @@ test('installer options resolve separately from the modem updater and require re
   assert.equal(selectCombinedBuild({ quickControls: true, includeModem: false }).id, '0.1.7-no-modem');
   assert.equal(selectCombinedBuild({ quickControls: true, band33cm: true, allow33cm: true, includeModem: false }).id, '0.1.8-no-modem');
   assert.equal(selectCombinedBuild({ quickControls: true, band33cm: true, allow33cm: true, bandVersion: '0.1.9' }).id, '0.1.9');
-  assert.equal(selectCombinedBuild({ quickControls: true, band33cm: true, allow33cm: true, bandVersion: robot36Release }).id, robot36Release);
+  assert.equal(selectCombinedBuild({ quickControls: true, band33cm: true, allow33cm: true, bandVersion: previousRobot36Release }).id, previousRobot36Release);
+  for (const [quickControls, band33cm, variant] of [[true, true, ''], [true, false, '-no-33cm'],
+    [false, true, '-no-quick'], [false, false, '-no-quick-no-33cm']]) {
+    for (const includeModem of [true, false]) {
+      const build = selectCombinedBuild({ featureRelease, quickControls, band33cm, includeModem, allow33cm: true });
+      assert.equal(build.id, `${featureRelease}${variant}${includeModem ? '' : '-no-modem'}`);
+      assert.equal(build.version, featureRelease);
+      assert.equal(build.catalog, featureRelease);
+    }
+  }
   assert.throws(() => selectCombinedBuild({ quickControls: true, band33cm: true }), /unavailable in this firmware release/);
   assert.throws(() => selectCombinedBuild({ band33cm: true, allow33cm: true }), /Quick Change/);
 });

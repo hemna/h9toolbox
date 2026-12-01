@@ -52,6 +52,8 @@ static enum option_state modem_updater(uint32_t firmware, uint32_t screen, uint3
      * on-radio-aprs/build.py. The shared 0.1.7 and 0.1.8 version markers
      * cannot distinguish their with-modem and no-modem packages. */
     if (screen == 0x8d68eabfu && launch == 0x8e39eabfu) return EXCLUDED;
+    if (firmware == 0x0a00010au)
+        return screen == 0xfe56eabeu && launch == 0xfe9eeabeu ? INCLUDED : UNKNOWN;
     if (firmware != 0x000105u)
         return screen == 0xfe56eabeu && launch == 0xfe9beabeu ? INCLUDED : UNKNOWN;
     if (screen != 0xfc79ea80u || launch != 0xfcc1ea80u) return UNKNOWN;
@@ -76,7 +78,13 @@ unsigned module_main(const struct h9_api *api, unsigned self)
     uint32_t firmware = api->version >= 2 ? api->firmware : 0;
     uint32_t version = firmware & 0x00ffffffu;
     enum option_state quick = UNKNOWN, band = UNKNOWN, modem = UNKNOWN;
-    if (version >= 0x000105u && version <= 0x000108u) {
+    if (firmware == 0x0a00010au) {
+        /* The RC10 variants preserve the original dispatcher and RF range
+         * instructions when their corresponding features are excluded. */
+        quick = instruction(0x01e819f0u) == 0x92e2047fu ? EXCLUDED : INCLUDED;
+        band = instruction(0x01e56716u) == 0xc0f0ffc5u ? EXCLUDED : INCLUDED;
+        modem = modem_updater(firmware, instruction(0x01e8857eu), instruction(0x01e88588u));
+    } else if (version >= 0x000105u && version <= 0x000108u) {
         quick = version >= 0x000107u ? INCLUDED : EXCLUDED;
         band = version == 0x000108u ? INCLUDED : EXCLUDED;
         modem = modem_updater(version, instruction(0x01e8857eu), instruction(0x01e88588u));
@@ -86,8 +94,8 @@ unsigned module_main(const struct h9_api *api, unsigned self)
     if (firmware) version_text(value, firmware);
     line(0, "FIRMWARE", firmware ? value : "UNKNOWN");
     option(1, "QUICK CHANGE", quick);
-    option(2, "CHANNEL EDIT", quick);
-    option(3, "FASTER SCROLL", quick);
+    option(2, "CHANNEL EDIT", firmware == 0x0a00010au ? INCLUDED : quick);
+    option(3, "FASTER SCROLL", firmware == 0x0a00010au ? INCLUDED : quick);
     option(4, "33 CM TOOLS", band);
     option(5, "MODEM UPDATER", modem);
     ui_footer("MENU OR BACK  TOOLBOX");

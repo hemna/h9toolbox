@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from agwpe import HEADER, Agwpe, packet
 from ax25 import DISC, DM, POLL, REJ, RNR, RR, SABM, UA, UI, Frame, kiss_frame
-from bridge import KissTcpBridge, kiss_payload, parse_args
+from bridge import KissFrames, KissTcpBridge, kiss_payload, parse_args
 
 LOCAL, REMOTE = "N0CALL-7", "N1TEST-10"
 
@@ -25,10 +25,11 @@ class CodecTests(unittest.TestCase):
 class AgwpeTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.air = asyncio.Queue()
+        self.radio_input = KissFrames()
         self.bridge = KissTcpBridge(parse_args(["--device", "test", "--allow-tx", "--tx-gap", "0", "--rx-guard", "0"]))
         self.bridge.ble = self
         self.bridge.write_characteristic = type("Characteristic", (), {"max_write_without_response_size": 182})()
-        self.agw = Agwpe(send_raw=self.bridge.send_ax25, capacity=self.bridge.capacity,
+        self.agw = Agwpe(send_raw=self.bridge.send_ax25, fits_raw=self.bridge.fits_ax25,
                          raw_in_use=lambda: self.bridge.client_active, allow_tx=True)
         self.bridge.agw = self.agw
         self.server = await asyncio.start_server(self.agw.handle, "127.0.0.1", 0)
@@ -53,7 +54,9 @@ class AgwpeTests(unittest.IsolatedAsyncioTestCase):
 
     async def write_gatt_char(self, _char, data, response):
         self.assertFalse(response)
-        await self.air.put(Frame.decode(kiss_payload(data)))
+        self.assertLessEqual(len(data), self.bridge.write_characteristic.max_write_without_response_size)
+        for frame in self.radio_input.feed(data):
+            await self.air.put(Frame.decode(kiss_payload(frame)))
 
     def request(self, kind, data=b"", dst=REMOTE, pid=0, writer=None):
         (writer or self.writer).write(packet(kind, LOCAL, dst, data, pid))
@@ -197,7 +200,21 @@ class AgwpeTests(unittest.IsolatedAsyncioTestCase):
         self.heard(UA | POLL)
         await self.read("d")
 
-    async def test_digipeated_escaped_data_fits_one_ble_write(self):
+    async def test_digipeated_escape_fragments_use_one_ax25_frame(self):
+        self.bridge.write_characteristic.max_write_without_response_size = 20
+        await self.register()
+        self.request("v", b"\x01" + b"DIGI".ljust(10, b"\0"))
+        self.assertEqual((await self.sent(SABM)).via, ("DIGI",))
+        self.heard(UA | POLL, via=("DIGI",), repeated=1)
+        await self.read("C")
+        body = b"\xc0\xdb" * 40
+        self.request("D", body)
+        frame = await self.sent(0)
+        self.assertEqual((frame.via, frame.data), (("DIGI",), body))
+        self.heard(RR | 0x20, via=("DIGI",), repeated=1)
+
+    async def test_legacy_digipeated_escaped_data_fits_one_ble_write(self):
+        self.bridge.args.legacy_af00 = True
         self.bridge.write_characteristic.max_write_without_response_size = 111
         await self.register()
         self.request("v", b"\x01" + b"DIGI".ljust(10, b"\0"))

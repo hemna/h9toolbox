@@ -29,6 +29,8 @@ EXTRA_MORSE_SPILL = ((0x84E98, 0x84F88 - 0x84E98), (0x76AA6, 0x76B52 - 0x76AA6))
 FINAL_MORSE_SPILL = (0x85586, 0x85666 - 0x85586)
 IMAGE_PARTS = ((0x6F368, 4800), (0x734A6, 6000))
 RC4_HEAP_END = 0x29900
+BLE_KISS_HEAP_END = 0x29880
+BLE_KISS_MODEM_SPILL = (0xA6940, 0x5C0)
 RC4_VERSION = 0x04000106
 RC5_VERSION = (0, 1, 6, 5)
 
@@ -61,10 +63,11 @@ def build_combined(base: Path, stock_path: Path, output: Path, version: str | No
         base_version = version_parts(firmware["firmware_version"])
         combined_version = version_parts(version)
         old_version = version_word(base_version)
+        expected_heap = BLE_KISS_HEAP_END if firmware.get("ble_kiss") else RC4_HEAP_END
         if (int(menu["flash_offset"], 16) != FAR_START or
-                int(resident["flash_offset"], 16) != RESIDENT_START or heap_end != RC4_HEAP_END or
+                int(resident["flash_offset"], 16) != RESIDENT_START or heap_end != expected_heap or
                 not firmware["unified_menu"] or combined_version <= RC5_VERSION or
-                combined_version < base_version or (combined_version == base_version and base_version[-1] != 256)):
+                combined_version < base_version):
             raise ValueError("Unexpected unified base layout or candidate version")
         menu_bytes = checked_bytes(base / "menu_0xEA000_OFFLINE.bin", menu["sha256"])
         resident_bytes = checked_bytes(base / "resident_0xFA000_OFFLINE.bin", resident["sha256"])
@@ -80,7 +83,14 @@ def build_combined(base: Path, stock_path: Path, output: Path, version: str | No
             (0x7349E, 0x74C32 - 0x7349E),
             (0x6ECB6, 0x6EEB2 - 0x6ECB6),
         )
-        code_limit = 0x630
+        if firmware.get("ble_kiss"):
+            start, size = firmware["ble_kiss"]["modem_spill"]
+            if (int(start, 16), size) != BLE_KISS_MODEM_SPILL:
+                raise ValueError("Unexpected BLE KISS modem staging reservation")
+            image_parts += (BLE_KISS_MODEM_SPILL,)
+            code_limit = 0x660
+        else:
+            code_limit = 0x630
 
     package = checked_bytes(base / "h9_toolbox_modules_OFFLINE_EXPERIMENT.fw", package_sha)
     original_flash = parse_firmware_bytes(package).image

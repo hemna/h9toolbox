@@ -27,7 +27,9 @@ cases = [
     ("channel-editor", [], [f"{RADIO}/test_radio_channel_editor.c",
                             f"{RADIO}/radio_channels.c", f"{RADIO}/radio_settings.c"]),
     ("bluetooth", [], [f"{RADIO}/test_radio_bluetooth.c"]),
+    ("battery", [], [f"{RADIO}/test_radio_battery.c"]),
     ("scan", [], [f"{RADIO}/test_radio_scan.c"]),
+    ("rx-options", [], [f"{RADIO}/test_radio_rx_options.c"]),
     ("system", ["-DH9_RESIDENT_TX"], [f"{RADIO}/test_radio_system.c", f"{RADIO}/radio_system.c", f"{RADIO}/radio_settings.c"]),
 ]
 commands = ["set -eu"]

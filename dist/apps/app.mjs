@@ -2,10 +2,10 @@
 // bundle to the modules slot over Bluetooth or USB-C (dist/doom/upload.mjs).
 import { readCloneCapabilities } from '../channel-labels.mjs';
 import { MissingResourceServiceError, crc16 } from '../boot-logo/resource.mjs?v=20261127status';
-import { availableBandVersions } from '../firmware-update/combined-builds.mjs?v=20261128robot36';
+import { availableBandVersions } from '../firmware-update/combined-builds.mjs?v=20261201rc10';
 import { connectBluetooth, connectUsb } from '../boot-logo/radio.mjs?v=20261127status';
 import { mountLogoTool } from '../boot-logo/logo-tool.mjs?v=usb3';
-import { SLOTS, readPack, restore, uploadPack } from '../doom/upload.mjs?v=usb1';
+import { SLOTS, readPack, restore, uploadPack } from '../doom/upload.mjs?v=20261201rc10';
 import { CHIP_SLOT, buildBundle, checkModule, parseBundle, usage } from './bundle.mjs?v=am3';
 import { describeChanges } from './changes.mjs?v=am3';
 import { appState, fetchApp, loadCatalog, menuState, partsOf, selectAppCatalog, withApp, withModule, withModules, withUpdatedMenu, withoutApp } from './catalog.mjs?v=am6';

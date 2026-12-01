@@ -123,12 +123,12 @@ class ResourceWriteProtection(unittest.TestCase):
             self.assertEqual(next(instructions(name, 1))[2], f"r3 = {build.IMAGE_BASE + target}")
         shift, low, high, deny, ret, allow = instructions("ml_s2_guard", 6)
         self.assertEqual(shift[2], "r2 = r0 >> 12")
-        for branch in (low, high):
-            match = re.fullmatch(r"if \(r2 (?:< 1014|>= 1024)\) goto (-?\d+)", branch[2])
+        for branch, condition in ((low, "< 950"), (high, ">= 1024")):
+            match = re.fullmatch(rf"if \(r2 {condition}\) goto (-?\d+)", branch[2])
             self.assertIsNotNone(match, branch[2])
             self.assertEqual(branch[0] + branch[1] + int(match[1]), allow[0])
         self.assertEqual((deny[2], ret[2], allow[2]), ("r0 = 0", "rts", "goto r3"))
-        self.assertEqual((0x3f6 << 12, 0x400 << 12), (0x3F6000, 0x400000))
+        self.assertEqual((0x3b6 << 12, 0x400 << 12), (0x3B6000, 0x400000))
 
 
 class FirmwareVersion(unittest.TestCase):

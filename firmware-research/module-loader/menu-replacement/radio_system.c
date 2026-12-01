@@ -164,13 +164,27 @@ static int manuals(void)
         ui_title(page->name);
         h9_lcd_window(45, 23, 114, 92);
         uint8_t pixels[128];
+        const uint8_t *packed = page->pixels;
+        unsigned left = 0, repeat = 0, bucket = 0, available = 0;
+        unsigned mask = (1u << page->bits) - 1;
         for (unsigned at = 0; at < 4900;) {
             unsigned count = 4900 - at; if (count > 64) count = 64;
             for (unsigned i = 0; i < count; ++i) {
-                unsigned bit = (at + i) * page->bits, shift = bit % 8;
-                unsigned index = page->pixels[bit/8] >> shift;
-                if (shift + page->bits > 8) index |= (unsigned)page->pixels[bit/8+1] << (8-shift);
-                unsigned color = page->palette[index & ((1u << page->bits) - 1)];
+                if (available < page->bits) {
+                    if (!left) {
+                        unsigned command;
+                        do { command = *packed++; } while (command == 128);
+                        repeat = command > 128;
+                        left = repeat ? 257 - command : command + 1;
+                    }
+                    bucket |= (unsigned)*packed << available;
+                    if (!repeat || left == 1) ++packed;
+                    --left;
+                    available += 8;
+                }
+                unsigned color = page->palette[bucket & mask];
+                bucket >>= page->bits;
+                available -= page->bits;
                 pixels[i*2] = color >> 8; pixels[i*2+1] = color;
             }
             h9_lcd_write(pixels, count*2); at += count;

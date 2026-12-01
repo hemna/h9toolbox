@@ -251,5 +251,13 @@ int main(void)
     assert(h9_beacon_tx_try(&board, &request) == H9_BS_TX_FAULT && board.fault);
     assert(ROUTE_BYTE == 1 && keyed);   /* never select A while TX is still indicated */
     assert(h9_beacon_tx_try(&board, &request) == H9_BS_TX_FAULT && frames == 1 && native_calls == 1);
+    assert(!h9_beacon_tx_packet(&board, "pk", 2, external));
+
+    reset();
+    assert(h9_beacon_receive(&board, 1));
+    assert(!h9_beacon_tx_packet(&board, "pk", 2, external));
+    h9_beacon_receive(&board, 0);
+    assert(h9_beacon_tx_packet(&board, "pk", 2, external));
+    assert(stock_calls == 1 && !board.active && !board.stock_calls);
     puts("Beacon TX VFO, stock ownership, frame, retries, and RX restoration PASS (simulated radio)");
 }

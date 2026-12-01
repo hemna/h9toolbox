@@ -12,6 +12,12 @@
 #include "../../menu-replacement/radio_system.h"
 #include "../../menu-replacement/radio_aprs.h"
 #endif
+#ifdef H9_WITHOUT_33CM
+#include "../../menu-replacement/radio_33cm.h"
+#endif
+#ifdef H9_NATIVE_BLE_KISS
+#include "../../ble-kiss/native.h"
+#endif
 
 enum {
     APRS, APRS_SETTINGS, TOOLS, APPS, DIAGNOSTICS, SETUP,
@@ -22,10 +28,14 @@ enum {
 };
 #ifdef H9_RADIO_SETTINGS
 enum { RADIO_FIRST = GROUPS, RADIO_GROUPS = GROUPS + RADIO_SETTING_GROUP_COUNT };
+#ifdef H9_NATIVE_BLE_KISS
+#define RADIO_ROWS (RADIO_SETTING_COUNT + RADIO_ACTION_COUNT + H9_MSG_DRAFT + 1)
+#else
 #define RADIO_ROWS (RADIO_SETTING_COUNT + RADIO_ACTION_COUNT + H9_MSG_DRAFT)
+#endif
 #define MENU_GROUPS RADIO_GROUPS
 enum { MENU_HOME = MENU_GROUPS, RADIO_FOLDER, APRS_FOLDER, FOLDER_COUNT };
-enum { MENU_ACTION = 1, APRS_CONTROL, APRS_MESSAGE };
+enum { MENU_ACTION = 1, APRS_CONTROL, APRS_MESSAGE, USB_KISS };
 enum { APRS_CONFIG_PAGE = RADIO_FIRST + RADIO_GROUP_APRS_IDENTITY,
        APRS_BEACON_PAGE = RADIO_FIRST + RADIO_GROUP_APRS_BEACON };
 #define MENU_POSITION_MAGIC H9_MENU_MAGIC
@@ -106,7 +116,17 @@ struct menu_state {
     struct radio_edit radio_draft;
     unsigned number, have_number, number_invalid;
 #endif
+#ifdef H9_NATIVE_BLE_KISS
+    unsigned usb_kiss;
+#endif
 };
+
+#ifdef H9_NATIVE_BLE_KISS
+static unsigned usb_kiss_mode(unsigned toggle)
+{
+    return ((unsigned (*)(unsigned))H9_USB_KISS_MENU_ENTRY)(toggle);
+}
+#endif
 
 static void read_name(const struct h9_api *api, unsigned index, char name[H9_NAME_BYTES + 1])
 {
@@ -291,6 +311,12 @@ static void build_list(struct menu_list *list, const struct h9_api *api, unsigne
             }
         }
         add_actions(list, group, groups[group]);
+#ifdef H9_NATIVE_BLE_KISS
+        if (group == TOOLS) {
+            add_option(list, group, 0);
+            list->options[list->count - 1].action = USB_KISS;
+        }
+#endif
 #else
         if (list->row_count == heading + 1) list->row_count = heading;
 #endif
@@ -307,8 +333,12 @@ static void build_list(struct menu_list *list, const struct h9_api *api, unsigne
     for (unsigned i = 0; i < RADIO_SETTING_GROUP_COUNT; ++i) {
         unsigned group = RADIO_FIRST + i;
         if (group == APRS_BEACON_PAGE) add_aprs_control(list, group, APRS_BEACON_TYPE);
-        for (unsigned j = 0; j < RADIO_SETTING_COUNT; ++j)
+        for (unsigned j = 0; j < RADIO_SETTING_COUNT; ++j) {
+#ifdef H9_WITHOUT_33CM
+            if (radio_settings[j].offset == RADIO_33CM_SETTING) continue;
+#endif
             if (radio_settings[j].group == i) add_option(list, group, j);
+        }
         if (group == APRS_CONFIG_PAGE) add_aprs_control(list, group, APRS_MUTE);
         add_actions(list, group, radio_setting_groups[i]);
     }
@@ -464,6 +494,12 @@ static const char *draw_row(const struct h9_api *api, const struct menu_list *li
     } else if (option.action == APRS_MESSAGE) {
         label = message_labels[option.index - H9_MSG_NEW];
         help = message_help[option.index - H9_MSG_NEW];
+#ifdef H9_NATIVE_BLE_KISS
+    } else if (option.action == USB_KISS) {
+        label = "USB KISS";
+        value = state->usb_kiss == 1 ? "ON" : state->usb_kiss == 2 ? "UNAVAILABLE" : "OFF";
+        help = "MENU TO SWITCH USB MODE";
+#endif
     } else if (option.action == APRS_CONTROL) {
         if (option.index == APRS_BEACON_TYPE) {
             label = "BEACON TYPE";
@@ -697,6 +733,9 @@ unsigned toolbox_menu(const struct h9_api *loader, unsigned count)
 #ifdef H9_RADIO_SETTINGS
     state.beacon_type = radio_beacon_type(&radio_stock_storage, state.available ? &state.saved : 0);
 #endif
+#ifdef H9_NATIVE_BLE_KISS
+    state.usb_kiss = usb_kiss_mode(0);
+#endif
     gfx_fill(0, 0, H9_WIDTH, H9_HEIGHT, UI_BG);
     DRAW_MENU();
     gfx_wait_release();
@@ -704,8 +743,21 @@ unsigned toolbox_menu(const struct h9_api *loader, unsigned count)
     struct h9_key_ramp input = {0};
     for (;;) {
         h9_delay(2);
+#ifdef H9_NATIVE_BLE_KISS
+        ((void (*)(void))H9_BLE_MENU_ENTRY)();
+#endif
         uint32_t now = MENU_TICK;
         int redraw = 0;
+#ifdef H9_NATIVE_BLE_KISS
+        if (state.page == TOOLS) {
+            unsigned mode = usb_kiss_mode(0);
+            if (state.usb_kiss != mode) {
+                state.usb_kiss = mode;
+                state.notice = 0;
+                redraw = 1;
+            }
+        }
+#endif
         if (state.dirty && now - state.last_edit >= SAVE_WAIT
 #ifdef H9_RADIO_SETTINGS
             && !state.editing
@@ -852,6 +904,10 @@ unsigned toolbox_menu(const struct h9_api *loader, unsigned count)
                     } else {
 #endif
                     save_pending(loader, api, &state);
+#ifdef H9_NATIVE_BLE_KISS
+                    if (option.action == APRS_CONTROL && option.index == APRS_MUTE)
+                        ((void (*)(void))H9_BLE_PIN_ENTRY)();
+#endif
                     state.editing = 0;
 #ifdef H9_RADIO_SETTINGS
                     }
@@ -905,6 +961,17 @@ unsigned toolbox_menu(const struct h9_api *loader, unsigned count)
                             input = (struct h9_key_ramp){0};
                             gfx_wait_release();
                         }
+#ifdef H9_NATIVE_BLE_KISS
+                    } else if (option.action == USB_KISS) {
+                        if (apply_radio(loader, &state)) {
+                            unsigned mode = usb_kiss_mode(1);
+                            if (mode == 2) state.notice = "OPEN USB SERIAL FIRST";
+                            else {
+                                state.usb_kiss = mode;
+                                if (mode == 1) state.notice = "RETURN TO RADIO TO USE";
+                            }
+                        }
+#endif
                     } else if (option.group >= RADIO_FIRST) {
                         const struct radio_setting *setting = &radio_settings[option.index];
                         if (!radio_is_text(setting)) {

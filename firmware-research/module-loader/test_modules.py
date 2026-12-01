@@ -31,6 +31,10 @@ EXTRA = {
     "test_mail_pair.c": [f"{COMMON}/mail_pair.c", f"{COMMON}/toolbox_settings_pair.c"],
     "test_sattrack.c": ["modules/satpass/orbit.c"],
     "test_robot36.c": ["modules/robot36/robot36.c", "-lm"],
+    "test_ops_protocol.c": ["ble-kiss/ops_protocol.c"],
+    "test_native.c": ["-DH9_RESIDENT_TX", "ble-kiss/ops_protocol.c", "ble-kiss/policy.c", "ble-kiss/stream.c"],
+    "test_policy.c": ["ble-kiss/policy.c"],
+    "test_stream.c": ["ble-kiss/stream.c"],
 }
 
 
@@ -38,7 +42,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--native", action="store_true", help="use the host C compiler")
     args = parser.parse_args()
-    tests = sorted([*ROOT.glob("modules/*/test_*.c"), *ROOT.glob("resident-service/test_*.c")])
+    tests = sorted([*ROOT.glob("modules/*/test_*.c"), *ROOT.glob("resident-service/test_*.c"),
+                    *ROOT.glob("ble-kiss/test_*.c")])
     failed = 0
     for test in tests:
         rel = test.relative_to(ROOT).as_posix()

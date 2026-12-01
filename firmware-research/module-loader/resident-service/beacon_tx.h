@@ -27,6 +27,7 @@ unsigned h9_beacon_tx_airtime(struct h9_beacon_tx *);
 
 /* Stock AF01 KISS and remote PTT tasks share ownership with automatic TX. */
 void h9_beacon_tx_stock(struct h9_beacon_tx *, const void *, unsigned, h9_stock_action);
+unsigned h9_beacon_tx_packet(struct h9_beacon_tx *, const void *, unsigned, h9_stock_action);
 unsigned h9_beacon_receive(struct h9_beacon_tx *, unsigned hold);
 
 #endif

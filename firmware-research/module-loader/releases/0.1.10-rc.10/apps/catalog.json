@@ -1,0 +1,381 @@
+{
+ "format": 1,
+ "menu": {
+  "id": "menu",
+  "name": "MENU",
+  "title": "Toolbox menu",
+  "description": "Unified Menu-key interface with settings, channels, APRS and optional Quick Change.",
+  "version": "2.2",
+  "replaces": [
+   "ac00",
+   "f1a7",
+   "522b",
+   "f31f"
+  ],
+  "summary": "Press Menu to open Toolbox from the channel screen.",
+  "controls": [
+   "Up and Down move or adjust. Menu opens or saves. Back returns one level.",
+   "If Quick Change was included at install, hold Back on the channel screen to open it."
+  ],
+  "notes": [
+   "Use matching H9 Toolbox Firmware v0.1.10-rc.10."
+  ],
+  "modules": [
+   {
+    "name": "MENU",
+    "bytes": 8,
+    "ram": 8,
+    "crc16": "2293"
+   }
+  ],
+  "file": "menu.h9mod",
+  "bytes": 8,
+  "ram": 8,
+  "crc16": "2293",
+  "sha256": "755b8ee68fa46e710ef58426c848d530a571b068a8e1f42e3df91ec398e06265"
+ },
+ "apps": [
+  {
+   "id": "brick_breaker",
+   "name": "BRICK BREAKER",
+   "title": "Brick Breaker",
+   "description": "A small game that runs from the app menu. Break 30 bricks with a bouncing ball; power-cycle the radio to leave it.",
+   "version": "1.0-dev",
+   "category": "Games",
+   "summary": "Break 30 bricks with a bouncing ball.",
+   "controls": [
+    "Menu moves the paddle left, Back moves it right.",
+    "Up restarts after GAME OVER."
+   ],
+   "notes": [
+    "There is no exit key: power-cycle the radio to leave."
+   ],
+   "modules": [
+    {
+     "name": "BRICK BREAKER",
+     "bytes": 1628,
+     "ram": 1628,
+     "crc16": "dc65"
+    }
+   ],
+   "file": "brick_breaker.h9mod",
+   "bytes": 1628,
+   "ram": 1628,
+   "crc16": "dc65",
+   "sha256": "8fa700d7ec49b3a2b01370c0bd13ff3a8b8b35c210689d7a7dac867ec721a9a8"
+  },
+  {
+   "id": "maze_chase",
+   "name": "MAZE CHASE",
+   "title": "Maze Chase",
+   "version": "0.3-dev",
+   "category": "Games",
+   "summary": "Eat every dot while four prowlers hunt you.",
+   "description": "An original maze game. Steer through a 25 by 19 maze eating every dot while four prowlers (red, pink, cyan and orange, each hunting a different way) chase you. A power pellet in each corner turns them blue for a few seconds so you can eat them for 200, 400, 800 and 1600 points. You have three lives; each level makes the prowlers faster. The tunnel in the middle row wraps from one side to the other. Sound effects play through the radio's speaker: dot munches, power pellets, eaten prowlers, a start jingle, level clear, defeat.",
+   "controls": [
+    "On the title screen, 5 turns sound on or off; any other key starts.",
+    "2, 4, 6, 8 steer (up, left, right, down); Up and Down also steer up and down.",
+    "The turn you choose is taken at the next opening.",
+    "Menu pauses and resumes. Back leaves to the menu.",
+    "After GAME OVER: Menu plays again, Back leaves."
+   ],
+   "notes": [
+    "Sound is experimental. It drives the speaker's DAC the way the Doom firmware does, and has not been tried inside the app loader yet. If the radio acts up, switch sound off on the title screen.",
+    "Score and best score are kept only until you leave the game.",
+    "Not tested on a radio yet."
+   ],
+   "modules": [
+    {
+     "name": "MAZE CHASE",
+     "bytes": 5412,
+     "ram": 5412,
+     "crc16": "907a"
+    }
+   ],
+   "file": "maze_chase.h9mod",
+   "bytes": 5412,
+   "ram": 5412,
+   "crc16": "907a",
+   "sha256": "e89dbac823254f60cfee1f21fdc7929a6c5eca3dbf417e0f960e3d2801210ed8"
+  },
+  {
+   "id": "aprs",
+   "name": "APRS",
+   "title": "APRS",
+   "description": "Browse stations and map, send APRS messages, and keep a six-message inbox/outbox across power cycles. Beacon Status shows the resident scheduler.",
+   "version": "1.0",
+   "category": "Radio",
+   "modules": [
+    {
+     "name": "APRS",
+     "bytes": 3426,
+     "ram": 3426,
+     "crc16": "c4ca"
+    },
+    {
+     "name": ".APRS LIST",
+     "bytes": 6348,
+     "ram": 6348,
+     "crc16": "216b"
+    },
+    {
+     "name": ".APRS INFO",
+     "bytes": 6292,
+     "ram": 6292,
+     "crc16": "f479"
+    },
+    {
+     "name": "APRS MAP",
+     "bytes": 6280,
+     "ram": 6280,
+     "crc16": "ec36"
+    },
+    {
+     "name": "APRS MSG",
+     "bytes": 6668,
+     "ram": 6668,
+     "crc16": "2ae5"
+    },
+    {
+     "name": "APRS SEND",
+     "bytes": 4862,
+     "ram": 4862,
+     "crc16": "bdc4"
+    },
+    {
+     "name": ".APRS STORE",
+     "bytes": 3847,
+     "ram": 3847,
+     "crc16": "ad93"
+    },
+    {
+     "name": "APRS BEACON",
+     "bytes": 1564,
+     "ram": 1564,
+     "crc16": "8105"
+    }
+   ],
+   "summary": "Stations, Map, persistent Messages, Send and Beacon Status.",
+   "controls": [
+    "Open APRS \u2192 Stations and use the keypad tabs for List, Map, Messages and Send.",
+    "In Messages, Menu reads the highlighted item; Menu again opens a reply with its station filled in. A Send draft survives APRS screen changes until reboot.",
+    "SENT means a packet was handed to the radio. ACK or REJ appears only after that reply is heard from the recipient. The six most recent messages and their reply state survive power cycles when mailbox storage is available.",
+    "Use APRS Settings in Toolbox to arm the schedule or change the mode, interval, symbol and mute.",
+    "Beacon Status shows the configured APRS VFO and the number of packets submitted to the modem."
+   ],
+   "notes": [
+    "Automatic beacons need a fresh GPS fix and send from the normal channel screen.",
+    "Persistent messages need the matching firmware guard and unclaimed sectors at 0x3FA000\u20130x3FBFFF. The radio reports when storage is unavailable.",
+    "For packet clients, use Bluetooth LE KISS or select USB KISS in Radio Tools. Turn USB KISS off to resume USB programming."
+   ],
+   "retiredModules": [
+    ".APRS BG"
+   ],
+   "file": "aprs.h9mod",
+   "bytes": 39287,
+   "ram": 6668,
+   "crc16": "c4ca",
+   "sha256": "bcc1ea30d07ec235e33715a6ecd5c105b64107ba8f9fb17d672430e7c8a7bbc1"
+  },
+  {
+   "id": "sat_pass",
+   "name": "SAT PASS",
+   "title": "FM Satellite Passes",
+   "description": "Predict the next five FM satellite passes, view a sky plot, and tune for Doppler shift. ISS-TV tracks the SSTV downlink in receive-only mode and defaults to VFO A. Refresh orbital data in Satellite settings.",
+   "version": "0.26-dev",
+   "category": "Radio",
+   "modules": [
+    {
+     "name": "SAT PASS",
+     "bytes": 5504,
+     "ram": 5504,
+     "crc16": "008c"
+    },
+    {
+     "name": ".SAT PLOT",
+     "bytes": 2884,
+     "ram": 2884,
+     "crc16": "18be"
+    },
+    {
+     "name": ".SAT TRACK",
+     "bytes": 4868,
+     "ram": 4868,
+     "crc16": "1ac0"
+    },
+    {
+     "name": ".SAT TRACKER",
+     "bytes": 3720,
+     "ram": 3720,
+     "crc16": "8932"
+    },
+    {
+     "name": ".SAT DATA",
+     "bytes": 544,
+     "ram": 544,
+     "crc16": "58d7"
+    }
+   ],
+   "summary": "Next five FM satellite passes, a sky plot, and live Doppler tuning of VFO A and B.",
+   "controls": [
+    "Open it from the radio's menu (hold Back). It needs GPS time and a position (or a saved fix).",
+    "LIST: Up/Down pick a pass; Menu opens the sky plot; Back exits.",
+    "PLOT: Up/Down step through the passes; Menu goes to TRACK; Back returns to the list.",
+    "TRACK: live azimuth, elevation, range and the Doppler-corrected SEND (uplink) and LISTEN (downlink) frequencies; Up/Down change pass; Back returns to the list.",
+    "TRACK, then Menu: the start screen. Up: sending on/off. Down: swap which VFO listens. 2: squelch open during the pass. 3: only this pass. 4: PF1 = PTT2. Menu: start. 1: test now (acts at once, whatever the time). Back: cancel.",
+    "After you start, the radio goes back to its normal screen and follows the pass (on older firmware it restarts first). The status bar shows AOS (time to rise) or LOS (time left). Hold Back to stop: your VFO frequencies, tones, squelch and PF1 key are put back."
+   ],
+   "notes": [
+    "For ISS-TV, use the downlink announced by ARISS for the event.",
+    "Times use the radio's own time zone setting.",
+    "Check amsat.org/status first: several FM satellites are intermittent or silent.",
+    "You are responsible for transmitting: low power, a suitable antenna, your licence. Try the uplink on a dummy load first.",
+    "Orbital data ages: refresh it in Satellite settings every week or two (needs a connection to CelesTrak).",
+    "If the radio loses power mid-pass, VFO A and B keep the last tracked values until you open the menu (hold Back).",
+    "With Robot 36 installed, press 5 on the ISS-TV Track screen to decode on the radio."
+   ],
+   "config": "satellites",
+   "data": [
+    ".SAT DATA"
+   ],
+   "file": "sat_pass.h9mod",
+   "bytes": 17520,
+   "ram": 5504,
+   "crc16": "008c",
+   "sha256": "a4275c14c781664a1bae651acfa45534af2fe3556b1829f24bdf76262f8f6a8b"
+  },
+  {
+   "id": "gps",
+   "name": "GPS",
+   "title": "GPS Info",
+   "description": "Everything the radio's GPS receiver reports, on four pages: position (latitude and longitude, altitude, speed, course, satellites used, HDOP, Maidenhead grid), a sky plot of every satellite in view, signal-to-noise bars per satellite (GPS, GLONASS, Galileo, BeiDou), and time and sentence counts. Read only.",
+   "version": "0.3-dev",
+   "category": "Radio",
+   "summary": "GPS position, sky plot, signal bars and UTC and local time.",
+   "controls": [
+    "Up: previous page. Menu or Down: next page. Back: exit."
+   ],
+   "notes": [
+    "The INFO page shows UTC and local time (from the radio's Time zone setting) and the last fix saved on the chip."
+   ],
+   "modules": [
+    {
+     "name": "GPS",
+     "bytes": 5692,
+     "ram": 5692,
+     "crc16": "1b88"
+    }
+   ],
+   "file": "gps.h9mod",
+   "bytes": 5692,
+   "ram": 5692,
+   "crc16": "1b88",
+   "sha256": "bacb54b4e965ec77de484e804bf2c138402213d0b1cdbd9e73e25cae0fb6503a"
+  },
+  {
+   "id": "aprs_monitor",
+   "name": "APRS MONITOR",
+   "title": "APRS Monitor (probe)",
+   "description": "First step towards an on-radio APRS client: reads packets and GPS straight from the APRS modem's serial ring and shows the last four stations heard. Receive only.",
+   "version": "0.1-dev",
+   "category": "Experimental",
+   "summary": "Receive-only probe of the APRS modem's packets and GPS.",
+   "controls": [
+    "Back returns to the menu."
+   ],
+   "notes": [],
+   "modules": [
+    {
+     "name": "APRS MONITOR",
+     "bytes": 1500,
+     "ram": 1500,
+     "crc16": "8ab6"
+    }
+   ],
+   "file": "aprs_monitor.h9mod",
+   "bytes": 1500,
+   "ram": 1500,
+   "crc16": "8ab6",
+   "sha256": "a4654d570c8f913307a2a1558cb1d3a219d0cb257bfea43274b92a71ab8a85af"
+  },
+  {
+   "id": "vfo_probe",
+   "name": "VFO PROBE",
+   "title": "VFO Probe (research)",
+   "description": "A read-only research tool. Page 1 shows the radio's tuning fields, page 2 scans RAM for frequency-like values, and page 3 shows the SAT PASS tracker's status (calls, reverts, flags, squelch and PF1 bytes). It writes nothing.",
+   "version": "0.6-dev",
+   "category": "Experimental",
+   "summary": "Research: where the radio keeps its VFO frequencies, and the tracker's status.",
+   "controls": [
+    "Menu: next page. On the scan page, Up/Down scroll. Back exits."
+   ],
+   "notes": [
+    "Set VFO A and B to two different frequencies (for example 145.800 and 435.000) before scanning."
+   ],
+   "modules": [
+    {
+     "name": "VFO PROBE",
+     "bytes": 2036,
+     "ram": 2036,
+     "crc16": "c08f"
+    }
+   ],
+   "file": "vfo_probe.h9mod",
+   "bytes": 2036,
+   "ram": 2036,
+   "crc16": "c08f",
+   "sha256": "aa6a2284f6dd884fe46e1082fd72646f0cd39174884c44126948500cb1e15e0e"
+  },
+  {
+   "id": "about",
+   "name": "ABOUT",
+   "title": "About",
+   "version": "1.2",
+   "category": "Setup",
+   "description": "Show the installed firmware version and build options.",
+   "modules": [
+    {
+     "name": "ABOUT",
+     "bytes": 1003,
+     "ram": 1003,
+     "crc16": "b1c1"
+    }
+   ],
+   "file": "about.h9mod",
+   "bytes": 1003,
+   "ram": 1003,
+   "crc16": "b1c1",
+   "sha256": "048fc6ff765e55886b82edf25f4999638dae679ef6af79a98fb256f943192087"
+  },
+  {
+   "id": "robot_36",
+   "name": "ROBOT 36",
+   "title": "Robot 36",
+   "version": "0.2",
+   "category": "Radio",
+   "description": "Decode received Robot 36 SSTV images on the radio's display.",
+   "controls": [
+    "Tune the FM downlink, open Robot 36 and press Menu to receive.",
+    "For ISS Doppler correction, select ISS-TV in SAT PASS and press 5 on its Track screen.",
+    "Press 2 from the Robot 36 setup screen to view saved images. Back stops reception and saves decoded rows."
+   ],
+   "notes": [
+    "Requires firmware with Robot 36 audio capture support."
+   ],
+   "modules": [
+    {
+     "name": "ROBOT 36",
+     "bytes": 6374,
+     "ram": 6374,
+     "crc16": "3c23"
+    }
+   ],
+   "file": "robot_36.h9mod",
+   "bytes": 6374,
+   "ram": 6374,
+   "crc16": "3c23",
+   "sha256": "f618e0c6bc3c94e59df1bcd73f28e5c0c536cc1e80d8d96e07118db4b1ddc686"
+  }
+ ],
+ "profile": "smartbeacon"
+}

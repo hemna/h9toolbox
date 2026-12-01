@@ -6,7 +6,7 @@ from datetime import datetime
 import logging
 import struct
 
-from ax25 import DISC, DM, POLL, SABM, SABME, UI, Frame, callsign, kiss_frame
+from ax25 import DISC, DM, POLL, SABM, SABME, UI, Frame, callsign
 from ax25_link import Link
 
 LOG = logging.getLogger("h9-kiss-bridge")
@@ -48,15 +48,15 @@ class Client:
 
 
 class Agwpe:
-    def __init__(self, *, send_raw, capacity, raw_in_use, allow_tx):
-        self.send_raw, self.capacity = send_raw, capacity
+    def __init__(self, *, send_raw, fits_raw, raw_in_use, allow_tx):
+        self.send_raw, self.fits_raw = send_raw, fits_raw
         self.raw_in_use, self.allow_tx = raw_in_use, allow_tx
         self.clients = set()
         self.tasks = set()
         self.link = self.owner = None
 
     def fits(self, frame):
-        return len(kiss_frame(frame.encode())) <= self.capacity()
+        return self.fits_raw(frame.encode())
 
     def send(self, frame, valid, completed, failure):
         async def transfer():
