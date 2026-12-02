@@ -12,8 +12,9 @@ import { fetchApp } from '../dist/apps/catalog.mjs';
 
 const root = new URL('../', import.meta.url);
 const previousRobot36Release = '0.1.10-rc.2';
+const productionRelease = '0.1.10-rc.11';
 const featureRelease = '0.1.10-rc.12';
-const featureReleases = ['0.1.10-rc.10', '0.1.10-rc.11', featureRelease];
+const featureReleases = ['0.1.10-rc.10', productionRelease, featureRelease];
 const legacyBandReleases = ['0.1.8', '0.1.9', previousRobot36Release];
 const stagedBandReleases = [...legacyBandReleases, ...featureReleases];
 function numericVersion(version) {
@@ -53,7 +54,7 @@ test('the updater retains the pinned v0.1.5 recovery package', async () => {
   assert.equal(BUILD.packageFile, `h9-toolbox-firmware-v${BUILD.version}.fw`);
 });
 
-test('production keeps v0.1.7 while staging publishes the v0.1.10 release candidate and matching apps', async t => {
+test('production selects RC11 and staging selects RC12 with matching firmware and app catalogs', async t => {
   const workflow = await readFile(new URL('.github/workflows/pages.yml', root), 'utf8');
   assert.match(workflow, /run: bash scripts\/build-site\.sh/);
   const site = await mkdtemp(join(tmpdir(), 'h9-pages-'));
@@ -69,14 +70,17 @@ test('production keeps v0.1.7 while staging publishes the v0.1.10 release candid
   await promisify(execFile)('bash', ['scripts/build-site.sh'], { cwd: site });
   const updater = await readFile(join(site, 'dist/firmware-update/index.html'), 'utf8');
   assert.match(updater, /id="optBuild" data-release-firmware data-next-firmware/);
-  assert.match(updater, /Load H9 Toolbox v0\.1\.7/);
+  assert.ok(updater.includes(`Load H9 Toolbox v${productionRelease}`));
+  assert.ok(updater.includes(`data-33cm-firmware="${productionRelease}"`));
+  assert.ok(updater.includes(`data-feature-release="${productionRelease}"`));
+  assert.ok(updater.includes(`update APRS in <a href="../apps/?catalog=${productionRelease}">App Manager</a>`));
   assert.doesNotMatch(updater, /data-legacy-dev-firmware|Load H9 Toolbox v0\.1\.5/);
   assert.match(updater, /href="\.\/h9-desktop-backup\.zip"/);
   assert.match(updater, /<input id="exactBackup" type="checkbox" disabled>/);
   assert.match(updater, /<input type="checkbox" id="includeModem" checked>/);
   assert.match(updater, /id="flashMap"/);
-  assert.doesNotMatch(updater, /data-33cm-firmware|data-feature-release/);
   assert.doesNotMatch(updater, /id="skipBackup"/);
+  await assert.rejects(stat(join(site, 'dist/aprs-update/index.html')), { code: 'ENOENT' });
   const zip = join(site, 'dist/firmware-update/h9-desktop-backup.zip');
   await promisify(execFile)('python3', ['-m', 'zipfile', '-e', zip, site]);
   const { stdout } = await promisify(execFile)('python3', [
@@ -85,7 +89,11 @@ test('production keeps v0.1.7 while staging publishes the v0.1.10 release candid
   assert.match(stdout, /--device.*--output/s);
   const apps = await readFile(join(site, 'dist/apps/index.html'), 'utf8');
   assert.match(apps, /id="catalog" data-release-catalog data-next-catalog/);
-  assert.doesNotMatch(apps, /data-legacy-dev-catalog|data-33cm-catalog/);
+  assert.ok(apps.includes(`data-33cm-catalog="${productionRelease}"`));
+  assert.doesNotMatch(apps, /data-legacy-dev-catalog/);
+  const firmware = await readFile(join(site, 'dist/firmware/index.html'), 'utf8');
+  assert.ok(firmware.includes(`V${productionRelease}`));
+  assert.match(firmware, /href="\/apps\/"/);
   const catalog = JSON.parse(await readFile(join(site, 'dist/apps/catalog/rc5/catalog.json'), 'utf8'));
   assert.ok(catalog.apps.some(app => app.id === 'aprs'));
   for (const file of ['h9-toolbox-firmware-v0.1.6-rc.4.fw', 'h9-toolbox-v0.1.6-rc.4-far.bin',
@@ -164,38 +172,42 @@ test('production keeps v0.1.7 while staging publishes the v0.1.10 release candid
       }
     }
   }
-  await verifyBuilds(availableCombinedBuilds(false));
-  for (const version of stagedBandReleases) {
-    await assert.rejects(stat(join(site, 'dist/apps/catalog', version)), { code: 'ENOENT' });
-    for (const suffix of ['', '-no-modem']) {
-      await assert.rejects(stat(join(site, 'dist/firmware-update/dev', `h9-toolbox-firmware-v${version}${suffix}.fw`)), { code: 'ENOENT' });
-      await assert.rejects(stat(join(site, 'dist/firmware-update/dev', `h9-toolbox-v${version}${suffix}-far.bin`)), { code: 'ENOENT' });
-    }
-  }
+  await verifyBuilds(availableCombinedBuilds(true, productionRelease));
+  await assert.rejects(stat(join(site, 'dist/apps/catalog', featureRelease)), { code: 'ENOENT' });
+  assert.ok((await readFile(join(site, 'dist/index.html'), 'utf8')).includes(`In v${productionRelease},`));
+  // Both deployments start from the checked-in templates.
+  await rm(join(site, 'dist'), { recursive: true });
+  await cp(new URL('dist/', root), join(site, 'dist'), { recursive: true });
   await promisify(execFile)('bash', ['scripts/build-dev-site.sh'], {
     cwd: site, env: { ...process.env, CF_PAGES_COMMIT_SHA: 'test' },
   });
   const stagedUpdater = await readFile(join(site, 'dist/firmware-update/index.html'), 'utf8');
+  assert.ok(stagedUpdater.includes('data-legacy-dev-firmware'));
   assert.ok(stagedUpdater.includes(`data-33cm-firmware="${featureRelease}"`));
   assert.ok(stagedUpdater.includes(`data-feature-release="${featureRelease}"`));
   assert.ok(stagedUpdater.includes(`Load H9 Toolbox v${featureRelease}`));
   assert.ok(stagedUpdater.includes(`update About, Brick Breaker, GPS Info and APRS in <a href="../apps/?catalog=${featureRelease}">App Manager</a>`));
   const stagedApps = await readFile(join(site, 'dist/apps/index.html'), 'utf8');
+  assert.ok(stagedApps.includes('data-legacy-dev-catalog'));
   assert.ok(stagedApps.includes(`data-33cm-catalog="${featureRelease}"`));
   const stagedFirmware = await readFile(join(site, 'dist/firmware/index.html'), 'utf8');
   assert.ok(stagedFirmware.includes(`V${featureRelease}`));
   assert.match(stagedFirmware, /href="\/apps\/"/);
-  const stagedBuilds = availableCombinedBuilds(true, featureRelease)
+  assert.ok((await readFile(join(site, 'dist/index.html'), 'utf8')).includes(`In v${featureRelease},`));
+  assert.ok((await stat(join(site, 'dist/aprs-update/index.html'))).size > 0);
+  const publishedBuilds = availableCombinedBuilds(true, featureRelease);
+  const versionedBuilds = publishedBuilds
     .filter(build => stagedBandReleases.includes(build.version));
-  assert.deepEqual(stagedBuilds.map(build => build.id).sort(),
+  assert.deepEqual(versionedBuilds.map(build => build.id).sort(),
     [...legacyBandReleases.flatMap(version => [version, `${version}-no-modem`]),
       ...featureReleases.flatMap(version => ['', '-no-33cm', '-no-quick', '-no-quick-no-33cm'].flatMap(suffix =>
         [`${version}${suffix}`, `${version}${suffix}-no-modem`]))].sort());
-  await verifyBuilds(stagedBuilds);
+  await verifyBuilds(publishedBuilds);
   await promisify(execFile)('python3', ['-m', 'zipfile', '-e',
     join(site, 'dist/firmware-update/h9-kiss-bridge.zip'), site]);
   assert.deepEqual(await readFile(join(site, 'H9-KISS-Bridge/bridge.py')),
     await readFile(join(site, 'firmware-research/kiss-tnc/host/bridge.py')));
+
 });
 
 test('RC11 App Manager offers each contributed app and checks the radio capacity', async () => {
