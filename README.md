@@ -84,7 +84,7 @@ GitHub Pages builds `main` with `scripts/build-site.sh` for
 [h9toolbox.com](https://h9toolbox.com/). Cloudflare Pages builds `dev` with
 `scripts/build-dev-site.sh` for [dev.h9toolbox.com](https://dev.h9toolbox.com/)
 and records that commit at [`/dev-build.txt`](https://dev.h9toolbox.com/dev-build.txt).
-Both build configurations target H9 Toolbox Firmware v0.1.10-rc.11.
+The staging build targets H9 Toolbox Firmware v0.1.10-rc.12 and retains the RC11 installer and app catalog.
 The `dev` branch stages changes before promotion to `main`, including app
 catalog updates that can ship independently from the firmware version.
 [Release and catalog compatibility](wiki/reference/Firmware-Compatibility.md)

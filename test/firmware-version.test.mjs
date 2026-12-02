@@ -12,8 +12,8 @@ import { fetchApp } from '../dist/apps/catalog.mjs';
 
 const root = new URL('../', import.meta.url);
 const previousRobot36Release = '0.1.10-rc.2';
-const featureRelease = '0.1.10-rc.11';
-const featureReleases = ['0.1.10-rc.10', featureRelease];
+const featureRelease = '0.1.10-rc.12';
+const featureReleases = ['0.1.10-rc.10', '0.1.10-rc.11', featureRelease];
 const legacyBandReleases = ['0.1.8', '0.1.9', previousRobot36Release];
 const stagedBandReleases = [...legacyBandReleases, ...featureReleases];
 function numericVersion(version) {
@@ -125,10 +125,10 @@ test('production keeps v0.1.7 while staging publishes the v0.1.10 release candid
 
         const noModem = build.id.endsWith('-no-modem');
         const variant = build.id.slice(build.version.length);
-        assert.equal(decodeApplicationBytes(image, 0x818f0, 4).toString('hex') === '7f04e292',
-          variant.includes('-no-quick'), build.id);
-        assert.equal(decodeApplicationBytes(image, 0x56616, 6).toString('hex') === 'c5fff0c00000',
-          variant.includes('-no-33cm'), build.id);
+        const noBand = variant.includes('-no-33cm');
+        const dispatch = variant.includes('-no-quick') ? '7f04e292' : (noBand ? 'c1eaaf30' : 'c1eab130');
+        assert.equal(decodeApplicationBytes(image, 0x818f0, 4).toString('hex'), dispatch, build.id);
+        assert.equal(decodeApplicationBytes(image, 0x56616, 4).toString('hex'), noBand ? 'c5fff0c0' : 'c1ea2e8c', build.id);
         assert.equal(decodeApplicationBytes(image, 0x8847e, 4).toString('hex'), noModem ? 'bfea688d' : 'beea56fe', build.id);
         assert.equal(decodeApplicationBytes(image, 0x88488, 4).toString('hex'), noModem ? 'bfea398e' : 'beea9efe', build.id);
       }
@@ -148,7 +148,14 @@ test('production keeps v0.1.7 while staging publishes the v0.1.10 release candid
       for (const item of [matching.menu, ...matching.apps])
         assert.equal(await sha256(await readFile(join(site, 'dist/apps/catalog', catalogDir, item.file))), item.sha256);
       const about = matching.apps.find(app => app.id === 'about');
-      assert.equal(about.version, hasFeatureOptions ? '1.2' : '1.1');
+      const appUpdate = ['0.1.10-rc.11', featureRelease].includes(build.version);
+      assert.equal(about.version, appUpdate ? '1.3' : hasFeatureOptions ? '1.2' : '1.1');
+      if (appUpdate) {
+        const brick = matching.apps.find(app => app.id === 'brick_breaker');
+        assert.equal(brick.version, '1.1-dev');
+        assert.match(brick.controls.join(' '), /Back exits/);
+        assert.equal(matching.apps.find(app => app.id === 'gps').version, '0.4-dev');
+      }
       assert.equal(await sha256(await readFile(join(site, 'dist/apps/catalog', catalogDir, about.file))), about.sha256);
       if (hasFeatureOptions) {
         assert.equal(robot36.version, '0.2');
@@ -172,7 +179,7 @@ test('production keeps v0.1.7 while staging publishes the v0.1.10 release candid
   assert.ok(stagedUpdater.includes(`data-33cm-firmware="${featureRelease}"`));
   assert.ok(stagedUpdater.includes(`data-feature-release="${featureRelease}"`));
   assert.ok(stagedUpdater.includes(`Load H9 Toolbox v${featureRelease}`));
-  assert.ok(stagedUpdater.includes(`update APRS in <a href="../apps/?catalog=${featureRelease}">App Manager</a>`));
+  assert.ok(stagedUpdater.includes(`update About, Brick Breaker, GPS Info and APRS in <a href="../apps/?catalog=${featureRelease}">App Manager</a>`));
   const stagedApps = await readFile(join(site, 'dist/apps/index.html'), 'utf8');
   assert.ok(stagedApps.includes(`data-33cm-catalog="${featureRelease}"`));
   const stagedFirmware = await readFile(join(site, 'dist/firmware/index.html'), 'utf8');
@@ -226,6 +233,8 @@ test('RC11 App Manager offers each contributed app and checks the radio capacity
     [catalog.menu, ...catalog.apps].map(async app => [app.id, await fetchApp(catalog, app, fetcher)])
   ));
   const modules = [...downloads.values()].flat();
+  const [gps] = downloads.get('gps');
+  assert.ok(gps.bss > 0 && gps.body.length + gps.bss <= 0x2B818 - 0x29F00);
   const starter = [catalog.menu, ...catalog.apps.filter(app => !expansion.includes(app.id))]
     .flatMap(app => downloads.get(app.id));
   assert.ok(buildBundle(starter).length <= CHIP_SLOT);

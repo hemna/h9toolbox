@@ -22,6 +22,7 @@ APRS = "modules/aprs"
 COMMON = "modules/common"
 BEACON = [f"{APRS}/beacon_core.c", f"{APRS}/third_party/smartbeacon/smartbeacon.c"]
 EXTRA = {
+    "test_about.c": [f'-DABOUT_RELEASE="{(ROOT / "VERSION").read_text().strip()}"'],
     "test_tracker.c": ["-ffunction-sections", "-Wl,--gc-sections", "modules/satpass/orbit.c", "modules/tracker/trk_deg.c"],
     "test_aprs_lookup.c": ["-ffunction-sections", "-Wl,--gc-sections"],
     "test_radio_reply.c": ["-ffunction-sections", "-Wl,--gc-sections"],

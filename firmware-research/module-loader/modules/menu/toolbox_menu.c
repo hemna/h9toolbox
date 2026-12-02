@@ -11,6 +11,7 @@
 #include "../../menu-replacement/radio_actions.h"
 #include "../../menu-replacement/radio_system.h"
 #include "../../menu-replacement/radio_aprs.h"
+#include "gnss_units.h"
 #endif
 #ifdef H9_WITHOUT_33CM
 #include "../../menu-replacement/radio_33cm.h"
@@ -886,7 +887,10 @@ unsigned toolbox_menu(const struct h9_api *loader, unsigned count)
                         else {
                             int result = radio_save(&radio_stock_storage, &state.radio_draft);
                             if (!result) {
-                                state.radio_changed |= state.radio_draft.setting->offset < 0x6000;
+                                unsigned offset = state.radio_draft.setting->offset;
+                                if (state.radio_draft.wrote && offset < 0x6000 &&
+                                    !(offset == GNSS_SPEED_OFFSET && radio_value(&state.radio_draft) == GNSS_MPH))
+                                    state.radio_changed = 1;
                                 if (previewing_color(&state))
                                     state.accent = menu_color(radio_value(&state.radio_draft));
                                 state.editing = 0;
@@ -916,7 +920,7 @@ unsigned toolbox_menu(const struct h9_api *loader, unsigned count)
                 } else if (key == H9_KEY_BACK) {
 #ifdef H9_RADIO_SETTINGS
                     if (state.page != MENU_HOME) menu_parent(list, &state, &view);
-                    else if (apply_radio(loader, &state)) return 0;
+                    else if (apply_radio(loader, &state)) { gfx_wait_release(); return 0; }
 #else
                     return 0;
 #endif

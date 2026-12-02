@@ -58,8 +58,9 @@ unsigned module_main(const struct h9_api *api, unsigned self);   /* modules/comm
 ```
 
 - Linked for `0x29F00`. The build rejects initialized globals and normally
-  rejects BSS. The contributed games declare their aligned BSS tail in the
-  bundle so the loader clears it before entry. Stack is my_app's task stack.
+  rejects BSS. The contributed games and the shared-helper GPS Info app declare
+  their BSS in the bundle so the loader clears it before entry. Stack is
+  my_app's task stack.
 - `api->read(dst, chip_address, length)` is the stock NOR read
   `0x01E4FF22`; `api->bundle` is the bundle's chip address.
 - `modules/common/h9lib.s` gives C the LCD window/write, key scan, delay,
@@ -68,7 +69,7 @@ unsigned module_main(const struct h9_api *api, unsigned self);   /* modules/comm
   stub drops its frame, exactly as Brick Breaker did. app_core, Bluetooth and
   the other tasks keep running.
 - The menu returns the module index to run, or 0 for RADIO. Brick Breaker
-  never returns (power-cycle or choose nothing; same as before).
+  v1.1-dev returns to the menu on Back.
 
 ## Build
 

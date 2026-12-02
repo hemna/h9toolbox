@@ -39,30 +39,27 @@
    "id": "brick_breaker",
    "name": "BRICK BREAKER",
    "title": "Brick Breaker",
-   "description": "A small game that runs from the app menu. Break 30 bricks with a bouncing ball; power-cycle the radio to leave it.",
-   "version": "1.0-dev",
+   "description": "Clear 30 bricks with a bouncing ball. Press Back to return to Toolbox.",
+   "version": "1.1-dev",
    "category": "Games",
    "summary": "Break 30 bricks with a bouncing ball.",
    "controls": [
-    "Menu moves the paddle left, Back moves it right.",
-    "Up restarts after GAME OVER."
-   ],
-   "notes": [
-    "There is no exit key: power-cycle the radio to leave."
+    "4 moves the paddle left, 6 moves it right. Menu also moves left.",
+    "Up restarts after GAME OVER. Back exits during play or after GAME OVER."
    ],
    "modules": [
     {
      "name": "BRICK BREAKER",
-     "bytes": 1628,
-     "ram": 1628,
-     "crc16": "dc65"
+     "bytes": 1504,
+     "ram": 1504,
+     "crc16": "f723"
     }
    ],
    "file": "brick_breaker.h9mod",
-   "bytes": 1628,
-   "ram": 1628,
-   "crc16": "dc65",
-   "sha256": "8fa700d7ec49b3a2b01370c0bd13ff3a8b8b35c210689d7a7dac867ec721a9a8"
+   "bytes": 1504,
+   "ram": 1504,
+   "crc16": "f723",
+   "sha256": "8625767f6373f7fe54abd5f6672d21902924c4a5e5d97754be5b5d42768530b5"
   },
   {
    "id": "maze_chase",
@@ -622,28 +619,29 @@
    "name": "GPS",
    "title": "GPS Info",
    "description": "Everything the radio's GPS receiver reports, on four pages: position (latitude and longitude, altitude, speed, course, satellites used, HDOP, Maidenhead grid), a sky plot of every satellite in view, signal-to-noise bars per satellite (GPS, GLONASS, Galileo, BeiDou), and time and sentence counts. Read only.",
-   "version": "0.3-dev",
+   "version": "0.4-dev",
    "category": "Radio",
    "summary": "GPS position, sky plot, signal bars and UTC and local time.",
    "controls": [
     "Up: previous page. Menu or Down: next page. Back: exit."
    ],
    "notes": [
+    "The Position page uses the GNSS Speed unit setting. Firmware v0.1.10-rc.12 adds MPH to the selector.",
     "The INFO page shows UTC and local time (from the radio's Time zone setting) and the last fix saved on the chip."
    ],
    "modules": [
     {
      "name": "GPS",
-     "bytes": 5692,
-     "ram": 5692,
-     "crc16": "1b88"
+     "bytes": 5776,
+     "ram": 6256,
+     "crc16": "391f"
     }
    ],
    "file": "gps.h9mod",
-   "bytes": 5692,
-   "ram": 5692,
-   "crc16": "1b88",
-   "sha256": "bacb54b4e965ec77de484e804bf2c138402213d0b1cdbd9e73e25cae0fb6503a"
+   "bytes": 5776,
+   "ram": 6256,
+   "crc16": "391f",
+   "sha256": "e4d3eb6aa92b9bc520175f915b2f20ea6df5da6ca2447f369227c73f406b1898"
   },
   {
    "id": "tracker",
@@ -965,22 +963,22 @@
    "id": "about",
    "name": "ABOUT",
    "title": "About",
-   "version": "1.2",
+   "version": "1.3",
    "category": "Setup",
    "description": "Show the installed firmware version and build options.",
    "modules": [
     {
      "name": "ABOUT",
-     "bytes": 1003,
-     "ram": 1003,
-     "crc16": "b1c1"
+     "bytes": 1079,
+     "ram": 1079,
+     "crc16": "141f"
     }
    ],
    "file": "about.h9mod",
-   "bytes": 1003,
-   "ram": 1003,
-   "crc16": "b1c1",
-   "sha256": "048fc6ff765e55886b82edf25f4999638dae679ef6af79a98fb256f943192087"
+   "bytes": 1079,
+   "ram": 1079,
+   "crc16": "141f",
+   "sha256": "70cdd7e6cdd67bad7676101c195f7b865df53a5af143c782922659d193d2f430"
   },
   {
    "id": "robot_36",

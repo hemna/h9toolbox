@@ -3,6 +3,9 @@ import {writeFileSync} from 'node:fs';
 import {SETTINGS} from '../../../dist/settings.mjs';
 
 const settings = SETTINGS.filter(s => s.section !== 'SMS & Morse' && !['pttLink','timedBeacon'].includes(s.id));
+// The on-radio editor stores MPH outside the three-value factory codeplug field.
+const speed = settings.findIndex(s => s.id === 'speedUnit');
+settings[speed] = {...settings[speed], options: [...settings[speed].options, [3, 'MPH']]};
 // Additional native rows, pinned by the v1.0.38 setter/loader traces. Offsets
 // here retain the programmer header convention used by SETTINGS above.
 settings.push(
@@ -18,10 +21,10 @@ settings.push(
     offset:0x1838+i*16,type:'dtmf-terminated',length:16})),
   ...[['botCode','PTT ID start code',0x18c8],['eotCode','PTT ID end code',0x18d8]].map(([id,label,offset])=>
     ({id,label,offset,section:'DTMF',type:'dtmf-length',length:16})),
-  {id:'fixedLongitude',label:'Fixed longitude',section:'GNSS',offset:0x3074,type:'degrees',min:0,max:180000000},
-  {id:'longitudeSide',label:'Longitude direction',section:'GNSS',offset:0x3078,type:'select',options:[[69,'East'],[87,'West']]},
   {id:'fixedLatitude',label:'Fixed latitude',section:'GNSS',offset:0x3079,type:'degrees',min:0,max:90000000},
   {id:'latitudeSide',label:'Latitude direction',section:'GNSS',offset:0x307d,type:'select',options:[[78,'North'],[83,'South']]},
+  {id:'fixedLongitude',label:'Fixed longitude',section:'GNSS',offset:0x3074,type:'degrees',min:0,max:180000000},
+  {id:'longitudeSide',label:'Longitude direction',section:'GNSS',offset:0x3078,type:'select',options:[[69,'East'],[87,'West']]},
   {id:'fixedAltitude',label:'Fixed altitude (m)',section:'GNSS',offset:0x307e,type:'altitude',min:-1000,max:2147},
   {id:'calUhf',label:'UHF calibration (Hz)',section:'Radio',offset:0x52e4+8,type:'i16le',min:-32768,max:32767},
   {id:'calVhf',label:'VHF calibration (Hz)',section:'Radio',offset:0x52e6+8,type:'i16le',min:-32768,max:32767},

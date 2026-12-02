@@ -21,16 +21,13 @@
       "id": "brick_breaker",
       "name": "BRICK BREAKER",
       "title": "Brick Breaker",
-      "description": "A small game that runs from the app menu. Break 30 bricks with a bouncing ball; power-cycle the radio to leave it.",
-      "version": "1.0",
+      "description": "Clear 30 bricks with a bouncing ball. Press Back to return to Toolbox.",
+      "version": "1.1",
       "category": "Games",
       "summary": "Break 30 bricks with a bouncing ball.",
       "controls": [
-        "Menu moves the paddle left, Back moves it right.",
-        "Up restarts after GAME OVER."
-      ],
-      "notes": [
-        "There is no exit key: power-cycle the radio to leave."
+        "4 moves the paddle left, 6 moves it right. Menu also moves left.",
+        "Up restarts after GAME OVER. Back exits during play or after GAME OVER."
       ]
     },
     {
@@ -413,13 +410,14 @@
       "name": "GPS",
       "title": "GPS Info",
       "description": "Everything the radio's GPS receiver reports, on four pages: position (latitude and longitude, altitude, speed, course, satellites used, HDOP, Maidenhead grid), a sky plot of every satellite in view, signal-to-noise bars per satellite (GPS, GLONASS, Galileo, BeiDou), and time and sentence counts. Read only.",
-      "version": "0.3",
+      "version": "0.4",
       "category": "Radio",
       "summary": "GPS position, sky plot, signal bars and UTC and local time.",
       "controls": [
         "Up: previous page. Menu or Down: next page. Back: exit."
       ],
       "notes": [
+        "The Position page uses the GNSS Speed unit setting. Firmware v0.1.10-rc.12 adds MPH to the selector.",
         "The INFO page shows UTC and local time (from the radio's Time zone setting) and the last fix saved on the chip."
       ],
       "screenshots": [

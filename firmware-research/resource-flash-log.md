@@ -6593,3 +6593,52 @@ result yet.**
   image matched the published pair byte for byte. The updated app catalog's
   SHA-256 is `35739d13ac75d69a8001832dfc5baaacf90f3923ddb863348959bfeeeaee82fb`.
   These checks ran on the host. Physical radio and two-radio RF tests are pending.
+
+## 2026-12-01 — RC11 beta reports and RC12 local candidate
+
+- A tester installed Full, updated apps and saw the correct RC11 version with
+  five UNKNOWN rows. The RC11 catalog shipped About 1.2, whose selectable
+  feature decoder recognized RC10 only. About 1.3 recognizes RC10–RC12.
+  Decoded main images distinguish the two Quick Change targets, the stock
+  dispatcher, the 33 cm range check and both modem-updater call sites. Channel
+  Edit and Faster Scroll are included on all eight profiles for each candidate.
+  The default-version host test also requires Full to identify all five rows
+  whenever the firmware VERSION changes.
+- The tester reported a white LCD twice on exiting GNSS. The particular GNSS
+  screen and whether a value was saved were unavailable. The saved-fix record
+  contains signed microdegrees. GPS Info passed those values directly to a
+  three-decimal formatter, shifting displayed coordinates by a factor of 1,000.
+  Its diagnostics could also format more characters than a local row held.
+  GPS Info 0.4-dev converts saved fixes to thousandths for display, sizes the
+  formatting buffer for the numeric fields and clips at the 26-cell boundary.
+  The shared-helper app moves 480 bytes of GNSS state into loader-cleared BSS.
+  Its 5,776-byte body plus state ends at 0x2B770, below the 0x2B818 boundary.
+  The self-contained classic GPS build retains the dual km/h/MPH readout
+  and fits in 6,689 of its available 6,704 bytes.
+- GPS Info and the Toolbox root consume Back through release. Host keypad runs
+  cover all four GPS pages and repeated exits from Radio Settings → GNSS
+  after viewing, canceling and saving. A no-op inline save previously
+  scheduled the full native settings reload. Verified writes now drive that
+  decision. Selecting the Toolbox-only MPH preference skips that reload.
+  These findings do not identify the cause of the two physical white screens.
+- The factory speed field has three defined values. GPS Info reads the
+  three native units or the signed MPH preference in VM record 247. The
+  distance field already includes statute miles at value 2. The GNSS settings
+  editor shows latitude and its direction before longitude and its direction,
+  using the original codeplug offsets.
+- Brick Breaker 1.1-dev uses Back to leave both play and Game Over, and 4/6
+  for the paddle. The loader entry preserves the caller's registers and
+  returns through its existing stack frame. The original standalone image
+  still passes its byte-for-byte build check.
+- After a separate Full update the tester reported NORMAL and silent receive.
+  Receive returned after selecting Normal again in the power-on selector.
+  The RX LED, Monitor audio and the effect of a plain restart were unreported.
+  Installer presets select features. Radio Information reads the live band
+  byte at 0x12B9C and used to label every value other than 1 or 2 as NORMAL.
+  RC12 shows UNKNOWN for values outside 0–2. The receive failure remains open.
+- The eight RC12 firmware pairs have pinned package, decoded main and far
+  hashes in `releases/0.1.10-rc.12/builds.json` under the module loader.
+  Both catalogs carry About 1.3, Brick Breaker 1.1-dev and GPS Info 0.4-dev.
+  RC11 retained its shipped main/far files. The RC11 and RC12 app catalog
+  SHA-256 values are `5a189bfff5e60112672d532f1c3447a50d64314e3698927e72c6fa8b72569ad0`
+  and `4cdb1bf329a366bd06afede6bf5b0a8113e3443c03e20ae1d044819a0c1246b3`.

@@ -25,7 +25,7 @@ Start with the operation that failed and keep the exact error text. The USB firm
 - **H9 Toolbox app service unavailable** or **No resource service at status slot**. App Manager expected a Toolbox status signature and did not receive it. A reply starting with `ff ff ff ff` does not identify the running firmware. Stock lacks this service. On a radio known to run Toolbox, power-cycle it, start on the normal channel screen, and reconnect using the App Manager linked from its installer. For USB-C, turn off USB KISS and close any packet client using the port. Try Bluetooth programming if USB serial still fails. Install Toolbox if you have confirmed the radio runs stock and want to add Toolbox apps.
 - **Resource flash is still starting.** Wait until the radio finishes booting. Power-cycle and reconnect if the service stays unready.
 - **An app is missing or its old controls still show.** Check the matching catalog in App Manager. Choose **Add** or **Update**, then **Write to radio**, and wait for verification. Look in the app's menu group. If a write stopped, reconnect and retry the staged bundle in the same tab.
-- **About shows UNKNOWN.** Read the **FIRMWARE** row separately. The About v1.2 app can display the RC11 firmware marker while showing **UNKNOWN** for its build-option rows. The option checks cover particular releases. Refer to your installer selection to confirm which options you chose.
+- **About shows RC11 and five UNKNOWN rows.** In the matching App Manager catalog, update **About** to v1.3, choose **Write to radio**, and reopen **Setup → About**.
 
 [App Manager](App-Manager.md) · [Boot Logo](Boot-Logo.md) · [About](../apps/about.md) · [Resource status checks](../../dist/boot-logo/resource.mjs)
 

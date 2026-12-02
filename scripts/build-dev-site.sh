@@ -3,9 +3,9 @@ set -euo pipefail
 
 bash scripts/build-site.sh
 
-stage_release=0.1.10-rc.11
+stage_release=0.1.10-rc.12
 # Stage the current build and retain the previous releases for recovery.
-for version in 0.1.8 0.1.9 0.1.10-rc.2 0.1.10-rc.10 "$stage_release"; do
+for version in 0.1.8 0.1.9 0.1.10-rc.2 0.1.10-rc.10 0.1.10-rc.11 "$stage_release"; do
   band_release=firmware-research/module-loader/releases/"$version"
   (cd "$band_release" && sha256sum -c SHA256SUMS)
   cp "$band_release"/h9-toolbox-{firmware-v"$version"*.fw,v"$version"*-far.bin} dist/firmware-update/dev/
@@ -25,7 +25,7 @@ cp "$dev_release"/{SHA256SUMS,h9-toolbox-aprs-scheduler.bin,h9-toolbox-aprs-stag
 rm -f dist/firmware-update/smartbeacon/index.html
 sed -e "s|data-next-firmware>|data-next-firmware data-legacy-dev-firmware data-33cm-firmware=\"$stage_release\" data-feature-release=\"$stage_release\">|" \
   -e "s|v0\.1\.7|v$stage_release|g" \
-  -e "s|<!-- dev-before-install -->|<p class=\"fine\">If you have an armed APRS schedule, disarm it on the radio before entering update mode. An armed schedule can resume on restart.</p><p class=\"fine\">After installing v$stage_release, update APRS in <a href=\"../apps/?catalog=$stage_release\">App Manager</a>. You can also add Robot 36 and update SAT PASS for the ISS-TV shortcut.</p>|" \
+  -e "s|<!-- dev-before-install -->|<p class=\"fine\">If you have an armed APRS schedule, disarm it on the radio before entering update mode. An armed schedule can resume on restart.</p><p class=\"fine\">After installing v$stage_release, update About, Brick Breaker, GPS Info and APRS in <a href=\"../apps/?catalog=$stage_release\">App Manager</a>. You can also add Robot 36 and update SAT PASS for the ISS-TV shortcut.</p>|" \
   -e 's|H9 Toolbox Firmware also stages the optional APRS modem update if space is available.|The updater verifies the APRS scheduler and stages the optional modem update when space is available.|' \
   dist/firmware-update/index.html > dist/firmware-update/index.html.tmp
 mv dist/firmware-update/index.html.tmp dist/firmware-update/index.html

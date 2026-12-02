@@ -2,6 +2,7 @@
 #include "radio_bluetooth.h"
 #include "radio_33cm.h"
 #include "radio_rx_options.h"
+#include "gnss_units.h"
 
 /* The main-image TX hooks use the cached VM setting. */
 #define BAND_STATE (*(volatile uint32_t *)RADIO_33CM_STATE)
@@ -65,8 +66,34 @@ static int write_rx_option(unsigned which, unsigned value)
     return RADIO_OK;
 }
 
+/* Only the three factory units go in the codeplug. Keep MPH in a Toolbox
+ * VM record. Leaving MPH commits the native value before clearing the override. */
+static int write_speed(uint8_t value)
+{
+    if (value > GNSS_MPH) return RADIO_INVALID;
+    uint32_t record = 0;
+    int size = radio_vm_read(GNSS_SPEED_VM_KEY, &record, sizeof record);
+    int owned = size == sizeof record && (record == GNSS_SPEED_NATIVE || record == GNSS_SPEED_MPH);
+    if (size < 0 && size != -252) return RADIO_IO_ERROR;
+    if (value != GNSS_MPH) {
+        uint8_t stored;
+        if (radio_partition_read(4, GNSS_SPEED_OFFSET, &stored, 1)) return RADIO_IO_ERROR;
+        if (stored != value && (radio_partition_write(4, GNSS_SPEED_OFFSET, &value, 1) ||
+            radio_partition_read(4, GNSS_SPEED_OFFSET, &stored, 1) || stored != value))
+            return RADIO_IO_ERROR;
+        if (!owned || record != GNSS_SPEED_MPH) return RADIO_OK;
+    } else if (size != -252 && !owned) return RADIO_IO_ERROR;
+    uint32_t wanted = value == GNSS_MPH ? GNSS_SPEED_MPH : GNSS_SPEED_NATIVE;
+    if (record == wanted && owned) return RADIO_OK;
+    return radio_vm_write(GNSS_SPEED_VM_KEY, &wanted, sizeof wanted) == sizeof wanted &&
+           radio_vm_read(GNSS_SPEED_VM_KEY, &record, sizeof record) == sizeof record &&
+           record == wanted ? RADIO_OK : RADIO_IO_ERROR;
+}
+
 static int read_setting(unsigned offset, void *dst, unsigned length)
 {
+    if (offset == GNSS_SPEED_OFFSET)
+        return length == 1 ? gnss_read_speed(dst) : RADIO_INVALID;
     if (offset == RADIO_33CM_SETTING) {
         if (length != 1) return RADIO_INVALID;
 #ifdef H9_WITHOUT_33CM
@@ -88,6 +115,8 @@ static int read_setting(unsigned offset, void *dst, unsigned length)
 }
 static int write_setting(unsigned offset, const void *src, unsigned length)
 {
+    if (offset == GNSS_SPEED_OFFSET)
+        return length == 1 ? write_speed(*(const uint8_t *)src) : RADIO_INVALID;
     if (offset == RADIO_33CM_SETTING) {
 #ifdef H9_WITHOUT_33CM
         return RADIO_INVALID;

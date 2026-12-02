@@ -162,6 +162,7 @@ int radio_save(const struct radio_storage *storage, struct radio_edit *edit)
 {
     const struct radio_setting *s = edit->setting;
     uint8_t now[RADIO_MAX_VALUE], check[RADIO_MAX_VALUE];
+    edit->wrote = 0;
     if (s->kind == RADIO_CHANNEL_FREQUENCY) edit->channel_33cm = radio_33cm_enabled(storage);
     if (!radio_is_text(s) && !valid_number(edit, radio_value(edit))) return RADIO_INVALID;
     if (s->check_rx_offset && radio_value(edit)) {
@@ -207,6 +208,7 @@ int radio_save(const struct radio_storage *storage, struct radio_edit *edit)
         if (storage->write(s->offset, now, s->length)) return RADIO_IO_ERROR;
         if (storage->read(s->offset, check, s->length)) return RADIO_IO_ERROR;
         for (unsigned i = 0; i < s->length; ++i) if (check[i] != now[i]) return RADIO_VERIFY_ERROR;
+        edit->wrote = 1;
     }
     copy(edit->original, now, s->length);
     if (s->kind < RADIO_DTMF_FIXED) copy(edit->value, now, s->length);

@@ -385,6 +385,37 @@ static void test_unified(const struct menu_list *list)
     assert((radio_image[0x30f0] | radio_image[0x30f1] << 8) == 720);
     fail_save = 0;
 
+    unsigned speed_index = radio_setting_by_id("speedUnit") - radio_settings;
+    unsigned speed_position = position_of(list, speed_index, 0);
+    unsigned old_writes = radio_writes, old_applies = applies;
+    const struct press leave_gnss[] = {
+        {16,H9_KEY_BACK}, {46,H9_KEY_BACK}, {76,H9_KEY_BACK,70}, {0,0}
+    };
+    const struct press save_gnss[] = {
+        {16,H9_KEY_MENU}, {46,H9_KEY_MENU}, {76,H9_KEY_BACK}, {106,H9_KEY_BACK}, {136,H9_KEY_BACK,70}, {0,0}
+    };
+    const struct press change_gnss[] = {
+        {16,H9_KEY_MENU}, {46,H9_KEY_DOWN}, {76,H9_KEY_MENU}, {106,H9_KEY_BACK}, {136,H9_KEY_BACK}, {166,H9_KEY_BACK}, {0,0}
+    };
+    const struct press cancel_gnss[] = {
+        {16,H9_KEY_MENU}, {46,H9_KEY_DOWN}, {76,H9_KEY_BACK}, {106,H9_KEY_BACK}, {136,H9_KEY_BACK}, {166,H9_KEY_BACK}, {0,0}
+    };
+    for (unsigned repeat = 0; repeat < 2; ++repeat) {
+        menu_selection = speed_position;
+        assert(run_menu(leave_gnss) == 0 && h9_key() == H9_KEY_NONE);
+        menu_selection = speed_position;
+        assert(run_menu(cancel_gnss) == 0 && h9_key() == H9_KEY_NONE);
+        menu_selection = speed_position;
+        assert(run_menu(save_gnss) == 0 && h9_key() == H9_KEY_NONE);
+        assert(radio_writes == old_writes && applies == old_applies);
+    }
+    menu_selection = speed_position;
+    assert(run_menu(change_gnss) == 0 && radio_image[GNSS_SPEED_OFFSET] == GNSS_MPH);
+    assert(radio_writes == old_writes + 1 && applies == old_applies);
+    menu_selection = speed_position;
+    assert(run_menu(change_gnss) == 0 && radio_image[GNSS_SPEED_OFFSET] == GNSS_MS);
+    assert(radio_writes == old_writes + 2 && applies == old_applies + 1);
+
     struct menu_list categorized;
     has_categories = 1;
     build_list(&categorized, &loader, sizeof names / sizeof *names);

@@ -11,7 +11,7 @@ Outputs (build/):
   h9_toolbox_modules-manifest.json
 
 Modules: 0 = menu (C, JieLi clang in Docker), 1 = Brick Breaker (the
-hardware-tested game.s, unchanged, relinked for RAM).
+returning App Manager variant of the original game).
 
     python3 -I build.py --stock-image <app.bin> --stock-package <TD-H9-V1.0.38.fw>
 JIELI_TOOLCHAIN selects the extracted JieLi toolchain (default: the bundled
@@ -324,6 +324,28 @@ def far_menu_trampoline(out: Path) -> bytes:
     return text_of(program, LOAD)
 
 
+def build_brick_breaker(out: Path, flash_shared: bool) -> dict:
+    # Check the original standalone image before assembling the returning app.
+    game_source = RESEARCH / "brick-breaker" / "src" / "game.s"
+    game = assemble(game_source, out)
+    original = text_of(link([game], IMAGE_BASE + CAVE, "hello_display_hook", out, "bb_cave_check"),
+                       IMAGE_BASE + CAVE)
+    if sha256(original).hexdigest() != BB_GAME_SHA256:
+        raise ValueError("game.s differs from the hardware-tested Brick Breaker game")
+    game_flags = ".equ TOOLBOX_GAME_EXIT, 1\n"
+    if flash_shared:
+        # The LCD receives the high RGB565 byte first.
+        accent = next(line.split()[2] for line in (ROOT / "modules" / "common" / "app_theme.h").read_text().splitlines()
+                      if line.split()[:2] == ["#define", "UI_ACCENT"])
+        ink = int.from_bytes(int(accent.rstrip("uU"), 0).to_bytes(2, "big"), "little")
+        game_flags += f".equ TOOLBOX_SCORE_INK, {ink:#06x}\n"
+    module_game = out / "game_module.s"
+    module_game.write_text(game_flags + game_source.read_text())
+    bb_prog = link([assemble(module_game, out)], LOAD, "brick_breaker_module_entry", out, "mod_brick_breaker")
+    return {"name": "BRICK BREAKER", "body": text_of(bb_prog, LOAD), "bss": 0,
+            "entry": bb_prog.entry - LOAD}
+
+
 def build_modules(out: Path, toolchain: Path, resident: bool = False, *,
                   flash_shared: bool = False, auto_tx: bool = False,
                   far_menu: bool = False, radio_menu_preview: bool = False,
@@ -489,35 +511,21 @@ def build_modules(out: Path, toolchain: Path, resident: bool = False, *,
         if len(robot36["body"]) > 0x2B818 - LOAD:
             raise SystemExit(f"ROBOT 36 code ({len(robot36['body'])} B) overlaps its ADC state")
         sstv.append(robot36)
-    # GPS information app (reads the saved fix; stays below APRS's state too).
-    gps = c_module("GPS", ROOT / "modules" / "gps" / "gps.c", ROOT / "modules" / "common" / "fix_store.c")
-    if len(gps["body"]) > aprs_limit:
-        raise SystemExit(f"GPS code ({len(gps['body'])} B) overlaps the shared APRS state ({aprs_limit} B max)")
+    # The current GPS app shares the foreground slot with Tracker. Its code
+    # and scratch space must leave Robot 36, SAT PASS and APRS state above it intact.
+    gps = c_module("GPS", ROOT / "modules" / "gps" / "gps.c", common / "fix_store.c",
+                   native=(assemble(radio_dir / "radio_io.s", out),) if flash_shared else (),
+                   extra_flags=() if flash_shared else ("-fno-inline-functions",), allow_bss=flash_shared)
+    gps_bytes = len(gps["body"]) + gps["bss"]
+    gps_limit = TRACKER_RAM_END - LOAD if flash_shared else aprs_limit
+    if gps_bytes > gps_limit:
+        raise SystemExit(f"GPS code and state ({gps_bytes} B) exceed their RAM budget ({gps_limit} B max)")
     # Research probe (read-only): stock's tuning state; stays below APRS's state.
     vfo_probe = c_module("VFO PROBE", ROOT / "modules" / "vfo_probe" / "vfo_probe.c")
     if len(vfo_probe["body"]) > aprs_limit:
         raise SystemExit("VFO PROBE overlaps the shared APRS state")
 
-    # Brick Breaker: prove game.s is the hardware-tested source (its bytes at
-    # the original cave), then relink it for RAM. Its entry re-runs the panel
-    # set-up, as the original launcher did.
-    game_source = RESEARCH / "brick-breaker" / "src" / "game.s"
-    game = assemble(game_source, out)
-    original = text_of(link([game], IMAGE_BASE + CAVE, "hello_display_hook", out, "bb_cave_check"),
-                       IMAGE_BASE + CAVE)
-    if sha256(original).hexdigest() != BB_GAME_SHA256:
-        raise ValueError("game.s differs from the hardware-tested Brick Breaker game")
-    if flash_shared:
-        # The LCD receives the high RGB565 byte first.
-        accent = next(line.split()[2] for line in (common / "app_theme.h").read_text().splitlines()
-                      if line.split()[:2] == ["#define", "UI_ACCENT"])
-        ink = int.from_bytes(int(accent.rstrip("uU"), 0).to_bytes(2, "big"), "little")
-        themed = out / "game_themed.s"
-        themed.write_text(f".equ TOOLBOX_SCORE_INK, {ink:#06x}\n" + game_source.read_text())
-        game = assemble(themed, out)
-    bb_prog = link([game], LOAD, "brick_breaker_after_stock_setup", out, "mod_brick_breaker")
-    bb = {"name": "BRICK BREAKER", "body": text_of(bb_prog, LOAD), "bss": 0,
-          "entry": symbol(bb_prog, "brick_breaker_after_stock_setup") - LOAD}
+    bb = build_brick_breaker(out, flash_shared)
     contributed = []
     catalog_only = []
     if contributes_apps:

@@ -98,7 +98,7 @@ export const SETTINGS = [
   add('GNSS','positionFormat','Coordinate format',0x306f,opt(['Degrees','Degrees + minutes','Degrees + minutes + seconds'])),
   add('GNSS','timeZone','Time zone',0x3070,opt(Array.from({length:25},(_,i)=>`UTC${i-12>=0?'+':''}${i-12}`))),
   add('GNSS','speedUnit','Speed unit',0x3071,opt(['km/h','knots','m/s'])),
-  add('GNSS','distanceUnit','Distance unit',0x3072,opt(['km','nautical miles','miles'])),
+  add('GNSS','distanceUnit','Distance unit',0x3072,opt(['km','nautical miles','statute miles'])),
   add('GNSS','altitudeUnit','Altitude unit',0x3073,opt(['meters','feet'])),
 
   add('APRS identity','aprsOn','APRS',0x3084,yesNo),

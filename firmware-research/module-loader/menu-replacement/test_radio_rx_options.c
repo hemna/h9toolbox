@@ -11,6 +11,9 @@ static unsigned rf_busy, rf_writes;
 static int vm_length = -252;
 static int skip_write;
 static unsigned write_calls;
+static uint8_t stock_speed;
+static int speed_length = -252;
+static uint32_t speed_record;
 
 #define RADIO_RX_STATE option_cache
 #define APRS_ENABLED aprs_enabled
@@ -27,6 +30,10 @@ static unsigned write_calls;
 
 int radio_vm_read(unsigned key, void *dst, unsigned length)
 {
+    if (key == GNSS_SPEED_VM_KEY) {
+        if (speed_length == sizeof speed_record) memcpy(dst, &speed_record, length);
+        return speed_length;
+    }
     assert(key == RADIO_RX_OPTIONS_VM_KEY && length == sizeof stock_vm);
     if (vm_length == sizeof stock_vm) memcpy(dst, &stock_vm, length);
     return vm_length;
@@ -45,6 +52,11 @@ void h9_rx_write(unsigned reg, unsigned value)
 
 int radio_vm_write(unsigned key, const void *src, unsigned length)
 {
+    if (key == GNSS_SPEED_VM_KEY) {
+        if (!skip_write) memcpy(&speed_record, src, length);
+        speed_length = length;
+        return length;
+    }
     assert(key == RADIO_RX_OPTIONS_VM_KEY && length == sizeof stock_vm);
     ++write_calls;
     if (!skip_write) memcpy(&stock_vm, src, length);
@@ -53,9 +65,14 @@ int radio_vm_write(unsigned key, const void *src, unsigned length)
 }
 
 int radio_partition_read(unsigned p, unsigned offset, void *dst, unsigned length)
-{ (void)p; (void)offset; (void)dst; (void)length; assert(0); return RADIO_INVALID; }
+{ assert(p == 4 && offset == GNSS_SPEED_OFFSET && length == 1); *(uint8_t *)dst = stock_speed; return 0; }
 int radio_partition_write(unsigned p, unsigned offset, const void *src, unsigned length)
-{ (void)p; (void)offset; (void)src; (void)length; assert(0); return RADIO_INVALID; }
+{
+    assert(p == 4 && offset == GNSS_SPEED_OFFSET && length == 1);
+    stock_speed = *(const uint8_t *)src;
+    assert(stock_speed <= GNSS_MS);
+    return 0;
+}
 int radio_bt_read(unsigned offset, void *dst, unsigned length)
 { (void)offset; (void)dst; (void)length; assert(0); return RADIO_INVALID; }
 int radio_bt_write(unsigned offset, const void *src, unsigned length)
@@ -70,6 +87,24 @@ static unsigned get(unsigned setting)
 
 static int set(unsigned setting, uint8_t value)
 { return radio_stock_storage.write(setting, &value, 1); }
+
+static void test_gnss_speed(void)
+{
+    stock_speed = GNSS_KNOTS;
+    assert(get(GNSS_SPEED_OFFSET) == GNSS_KNOTS);
+    assert(set(GNSS_SPEED_OFFSET, GNSS_MPH) == RADIO_OK && stock_speed == GNSS_KNOTS);
+    assert(get(GNSS_SPEED_OFFSET) == GNSS_MPH);
+    skip_write = 1;
+    assert(set(GNSS_SPEED_OFFSET, GNSS_MS) == RADIO_IO_ERROR && get(GNSS_SPEED_OFFSET) == GNSS_MPH);
+    skip_write = 0;
+    assert(set(GNSS_SPEED_OFFSET, GNSS_MS) == RADIO_OK && get(GNSS_SPEED_OFFSET) == GNSS_MS);
+    speed_record = 0x12345678;
+    assert(set(GNSS_SPEED_OFFSET, GNSS_MPH) == RADIO_IO_ERROR && speed_record == 0x12345678);
+    assert(set(GNSS_SPEED_OFFSET, GNSS_KMH) == RADIO_OK && speed_record == 0x12345678);
+    stock_speed = 3;
+    assert(get(GNSS_SPEED_OFFSET) == 0xff);
+    assert(set(GNSS_SPEED_OFFSET, 4) == RADIO_INVALID);
+}
 
 static void test_vm(void)
 {
@@ -162,6 +197,7 @@ static void test_rf(void)
 
 int main(void)
 {
+    test_gnss_speed();
     test_vm();
     test_rf();
     puts("RX option storage, filter and squelch checks passed");

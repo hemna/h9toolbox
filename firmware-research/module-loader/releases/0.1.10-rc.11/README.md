@@ -20,6 +20,10 @@ DKXCEPIC, and the lock tools. Choose which apps to install within
 the 124 KiB app slot. Passlock provides a session PIN. The stock keypad
 lock remains available on the channel screen.
 
+About v1.3 recognizes all eight RC11 builds. Brick Breaker v1.1-dev uses
+**4/6** for the paddle and **Back** to exit. GPS Info v0.4-dev reads the
+selected speed unit. These app updates work on the existing RC11 firmware.
+
 After updating the original Tracker Saver, open **Original Points** to browse
 its saved positions. Select a point, press **Menu**, and choose **Save Point**
 to copy it into the new list. The original sector remains readable, including

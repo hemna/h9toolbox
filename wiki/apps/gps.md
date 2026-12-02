@@ -8,6 +8,8 @@ Add **GPS Info** in App Manager and choose **Write to radio**. On current unifie
 
 Press **Menu** or **Down** to advance, **Up** to go back one page, and **Back** to return to Toolbox.
 
+On firmware v0.1.10-rc.12, open **Menu → Radio Settings → GNSS → Speed unit**, press **Menu**, select **MPH** with **Up** or **Down**, and press **Menu** to save. Reopen **Radio Tools → GPS** with GPS Info v0.4-dev to see speed in miles per hour. **Distance unit** offers kilometers, nautical miles, and statute miles. The fixed-position editor lists latitude and its north/south direction first, followed by longitude and its east/west direction.
+
 ## Pages and readouts
 
 | Page | What to look for |

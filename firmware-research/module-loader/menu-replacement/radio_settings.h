@@ -25,7 +25,7 @@ struct radio_storage {
 struct radio_edit {
     const struct radio_setting *setting;
     uint8_t original[RADIO_MAX_VALUE], value[RADIO_MAX_VALUE];
-    uint8_t channel_33cm;
+    uint8_t channel_33cm, wrote;
 };
 static inline int radio_is_frequency(const struct radio_setting *s)
 { return s->kind == RADIO_FREQUENCY || s->kind == RADIO_CHANNEL_FREQUENCY; }

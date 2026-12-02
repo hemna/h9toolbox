@@ -19,7 +19,7 @@ The firmware version on this screen is separate from the About app version shown
 | **EXCLUDED** | This app recognizes a build where that feature is excluded. |
 | **UNKNOWN** | The app cannot determine that option for the current firmware. |
 
-About v1.2 implements feature checks for v0.1.5 through v0.1.8 and v0.1.10-rc.10. On v0.1.10-rc.11 this app can show the firmware version, while the option rows show **UNKNOWN**. Use the feature selections on the installer's review screen as your record for that build. The **Modem Updater** row describes the updater included in the main firmware package. Check the packet modem separately when troubleshooting a KISS connection. [Feature detection](../../firmware-research/module-loader/modules/about/about.c)
+If RC11 shows **UNKNOWN** on all five option rows, update **About** from v1.2 to v1.3 in App Manager and choose **Write to radio**. This app update works on the installed RC11 firmware. About v1.3 recognizes all eight RC11 and RC12 feature combinations. Full shows **INCLUDED** on all five rows. The **Modem Updater** row describes the updater supplied with the main firmware. [Feature detection](../../firmware-research/module-loader/modules/about/about.c)
 
 For troubleshooting, copy the exact **FIRMWARE** value including **RC** and its number. If the **FIRMWARE** row itself shows **UNKNOWN**, the module loader did not supply a usable version marker to the app. [Module API](../../firmware-research/module-loader/modules/common/h9mod.h)
 

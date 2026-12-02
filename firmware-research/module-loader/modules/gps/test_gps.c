@@ -1,6 +1,7 @@
 /* Host test for the GPS app: NMEA parsing, derived values and page text. */
 #include <stdio.h>
 #include <string.h>
+#include <assert.h>
 
 static unsigned char host_ring[2048];
 static unsigned short host_write, host_read;
@@ -15,21 +16,38 @@ static unsigned char host_tz_byte = 7;   /* UTC-5 */
 /* stubs for the radio-side helpers */
 #include "h9mod.h"
 #include "gfx.h"
+#include "gnss_units.h"
+int radio_vm_read(unsigned k, void *p, unsigned n) { (void)k; (void)p; (void)n; return -252; }
+int radio_partition_read(unsigned p, unsigned o, void *dst, unsigned n)
+{ (void)p; (void)o; (void)n; *(uint8_t *)dst = GNSS_KMH; return 0; }
 static char screen[16][64];
+static char page_title[17];
 static int rows_seen;
+static unsigned exit_tick, target_page, have_saved_fix;
 void gfx_fill(unsigned x, unsigned y, unsigned w, unsigned h, uint16_t c) { (void)x; (void)y; (void)w; (void)h; (void)c; }
 unsigned gfx_text(unsigned x, unsigned y, const char *t, unsigned max, unsigned s, uint16_t fg, uint16_t bg)
 {
     (void)x; (void)s; (void)fg; (void)bg;
     unsigned r = y / 11;
+    if (x == 3 && y == 2 && max == 16) { memcpy(page_title, t, 16); page_title[16] = 0; }
     if (r < 16) { strncpy(screen[r], t, max); screen[r][max] = 0; if ((int)r + 1 > rows_seen) rows_seen = (int)r + 1; }
     return x + 6 * max;
 }
-void gfx_wait_release(void) {}
+void gfx_wait_release(void) { while (h9_key()) h9_delay(2); }
 unsigned gfx_wait_key(void) { return 0; }
-unsigned h9_key(void) { return 0; }
-void h9_delay(unsigned u) { (void)u; }
-int fix_load_micro(void (*r)(void *, uint32_t, uint32_t), int32_t *a, int32_t *b) { (void)r; (void)a; (void)b; return 0; }
+unsigned h9_key(void)
+{
+    if (host_tick >= exit_tick && host_tick < exit_tick + 40) return H9_KEY_BACK;
+    if (host_tick < target_page * 60 && host_tick % 60 >= 10 && host_tick % 60 < 40) return H9_KEY_DOWN;
+    return 0;
+}
+void h9_delay(unsigned u) { host_tick += u; assert(host_tick < 1000); }
+int fix_load_micro(void (*r)(void *, uint32_t, uint32_t), int32_t *a, int32_t *b)
+{
+    (void)r;
+    if (have_saved_fix) { *a = 41878000; *b = -87630000; }
+    return have_saved_fix;
+}
 
 #define module_main gps_main
 #include "gps.c"
@@ -100,8 +118,30 @@ int main(void)
     st.page = 0; memset(screen, 0, sizeof screen);
     page_position(&st);
     CHECK(strstr(screen[1], "LAT 33.869000 S") == screen[1]);
+    CHECK(strstr(screen[2], "LON 151.209000 E") == screen[2]);
+    st.spd10 = 100;  /* 10.0 knots */
+    const char *speeds[] = {"SPD 18.5 KMH  11.5 MPH", "SPD 10.0 KT", "SPD 5.1 M/S", "SPD 11.5 MPH"};
+    for (unsigned i = 0; i <= GNSS_MPH; ++i) {
+        st.speed_unit = i;
+        page_position(&st);
+        CHECK(strstr(screen[5], speeds[i]) == screen[5]);
+    }
     page_info(&st, host_tick); CHECK(st.ntypes >= 3);
     CHECK(strstr(screen[5], "LOCAL 19:00  UTC-5") == screen[5]);
+    st.saved = 1;
+    st.saved_lat = -45878432;
+    st.saved_lon = -170630123;
+    st.rmcs = st.ggas = 3600;
+    st.gsvs = 14400;
+    st.lines = 21600;
+    page_info(&st, host_tick);
+    CHECK(strstr(screen[4], "SAVED -45.878 -170.630") == screen[4]);
+    CHECK(strstr(screen[6], "RMC3600 GGA3600 GSV14400") == screen[6]);
+    st.rmcs = st.ggas = 86400;
+    st.gsvs = 345600;
+    page_info(&st, host_tick);
+    CHECK(!strcmp(screen[6], "RMC86400 GGA86400 GSV3456>"));
+    CHECK(strstr(screen[7], "TOTAL 21600  LAST RMC 0S") == screen[7]);
     printf("rows: %s | %s | %s\n", screen[1], screen[4], screen[7]);
     /* the real shape: GGA + RMC + GSV in one frame, far over 100 bytes */
     memset(&st, 0, sizeof st);
@@ -121,9 +161,22 @@ int main(void)
     /* torn / garbage input never crashes and never makes a position */
     memset(&st, 0, sizeof st);
     feed(&st, "$GNRMC,12,A,41,N,08,W,1,2,3*00");
+    CHECK(!memcmp(st.time, "12----", 6) && !memcmp(st.date, "3-----", 6));
     feed(&st, "garbage");
     feed(&st, "$GPGSV,1,1,99,1,2,3*00");
     CHECK(!st.valid);
+    const struct h9_api api = {0};
+    const char *titles[] = {"GPS 1/4 POSITION", "GPS 2/4 SKY", "GPS 3/4 SIGNALS", "GPS 4/4 INFO"};
+    for (have_saved_fix = 0; have_saved_fix < 2; ++have_saved_fix) {
+        for (target_page = 0; target_page < PAGES; ++target_page) {
+            host_tick = 0;
+            exit_tick = target_page * 60 + 30;
+            CHECK(gps_main(&api, 0) == 0 && h9_key() == H9_KEY_NONE);
+            CHECK(strstr(page_title, titles[target_page]) == page_title);
+            if (target_page == PAGES - 1)
+                CHECK(strstr(screen[4], have_saved_fix ? "SAVED 41.878 -87.630" : "SAVED FIX NONE") == screen[4]);
+        }
+    }
     printf(failures ? "%d failure(s)\n" : "gps ok\n", failures);
     return failures != 0;
 }

@@ -85,7 +85,7 @@ int radio_editor(const struct radio_storage *storage, const struct radio_setting
             else {
                 result = radio_save(storage, &edit);
                 if (result) notice = failure(result);
-                else return -1; /* saved; caller applies the radio configuration */
+                else return edit.wrote ? -1 : RADIO_OK;
             }
         }
     }

@@ -31,7 +31,8 @@ def smartbeacon_catalog(meta: dict, bundle_path: Path, data: bytes, built: dict,
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     firmware = manifest["firmware"]
     version = firmware_version or firmware["firmware_version"]
-    feature_presets = version in {"0.1.10-rc.10", "0.1.10-rc.11"}
+    about_versions = {"0.1.10-rc.10": "1.2", "0.1.10-rc.11": "1.3", "0.1.10-rc.12": "1.3"}
+    feature_presets = version in about_versions
     resident = firmware["resident_beacon"] or {}
     if (firmware["loader_api"] != 5 or not resident.get("auto_tx")
             or manifest["bundle"]["sha256"] != sha256(data).hexdigest()
@@ -91,7 +92,7 @@ def smartbeacon_catalog(meta: dict, bundle_path: Path, data: bytes, built: dict,
             app["notes"] = [*app["notes"], "With Robot 36 installed, press 5 on the ISS-TV Track screen to decode on the radio."]
         apps.append(app)
     apps.append({
-        "id": "about", "name": "ABOUT", "title": "About", "version": "1.2" if feature_presets else "1.1",
+        "id": "about", "name": "ABOUT", "title": "About", "version": about_versions.get(version, "1.1"),
         "category": "Setup", "description": "Show the installed firmware version and build options.",
     })
     if "ROBOT 36" in built:
