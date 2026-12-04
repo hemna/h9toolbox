@@ -21,11 +21,15 @@ static uint8_t band, bt_spk, side;
 #include "radio_tones.h"
 
 struct press { unsigned at, key; };
+#define DIGIT(d) ((d) + 2u)
 static const struct press *keys;
 static uint16_t registers[128], original_regs[128];
 static uint8_t image[0x6000];
 static unsigned rf_writes, retunes, writes, fail_on_write, save_counter, sample_tone, saw_tone;
 static unsigned captured_frequency, captured_code, counter_samples;
+static unsigned spectrum_draws, saw_partial_entry, saw_invalid_entry, display_center;
+static unsigned display_start, display_end, display_span, display_listening;
+static unsigned test_peaks, sweep_samples, completed_peaks[2], completed_sweeps;
 
 static int read_image(unsigned offset, void *out, unsigned length)
 { assert(offset + length <= sizeof image); memcpy(out, image + offset, length); return 0; }
@@ -40,6 +44,10 @@ const struct radio_storage radio_stock_storage = {read_image, write_image};
 unsigned radio_scan_read_reg(unsigned reg)
 {
     assert(reg < 128);
+    if (reg == 0x67 && test_peaks) {
+        const unsigned sample = sweep_samples++ / 5;
+        return sample == 60 ? 360 : sample == RADIO_SPECTRUM_BINS + 17 ? 290 : 120;
+    }
     if (reg == 0x67) return frequency == 14552500 ? 240 : 100 + (frequency % 23);
     if (reg == 0x0d && save_counter) {
         ++counter_samples;
@@ -77,11 +85,32 @@ unsigned gfx_text(unsigned x, unsigned y, const char *text, unsigned max, unsign
     return x + n * 6 * scale;
 }
 
+void radio_spectrum_draw(const uint16_t *levels, const uint16_t *peaks,
+                         unsigned start, unsigned step, unsigned center, unsigned peak,
+                         unsigned listening, unsigned span, const char *draft, unsigned invalid)
+{
+    (void)peaks;
+    assert(!!bt_spk == !!listening && !!(gpio_out & 8) == !!listening);
+    ++spectrum_draws;
+    display_center = center;
+    display_start = start;
+    display_end = start + step * (RADIO_SPECTRUM_BINS - 1);
+    display_span = span;
+    display_listening = listening;
+    saw_partial_entry |= draft && !strcmp(draft, "146.52---");
+    saw_invalid_entry += !!invalid;
+    if (test_peaks && levels[peak] && completed_sweeps < 2)
+        completed_peaks[completed_sweeps++] = peak;
+}
+
 static void reset(const struct press *sequence)
 {
     keys = sequence; tick = 0; frequency = vfo_a = 14552500; vfo_b = 43512500;
     band = 0; side = 0; bt_spk = 0; gpio_out = 0x400; gpio_dir = 0xffff;
     rf_writes = retunes = writes = fail_on_write = save_counter = sample_tone = 0;
+    spectrum_draws = saw_partial_entry = saw_invalid_entry = display_center = 0;
+    display_start = display_end = display_span = display_listening = 0;
+    test_peaks = sweep_samples = completed_sweeps = 0;
     captured_frequency = 14652000; captured_code = 0x885; counter_samples = 0;
     memset(image, 0xa5, sizeof image);
     image[0x1f2b] = 0xe7; image[0x1f2c] = 3; /* 999 MHz, clamped */
@@ -169,5 +198,68 @@ int main(void)
     assert(radio_scan(RADIO_SCAN_RANGER + 1) == RADIO_INVALID && !rf_writes && !retunes && !writes);
     registers[0x30] |= TX_ON;
     assert(radio_scan(RADIO_SCAN_FREQUENCY) == RADIO_CONFLICT && !rf_writes && !retunes && !writes);
-    puts("Scan: all CTCSS/DCS codes and phases, counter capture, cancellation, audio restore and rollback passed.");
+
+    const struct press entry[] = {
+        {5,DIGIT(1)}, {12,DIGIT(4)}, {19,DIGIT(6)}, {26,DIGIT(5)}, {33,DIGIT(2)},
+        {40,H9_KEY_MENU}, {48,H9_KEY_UP}, {58,H9_KEY_BACK}, {0,0}
+    };
+    reset(entry);
+    assert(radio_spectrum_scan() == RADIO_OK && !writes);
+    assert(display_center == 14652000 && display_span == 600000 && spectrum_draws >= 8 && saw_partial_entry);
+    assert(!saw_invalid_entry && display_start < display_center && display_end > display_center);
+    restored();
+
+    const struct press exact[] = {
+        {5,DIGIT(4)}, {12,DIGIT(4)}, {19,DIGIT(6)}, {26,DIGIT(0)},
+        {33,DIGIT(0)}, {40,DIGIT(6)}, {47,DIGIT(2)}, {54,DIGIT(5)},
+        {61,H9_KEY_MENU}, {68,H9_KEY_BACK}, {0,0}
+    };
+    reset(exact);
+    assert(radio_spectrum_scan() == RADIO_OK && !writes && !saw_invalid_entry);
+    assert(display_center == 44600625);
+    restored();
+
+    const struct press invalid[] = {
+        {5,DIGIT(2)}, {12,DIGIT(0)}, {19,H9_KEY_MENU}, {26,DIGIT(0)}, {33,H9_KEY_MENU},
+        {40,H9_KEY_BACK}, {47,H9_KEY_BACK}, {0,0}
+    };
+    reset(invalid);
+    image[0x1f2b] = 148; image[0x1f2c] = 0;
+    image[0x1f2d] = 144; image[0x1f2e] = 0;
+    assert(radio_spectrum_scan() == RADIO_OK && !writes);
+    assert(saw_invalid_entry == 2 && display_center == 14552500 && retunes > 5);
+    restored();
+
+    const struct press peak_changes[] = {{170,H9_KEY_BACK},{0,0}};
+    reset(peak_changes);
+    test_peaks = 1;
+    assert(radio_spectrum_scan() == RADIO_OK && !writes);
+    assert(completed_sweeps == 2 && completed_peaks[0] == 60 && completed_peaks[1] == 17);
+    restored();
+
+    const struct press listen_cancel[] = {{90,H9_KEY_MENU},{110,H9_KEY_BACK},{130,H9_KEY_BACK},{0,0}};
+    reset(listen_cancel);
+    assert(radio_spectrum_scan() == RADIO_OK && !writes && !display_listening);
+    restored();
+    reset(listen_cancel);
+    bt_spk = 1;
+    gpio_out |= 8;
+    assert(radio_spectrum_scan() == RADIO_OK && !writes && !display_listening);
+    assert(bt_spk && gpio_out == 0x408);
+
+    const struct press listen_use[] = {{90,H9_KEY_MENU},{110,H9_KEY_MENU},{0,0}};
+    reset(listen_use);
+    assert(radio_spectrum_scan() == -1 && writes == 2 && display_listening);
+    restored();
+
+    struct spectrum narrow = { .center = 105, .span = 2 };
+    spectrum_restart(&narrow, 100, 110);
+    assert(narrow.start == 105 && narrow.step == 0);
+    narrow.center = 0;
+    spectrum_restart(&narrow, 0, 100);
+    assert(narrow.start == 0 && narrow.step == 1);
+
+    reset(cancel); registers[0x30] |= TX_ON;
+    assert(radio_spectrum_scan() == RADIO_CONFLICT && !rf_writes && !retunes && !writes);
+    puts("Scan: CTCSS/DCS, frequency capture, spectrum entry and peaks, cancellation, restoration and rollback passed.");
 }

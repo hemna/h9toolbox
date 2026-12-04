@@ -78,3 +78,7 @@ static unsigned ring_end(void) { return *(const volatile uint16_t *)0x16E34u & 2
 static unsigned ring_byte(unsigned at) { return ((const volatile uint8_t *)0x16634u)[at & 2047]; }
 static unsigned ticks(void) { return *(const volatile uint32_t *)0x1D8B0u; }
 const struct radio_system_platform radio_system_platform = { identity, reload, reset, query, ring_end, ring_byte, ticks };
+
+#ifdef H9_TOOLBOX_SPECTRUM
+int radio_system_reload_settings(void) { return reload(); }
+#endif

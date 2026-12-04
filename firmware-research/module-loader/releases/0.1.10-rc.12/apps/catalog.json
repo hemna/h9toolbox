@@ -96,6 +96,31 @@
    "sha256": "e89dbac823254f60cfee1f21fdc7929a6c5eca3dbf417e0f960e3d2801210ed8"
   },
   {
+   "id": "spectrum",
+   "name": "SPECTRUM",
+   "title": "Toolbox Spectrum",
+   "version": "0.2",
+   "category": "Tools",
+   "description": "Sweep around a keypad-entered center frequency. The graph shows the exact first and last scan frequencies.",
+   "controls": [
+    "Open Radio Tools \u2192 Spectrum. Type 14652 and press Menu for 146.52000 MHz. Back cancels entry.",
+    "Up and Down change the span. Press Menu to listen to the peak, then Menu again to save it to the active VFO. Back returns to the sweep."
+   ],
+   "modules": [
+    {
+     "name": "SPECTRUM",
+     "bytes": 4390,
+     "ram": 4390,
+     "crc16": "bb3e"
+    }
+   ],
+   "file": "spectrum.h9mod",
+   "bytes": 4390,
+   "ram": 4390,
+   "crc16": "bb3e",
+   "sha256": "1fee6fde46228a8b9eecc56bfb4c30c7561d1931873219a6c46444447cd237b4"
+  },
+  {
    "id": "snake",
    "name": "SNAKE",
    "title": "Snake",

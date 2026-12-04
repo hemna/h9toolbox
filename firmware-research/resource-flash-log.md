@@ -6642,3 +6642,9 @@ result yet.**
   RC11 retained its shipped main/far files. The RC11 and RC12 app catalog
   SHA-256 values are `5a189bfff5e60112672d532f1c3447a50d64314e3698927e72c6fa8b72569ad0`
   and `4cdb1bf329a366bd06afede6bf5b0a8113e3443c03e20ae1d044819a0c1246b3`.
+
+### Toolbox Spectrum in the RC12 catalog
+
+The RC12 catalog packages Toolbox Spectrum v0.2 as an optional tools module. The existing unified menu recognizes the installed module name `SPECTRUM` under Radio Tools. The 80-bin sweep accepts a keypad center in 10 Hz units and displays the actual endpoints after clamping to the receive band. The app uses the resident RF reservation and restores the receiver on exit.
+
+The module occupies 4,390 bytes of the app slot and its package SHA-256 is `1fee6fde46228a8b9eecc56bfb4c30c7561d1931873219a6c46444447cd237b4`. The RC12 Full main and far payloads reproduced the published hashes after compiling the sweep only into its app module. Host tests covered keypad entry, display bounds, peak listen, cancellation and radio-state restoration. Physical-radio verification is pending.

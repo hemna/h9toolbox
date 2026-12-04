@@ -28,7 +28,9 @@ cases = [
                             f"{RADIO}/radio_channels.c", f"{RADIO}/radio_settings.c"]),
     ("bluetooth", [], [f"{RADIO}/test_radio_bluetooth.c"]),
     ("battery", [], [f"{RADIO}/test_radio_battery.c"]),
-    ("scan", [], [f"{RADIO}/test_radio_scan.c"]),
+    ("scan", ["-DH9_TOOLBOX_SPECTRUM"], [f"{RADIO}/test_radio_scan.c"]),
+    ("spectrum-ui", ["-DH9_TOOLBOX_SPECTRUM", "-Os", "-ffunction-sections", "-fdata-sections", "-Wl,--gc-sections"],
+     [f"{RADIO}/test_radio_spectrum_ui.c", f"{RADIO}/radio_spectrum_ui.c", f"{RADIO}/radio_scan.c"]),
     ("rx-options", [], [f"{RADIO}/test_radio_rx_options.c"]),
     ("system", ["-DH9_RESIDENT_TX"], [f"{RADIO}/test_radio_system.c", f"{RADIO}/radio_system.c", f"{RADIO}/radio_settings.c"]),
 ]

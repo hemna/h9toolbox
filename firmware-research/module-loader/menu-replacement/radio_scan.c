@@ -3,6 +3,7 @@
  * transmitter's stock_tx reservation for this complete synchronous action. */
 #include "radio_scan.h"
 #include "radio_settings.h"
+#include "radio_spectrum_ui.h"
 #include "app_theme.h"
 
 unsigned radio_scan_read_reg(unsigned reg);
@@ -183,6 +184,25 @@ static void restore(const struct saved_radio *saved)
     SCAN_GPIO_DIR = (SCAN_GPIO_DIR & ~8u) | saved->gpio_dir;
 }
 
+#ifdef H9_TOOLBOX_SPECTRUM
+static void spectrum_listen(unsigned frequency)
+{
+    tune(frequency);
+    radio_scan_write_reg(0x47, 0x6140); /* Native AF mode 1. */
+    radio_scan_write_reg(0x30, 0xbff5); /* Native receive-open setting. */
+    radio_scan_internal_spk(1);
+    SCAN_GPIO_DIR &= ~8u;
+    SCAN_GPIO_OUT |= 8u;
+}
+
+static void spectrum_mute(void)
+{
+    SCAN_GPIO_OUT &= ~8u;
+    radio_scan_internal_spk(0);
+}
+
+#endif
+
 static void limits(unsigned *low, unsigned *high)
 {
     uint8_t bytes[4]; *low = MIN_RX; *high = MAX_RX;
@@ -342,6 +362,147 @@ static int finder(unsigned mode, const struct saved_radio *saved, unsigned *out_
         }
     }
 }
+
+#ifdef H9_TOOLBOX_SPECTRUM
+char *radio_scan_format_frequency(char *out, unsigned frequency)
+{
+    return frequency_label(out, frequency);
+}
+
+static const unsigned spectrum_spans[] = { 200000, 300000, 400000, 600000 };
+
+struct spectrum {
+    uint16_t levels[RADIO_SPECTRUM_BINS], peaks[RADIO_SPECTRUM_BINS];
+    unsigned center, start, step, span, at, best, strongest, listening;
+    unsigned entry, digits, invalid;
+    char draft[10];
+    uint32_t settled;
+};
+
+static void spectrum_restart(struct spectrum *scope, unsigned low, unsigned high)
+{
+    const unsigned intervals = RADIO_SPECTRUM_BINS - 1;
+    unsigned span = spectrum_spans[scope->span];
+    if (span > high - low) span = high - low;
+    scope->step = span / intervals;
+    unsigned width = scope->step * intervals;
+    unsigned start = scope->center - low < width / 2 ? low : scope->center - width / 2;
+    if (start > high - width) start = high - width;
+    scope->start = start;
+    for (unsigned i = 0; i < RADIO_SPECTRUM_BINS; ++i)
+        scope->levels[i] = scope->peaks[i] = 0;
+    if (scope->listening) spectrum_mute();
+    scope->at = scope->best = scope->strongest = scope->listening = 0;
+    tune(start);
+    scope->settled = SCAN_TICK + 1u;
+}
+
+static void spectrum_digit(struct spectrum *scope, unsigned digit)
+{
+    unsigned digits = scope->digits;
+    if (digits == 8) return;
+    if (!digits) {
+        append(scope->draft, "---.-----");
+        scope->entry = 0;
+    }
+    scope->draft[digits + (digits >= 3)] = '0' + digit;
+    scope->entry = scope->entry * 10 + digit;
+    scope->digits = digits + 1;
+    scope->invalid = 0;
+}
+
+static void spectrum_display(const struct spectrum *scope)
+{
+    radio_spectrum_draw(scope->levels, scope->peaks, scope->start, scope->step,
+                        scope->center, scope->best, scope->listening,
+                        spectrum_spans[scope->span], scope->digits ? scope->draft : 0,
+                        scope->invalid);
+}
+
+static int spectrum_sweep(const struct saved_radio *saved, unsigned *out_frequency)
+{
+    unsigned low, high;
+    limits(&low, &high);
+    struct spectrum scope = { .span = 2 };
+    scope.center = saved->frequency < low ? low : saved->frequency > high ? high : saved->frequency;
+    struct key_state key = {0};
+    spectrum_mute();
+    spectrum_restart(&scope, low, high);
+    spectrum_display(&scope);
+    for (;;) {
+        h9_delay(2);
+        unsigned pressed = key_press(&key);
+        if (radio_scan_read_reg(0x30) & TX_ON) return RADIO_CONFLICT;
+        if (pressed >= 2 && pressed <= 11) {
+            spectrum_digit(&scope, pressed - 2);
+            spectrum_display(&scope);
+        } else if (pressed == H9_KEY_BACK) {
+            if (scope.digits) {
+                scope.digits = scope.invalid = 0;
+            } else if (scope.listening) {
+                spectrum_mute();
+                scope.listening = 0;
+                tune(scope.start + scope.at * scope.step);
+                scope.settled = SCAN_TICK + 1u;
+            } else {
+                return RADIO_OK;
+            }
+            spectrum_display(&scope);
+        } else if (pressed == H9_KEY_MENU) {
+            if (scope.digits) {
+                unsigned center = scope.entry;
+                for (unsigned i = scope.digits; i < 8; ++i) center *= 10;
+                if (scope.digits < 3 || center < low || center > high) {
+                    scope.invalid = 1;
+                } else {
+                    scope.center = center;
+                    scope.digits = scope.invalid = 0;
+                    spectrum_restart(&scope, low, high);
+                }
+            } else if (scope.listening) {
+                *out_frequency = scope.start + scope.best * scope.step;
+                return -1;
+            } else {
+                scope.listening = 1;
+                spectrum_listen(scope.start + scope.best * scope.step);
+            }
+            spectrum_display(&scope);
+        } else if (!scope.digits && (pressed == H9_KEY_UP || pressed == H9_KEY_DOWN)) {
+            scope.span = (scope.span + (pressed == H9_KEY_UP ? 1 : 3)) % 4;
+            spectrum_restart(&scope, low, high);
+            spectrum_display(&scope);
+        }
+        if (scope.digits || scope.listening || (int32_t)(SCAN_TICK - scope.settled) < 0) continue;
+        unsigned at = scope.at;
+        unsigned level = scope.levels[at] = signal_level();
+        if (level >= scope.peaks[at]) scope.peaks[at] = level;
+        else --scope.peaks[at];
+        if (!at || level > scope.levels[scope.strongest]) scope.strongest = at;
+        if (++scope.at == RADIO_SPECTRUM_BINS) {
+            scope.best = scope.strongest;
+            spectrum_display(&scope);
+            scope.at = 0;
+        }
+        tune(scope.start + scope.at * scope.step);
+        scope.settled = SCAN_TICK + 1u;
+    }
+}
+
+int radio_spectrum_scan(void)
+{
+    if (radio_scan_read_reg(0x30) & TX_ON) return RADIO_CONFLICT;
+    struct saved_radio saved; capture(&saved);
+    if (saved.frequency < MIN_RX || saved.frequency > MAX_RX) return RADIO_INVALID;
+    gfx_wait_release();
+    unsigned frequency = 0;
+    int result = spectrum_sweep(&saved, &frequency);
+    while (radio_scan_read_reg(0x30) & TX_ON) h9_delay(10);
+    restore(&saved);
+    gfx_wait_release();
+    return result == -1 ? save_result(saved.side, frequency, NONE, 0) : result;
+}
+
+#endif
 
 int radio_scan(unsigned mode)
 {

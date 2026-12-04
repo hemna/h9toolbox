@@ -2,6 +2,7 @@
 
 ## H9 Toolbox Firmware v0.1.10-rc.12
 
+- **Toolbox Spectrum v0.2** is available as an optional RC12 app. Add it in App Manager under **Utilities**, then open **Menu → Radio Tools → Spectrum** to enter a sweep center and see the first and last frequencies. Hold **7** from the channel screen for factory Spectrum.
 - **Radio Settings → GNSS** adds **MPH** for GPS Info and identifies statute miles in the distance selector. The fixed-position editor shows latitude before longitude.
 - **GPS Info v0.4-dev** corrects the decimal point in saved coordinates and fits long GNSS readouts to the display. Back waits for key release when leaving GPS Info or returning from the Toolbox menu to the channel screen. Saving an unchanged GNSS setting skips the factory settings reload.
 - **About v1.3** displays the five build options on RC11 and RC12. **Brick Breaker v1.1-dev** uses **4** and **6** for the paddle and **Back** to exit during play or at Game Over. Both apps can be updated on RC11 through App Manager.

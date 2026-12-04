@@ -10,6 +10,8 @@ About, and Brick Breaker in the matching App Manager catalog.
 - **Games → Brick Breaker** shows **4/6 BACK EXIT**. Back returns to Toolbox during play and at Game Over.
 - **Radio Information** shows **UNKNOWN** when the radio reports an unrecognized band-mode value.
 
+**Toolbox Spectrum v0.2** is available in App Manager under **Utilities**. Add it, write the apps to the radio, then open **Menu → Radio Tools → Spectrum**. The factory sweep opens by holding **7** on the channel screen. An H9 already running RC12 can install the app without flashing firmware.
+
 The [RC11 build procedure](../0.1.10-rc.11/README.md#rebuild-the-firmware-pairs) also builds RC12 with `release=0.1.10-rc.12`. The eight main/far pairs share one app catalog. Run `sha256sum -c SHA256SUMS` from this directory to verify the packaged files.
 
 Two RC11 white screens followed a GNSS exit. The exact page, edit history and LCD behavior on the affected radio are unknown. Host tests cover Back from all four GPS pages and repeated GNSS settings exits after viewing, canceling and saving. Reproduction on a physical radio and the separate report of silent receive after flashing remain open.

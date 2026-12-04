@@ -568,6 +568,13 @@ def build_modules(out: Path, toolchain: Path, resident: bool = False, *,
                                      common / "toolbox_settings_pair.c", common / "fix_store.c", category="apps"))
         catalog_only.append(c_module(".WPT EDIT", waypoints / "waypoint_editor.c", waypoints / "waypoint_store.c",
                                      common / "toolbox_settings_pair.c"))
+        catalog_only.append(c_module("SPECTRUM", ROOT / "modules" / "spectrum" / "spectrum.c",
+                                     radio_dir / "radio_scan.c", radio_dir / "radio_spectrum_ui.c",
+                                     radio_dir / "radio_system.c", radio_dir / "radio_system_native.c", category="tools",
+                                     extra_flags=("-DH9_TOOLBOX_SPECTRUM",),
+                                     native=(assemble(radio_dir / "radio_io.s", out),
+                                             assemble(radio_dir / "radio_scan_io.s", out),
+                                             assemble(radio_dir / "radio_system_io.s", out))))
         sea = ROOT / "modules" / "sea_fight"
         pool = ROOT / "modules" / "radio_pool"
         radio_link = (sea / "link.c", aprs_dir / "aprs_core_tx.c", aprs_dir / "aprs_tx.c")

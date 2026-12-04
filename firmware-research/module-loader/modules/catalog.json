@@ -62,6 +62,19 @@
       ]
     },
     {
+      "id": "spectrum",
+      "name": "SPECTRUM",
+      "title": "Toolbox Spectrum",
+      "version": "0.2",
+      "category": "Tools",
+      "optional": true,
+      "description": "Sweep around a keypad-entered center frequency. The graph shows the exact first and last scan frequencies.",
+      "controls": [
+        "Open Radio Tools → Spectrum. Type 14652 and press Menu for 146.52000 MHz. Back cancels entry.",
+        "Up and Down change the span. Press Menu to listen to the peak, then Menu again to save it to the active VFO. Back returns to the sweep."
+      ]
+    },
+    {
       "id": "snake",
       "name": "SNAKE",
       "title": "Snake",

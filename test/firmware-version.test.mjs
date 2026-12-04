@@ -210,7 +210,7 @@ test('production selects RC11 and staging selects RC12 with matching firmware an
 
 });
 
-test('RC11 App Manager offers each contributed app and checks the radio capacity', async () => {
+test('RC12 App Manager offers Spectrum and the contributed apps within the radio capacity', async () => {
   const base = new URL(`firmware-research/module-loader/releases/${featureRelease}/apps/`, root);
   const catalog = { ...JSON.parse(await readFile(new URL('catalog.json', base), 'utf8')), base };
   const fetcher = async url => new Response(await readFile(url));
@@ -247,11 +247,16 @@ test('RC11 App Manager offers each contributed app and checks the radio capacity
   const modules = [...downloads.values()].flat();
   const [gps] = downloads.get('gps');
   assert.ok(gps.bss > 0 && gps.body.length + gps.bss <= 0x2B818 - 0x29F00);
-  const starter = [catalog.menu, ...catalog.apps.filter(app => !expansion.includes(app.id))]
+  const [spectrum] = downloads.get('spectrum');
+  assert.equal(spectrum.name, 'SPECTRUM');
+  assert.equal(spectrum.category, 'tools');
+  assert.ok(spectrum.body.length + spectrum.bss <= 0x2B368 - 0x29F00);
+  const catalogOnly = [...expansion, 'spectrum'];
+  const starter = [catalog.menu, ...catalog.apps.filter(app => !catalogOnly.includes(app.id))]
     .flatMap(app => downloads.get(app.id));
   assert.ok(buildBundle(starter).length <= CHIP_SLOT);
   assert.throws(() => buildBundle(modules), /modules slot/);
-  for (const id of expansion) {
+  for (const id of catalogOnly) {
     assert.ok(buildBundle([...downloads.get('menu'), ...downloads.get('tracker'), ...downloads.get(id)]).length <= CHIP_SLOT);
   }
   for (const module of modules.filter(part => ['.SF RADIO', '.PL RADIO'].includes(part.name))) {

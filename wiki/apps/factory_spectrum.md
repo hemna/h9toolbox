@@ -11,6 +11,6 @@ Factory Spectrum shows relative signal level over a swept frequency range on the
 
 If holding **7** opens a menu instead, check the firmware build and update to a release with the restored factory shortcut. Use the [Firmware compatibility guide](../reference/Firmware-Compatibility.md) to identify your release. The factory function can open without an App Manager bundle.
 
-The [Toolbox Spectrum test module](spectrum.md) has an alternate UI with explicit five-decimal sweep bounds and editable center frequency.
+For a keypad-entered center frequency and five-decimal sweep limits, install [Toolbox Spectrum](spectrum.md) from the RC12 App Manager.
 
 [Radio controls](../guide/Radio-Controls.md) · [App library](../Apps.md)

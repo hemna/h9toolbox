@@ -2,7 +2,7 @@
 
 Install catalog apps with [App Manager](guide/App-Manager.md). Its **Info** panels show an app's description, controls, and available previews. On the unified radio menu, press **Menu** from the channel screen and open the app's group. The group names below follow the catalog; some features also have a direct Radio Settings, Setup, or APRS route.
 
-The RC11 app catalog in this repository contains 27 apps. A deployment can have an earlier catalog from the same firmware release. See which apps your matching App Manager offers before planning a bundle. The app slot holds 124 KiB, so pick the apps you want to use. [Firmware and catalog compatibility](reference/Firmware-Compatibility.md)
+The RC12 app catalog contains 28 optional apps. A deployment can have an earlier catalog from the same firmware release. See which apps your matching App Manager offers before planning a bundle. The app slot holds 124 KiB, so pick the apps you want to use. [Firmware and catalog compatibility](reference/Firmware-Compatibility.md)
 
 ## Radio, navigation, and setup
 
@@ -38,6 +38,7 @@ The RC11 app catalog in this repository contains 27 apps. A deployment can have 
 
 | App | What to use it for |
 | --- | --- |
+| [Toolbox Spectrum](apps/spectrum.md) | Sweep around a keypad-entered frequency and listen at the peak |
 | [Bootscreen](apps/bootscreen.md) | View the saved startup image on the radio |
 | [DKXCEPIC](apps/picture_viewer.md) | View compatible images already stored on the resource chip |
 | [Passlock](apps/passlock.md) | Apply a session PIN lock |
@@ -49,7 +50,6 @@ The RC11 app catalog in this repository contains 27 apps. A deployment can have 
 ## Separate tools and experiments
 
 - [Factory Spectrum](apps/factory_spectrum.md) is built into the factory radio functions exposed by the unified menu.
-- [Toolbox Spectrum](apps/spectrum.md) is a separate test module developed for issue #14.
 - [Doom for TD-H9](apps/doom.md) uses its own experimental firmware and game assets.
 
 [Wiki home](Home.md)

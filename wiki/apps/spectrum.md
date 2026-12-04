@@ -1,10 +1,12 @@
 # Toolbox Spectrum
 
-This is the optional local test module for the two Spectrum enhancements tracked in [issue #14](https://github.com/melidosian/h9toolbox/issues/14). The RC11 catalog described in the [app library](../Apps.md) does not distribute it. [Factory Spectrum](factory_spectrum.md) is available on the unified firmware by holding **7** from the channel screen.
+Toolbox Spectrum sweeps around a center frequency you enter on the keypad. The graph shows the center, peak and actual sweep limits to five decimal places.
 
-## Load a matching test module
+## Install and open
 
-Use the Spectrum `.h9mod` built from the issue #14 source with a compatible Toolbox firmware. In App Manager, open **Advanced: install list and files → Add from file…**, choose the module, then select **Write to radio**. After verification, open **Menu → Radio Tools → Spectrum** on the radio. [App Manager](../guide/App-Manager.md)
+1. With H9 Toolbox Firmware v0.1.10-rc.12 on the radio, connect from the matching [App Manager](https://dev.h9toolbox.com/apps/).
+2. Under **Utilities**, find **Toolbox Spectrum**, select **Add**, then **Write to radio**. Wait for **Upload verified**.
+3. From the radio's channel screen, press **Menu → Radio Tools → Spectrum**. Holding **7** on the channel screen opens [Factory Spectrum](factory_spectrum.md).
 
 ## Sweep and tune
 
@@ -18,4 +20,4 @@ Use the Spectrum `.h9mod` built from the issue #14 source with a compatible Tool
 
 The graph shows the center, first and last sampled frequencies, and peak. The range labels show five decimal places and reflect any clamp at a receive-band edge. A busy radio or invalid receive frequency can prevent the sweep from starting.
 
-This page describes local test commit `57baef1`. Host tests covered keypad entry, bounds, label fitting, and scan behavior. Physical-radio verification remains pending. [App library](../Apps.md)
+Host tests cover keypad entry, sweep bounds, graph labels and radio state restoration. Physical-radio verification is pending. [Issue #14](https://github.com/melidosian/h9toolbox/issues/14)
