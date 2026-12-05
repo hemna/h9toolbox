@@ -86,3 +86,29 @@ void h9_rx_restore(void)
     if ((refresh & RADIO_RX_REFRESH_FILTER) && STOCK_43)
         h9_rx_write(0x43, adjusted_register(0x43, STOCK_43));
 }
+
+/* The stock dispatcher finishes the side-button gesture and dequeues it.
+ * Queue the normal Scan key behind it so stock retains scan-list, VFO and
+ * resume behavior, including when several keypad events arrive together. */
+#ifndef PF_BYTE
+#define PF_BYTE(address) (*(const volatile uint8_t *)(uintptr_t)(address))
+#define PF_ENQUEUE(event) ((void (*)(unsigned))0x01e5257eu)(event)
+#endif
+
+void h9_pf_start_scan(void)
+{
+    const unsigned count = PF_BYTE(0xc3b4);
+    /* Stock stores the first PF debounce flag ten bytes after the queue head. */
+    if (!count || count >= 10) return;
+    switch (PF_BYTE(0xc3b5)) {
+    case 44: case 46: /* PF1 short / long */
+    case 48: case 50: /* PF2 short / long */
+        break;
+    default:
+        return;
+    }
+    /* Same operating screen, keypad lock and TX checks as the hold-# shortcut. */
+    if (PF_BYTE(0x11ab0) > 1 || PF_BYTE(0x11ac6) != 3 ||
+        PF_BYTE(0x11ac2) || PF_BYTE(0x11afb)) return;
+    PF_ENQUEUE(24);
+}

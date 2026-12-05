@@ -973,7 +973,9 @@ function renderSettings() {
       let control;
       if (setting.type === 'select') {
         control = document.createElement('select');
-        for (const [n, caption] of setting.options) control.add(new Option(caption, String(n)));
+        for (const [n, caption, requirement] of setting.options) {
+          control.add(new Option(requirement ? `${caption} (${requirement})` : caption, String(n)));
+        }
         if (![...control.options].some(o => o.value === value)) control.add(new Option(`Unknown (${value}) · preserve`, value));
       } else {
         control = document.createElement('input');

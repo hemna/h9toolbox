@@ -6648,3 +6648,9 @@ result yet.**
 The RC12 catalog packages Toolbox Spectrum v0.2 as an optional tools module. The existing unified menu recognizes the installed module name `SPECTRUM` under Radio Tools. The 80-bin sweep accepts a keypad center in 10 Hz units and displays the actual endpoints after clamping to the receive band. The app uses the resident RF reservation and restores the receiver on exit.
 
 The module occupies 4,390 bytes of the app slot and its package SHA-256 is `1fee6fde46228a8b9eecc56bfb4c30c7561d1931873219a6c46444447cd237b4`. The RC12 Full main and far payloads reproduced the published hashes after compiling the sweep only into its app module. Host tests covered keypad entry, display bounds, peak listen, cancellation and radio-state restoration. Physical-radio verification is pending.
+
+## 2026-12-05 PF Scan on the normal channel screen
+
+- Pinned stock 1.0.38 sends PF1 short/long as events 44/46 and PF2 short/long as 48/50. The dispatcher reads the active PF assignment at key time and calls the short handler at app+`0x7E218` or the long handler at app+`0x7E2F6`. PTT2 and OD PTT occupy a separate immediate press/release path and suppress long gestures. The factory settings loader defaults an erased PF1 short press to PTT2.
+- Action 9 routes these four gestures through the stock queue writer at app+`0x5247E` with scan event 24. The dispatcher owns removal of the current press. Stock consumes long release separately, and all existing action values replay the original handler prologues. The port uses the hold-# operating-screen guards independently of Quick Change. Stock's PF1 debounce flag at `0xC3BF` bounds the ten event bytes beginning at `0xC3B5`.
+- Built all eight RC14 firmware pairs against the pinned image and checked the Scan redirects in the decoded packages. Host checks cover cloning each assignment, press and release events, the keypad lock, TX and queue bounds. Physical key timing and scanning on a TD-H9 remain unverified.

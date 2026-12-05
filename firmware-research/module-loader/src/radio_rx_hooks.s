@@ -84,3 +84,24 @@ h9_rx_write:
      * The stock continuation saves its usual scratch registers and handles SPI. */
     [--sp] = {rets, r6-r4}
     goto register_rejoin
+
+/* Called by stock after distinguishing short and long presses. The native
+ * release handlers are separate, including the immediate PTT2 / OD PTT path. */
+    .globl ml_pf_short
+ml_pf_short:
+    if (r0 == 9) goto pf_scan
+    [--sp] = {rets, r5, r4}
+    r2 = r0
+    r3 = 0x01e7e31c
+    goto r3
+
+    .globl ml_pf_long
+ml_pf_long:
+    if (r0 == 9) goto pf_scan
+    [--sp] = {rets, r4}
+    r4 = r0
+    r3 = 0x01e7e3fa
+    goto r3
+
+pf_scan:
+    goto h9_pf_start_scan

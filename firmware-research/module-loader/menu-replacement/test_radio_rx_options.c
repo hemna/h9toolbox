@@ -15,6 +15,11 @@ static uint8_t stock_speed;
 static int speed_length = -252;
 static uint32_t speed_record;
 
+static uint8_t pf_memory[0x11b00];
+static unsigned enqueued;
+#define PF_BYTE(address) pf_memory[address]
+#define PF_ENQUEUE(event) (enqueued = (event))
+
 #define RADIO_RX_STATE option_cache
 #define APRS_ENABLED aprs_enabled
 #define APRS_SIDE aprs_side
@@ -195,8 +200,38 @@ static void test_rf(void)
     assert(live_4e == squelch && rf_writes == 6);
 }
 
+static void test_pf_scan(void)
+{
+    pf_memory[0xc3b4] = 1;
+    pf_memory[0x11ac6] = 3;
+    for (unsigned event = 0; event <= 55; ++event) {
+        enqueued = 0;
+        pf_memory[0xc3b5] = event;
+        h9_pf_start_scan();
+        assert(enqueued == ((event == 44 || event == 46 || event == 48 || event == 50) ? 24 : 0));
+    }
+    pf_memory[0xc3b5] = 44;
+    const struct { unsigned address, value; } blocked[] = {
+        {0xc3b4, 0}, {0xc3b4, 10}, {0x11ab0, 2}, {0x11ac6, 0}, {0x11ac2, 1}, {0x11afb, 1},
+    };
+    for (unsigned i = 0; i < sizeof blocked / sizeof *blocked; ++i) {
+        unsigned address = blocked[i].address;
+        unsigned saved = pf_memory[address];
+        pf_memory[address] = blocked[i].value;
+        enqueued = 0;
+        h9_pf_start_scan();
+        assert(!enqueued);
+        pf_memory[address] = saved;
+    }
+    pf_memory[0xc3b4] = 2;
+    pf_memory[0xc3b6] = 1;
+    h9_pf_start_scan();
+    assert(enqueued == 24 && pf_memory[0xc3b5] == 44 && pf_memory[0xc3b6] == 1);
+}
+
 int main(void)
 {
+    test_pf_scan();
     test_gnss_speed();
     test_vm();
     test_rf();

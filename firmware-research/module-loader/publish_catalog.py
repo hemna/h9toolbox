@@ -31,7 +31,8 @@ def smartbeacon_catalog(meta: dict, bundle_path: Path, data: bytes, built: dict,
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     firmware = manifest["firmware"]
     version = firmware_version or firmware["firmware_version"]
-    about_versions = {"0.1.10-rc.10": "1.2", "0.1.10-rc.11": "1.3", "0.1.10-rc.12": "1.3"}
+    about_versions = {"0.1.10-rc.10": "1.2", "0.1.10-rc.11": "1.3", "0.1.10-rc.12": "1.3",
+                      "0.1.10-rc.14": "1.4"}
     feature_presets = version in about_versions
     resident = firmware["resident_beacon"] or {}
     if (firmware["loader_api"] != 5 or not resident.get("auto_tx")

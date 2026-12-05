@@ -1,5 +1,9 @@
 # Changelog
 
+## H9 Toolbox Firmware v0.1.10-rc.14
+
+- Assign **Start Scan** to a short or long press of **PF1** or **PF2** in **Radio Settings → Display & buttons** or the web Programmer. The shortcut works from the unlocked channel screen in every build preset. For a long press, use a non-PTT short action on that button.
+
 ## H9 Toolbox Firmware v0.1.10-rc.12
 
 - **Toolbox Spectrum v0.2** is available as an optional RC12 app. Add it in App Manager under **Utilities**, then open **Menu → Radio Tools → Spectrum** to enter a sweep center and see the first and last frequencies. Hold **7** from the channel screen for factory Spectrum.

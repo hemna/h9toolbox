@@ -43,6 +43,10 @@ For an entered VFO TX split, use eight digits. Enter the RX frequency to restore
 
 ## Scan and receive settings
 
+On firmware v0.1.10-rc.14, open **Menu → Radio Settings → Display & buttons**. Choose **PF1 short press**, **PF1 long press**, **PF2 short press**, or **PF2 long press**, select **Start Scan**, and press **Menu** to save. Return to the unlocked channel screen and use the assigned gesture. It runs the normal channel or VFO scan with your existing scan settings. The web Programmer offers the same four assignments under **Radio settings → Display & buttons**.
+
+For a long-press shortcut, set the same button’s short press to **None** or another non-PTT action. **PTT2** and **OD PTT** take the button as soon as you press it.
+
 Under **Radio Settings → VFO & scan**, **Scan Speed** offers Slow (stock), Normal, and Fast. In **Radio Settings → Radio**, **SQ Tail** shortens how long the speaker remains open, with stock tail timing retained for the configured APRS receive channel. **RX Filter** offers Stock, Wide, and Wide+ to change receive filtering. These selections persist across power cycles.
 
 Experimental 33 cm builds show **900TX** in **Radio Settings → Radio** after **500TX**. In Ham or unlocked mode it enables 902–928 MHz handling. It defaults to Off. Use a dummy load to verify output power, synthesizer lock and spurious emissions before on-air use. [Firmware compatibility](../reference/Firmware-Compatibility.md)

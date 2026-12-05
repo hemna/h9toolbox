@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-bash scripts/build-site.sh 0.1.10-rc.12
+bash scripts/build-site.sh 0.1.10-rc.14
 
 # The experimental APRS flasher is published only by the dev build.
 mkdir -p dist/aprs-update

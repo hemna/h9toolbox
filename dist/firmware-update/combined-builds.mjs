@@ -208,10 +208,53 @@ const rc12Builds = {
     farSha256: '37e27b4f6697943019d449722bfb6c34a487f7c6308c88848aa3169f6991f2d2',
   },
 };
+const rc14Builds = {
+  '': {
+    packageSha256: 'cfa869afe6c14fce576ce5b75ee09d2f540ca44e6f1a7b6600606e8a48a7e3af',
+    imageSha256: 'ecb3ce677149a053ea6c0f11da318f8a7256afeb6da90d226eb1a992f998fede',
+    farSha256: 'd893cdaf2c8190f36a3f4dac4c5db6710962adf1d99503584b08aa8c445ffc90',
+  },
+  '-no-modem': {
+    packageSha256: 'c7f96aae740df4a6e91e6f25008c9fe9fe3cbeb9ba6de38b65b2756047696d92',
+    imageSha256: '4da485f7907652c3f6aed83292bb218cb981cc239562583cf075b67c3ca5ab69',
+    farSha256: 'c486dbe1910ec433298394a9b9021012a21ecac8d76bcc3786773ac99f2c0159',
+  },
+  '-no-33cm': {
+    packageSha256: '220419b4c8e3d29234ca5753b955a017baaadee3e1f6a0c3ec6e2e869d22b308',
+    imageSha256: '02892f9af36018df3dfa3cfb98c45cc21e6dfd4fdf6fa12c934564cc5ca8b0a5',
+    farSha256: '80a40a9034ce7f0a2760d298f9fbe1fa5d0ea77bb099b070025be563498cc907',
+  },
+  '-no-33cm-no-modem': {
+    packageSha256: '73105b165b0326279500e83b40931efbd8f6ef8e0a7f22c7daf4abfa90f237c9',
+    imageSha256: '12902826f4465cf6edf789625f4eacebd288d8ceba1e4ac29738c6b23ce4d74f',
+    farSha256: 'a152cf6778a9a06d2a633da59c6cbbf511431415a9d327dae1e1df13d5364d9c',
+  },
+  '-no-quick': {
+    packageSha256: '32419af3eb8088ecc9fa8deaa01794c0c20b13a6f8de66af09bbc06137934e7d',
+    imageSha256: '1a60fd90726eb107afdd211c54a132d3ac43e8b88d5657da6e6f1dfe2e8f7a82',
+    farSha256: '45c6be992ef26593d15f0c3602dd7fe434e877b3a7a5011c6f8a81ca39c7381a',
+  },
+  '-no-quick-no-modem': {
+    packageSha256: '86647651accd736c8f8a8ff8d3c591fcd166d5a9ee4fedc2479c886a9e1495bd',
+    imageSha256: 'be8f1340a9c3bae7196af0c34b1275f98f6e6fc431bc4a9c997d87fe8b6202ed',
+    farSha256: '7b405680c21f76de343d92f026347b6e7f6422dfe5deb9f1fff8408c551c88b2',
+  },
+  '-no-quick-no-33cm': {
+    packageSha256: '421d923aaa2319c7ee07c5ac0eda4068ff8ede43095c79ea1ed938fdea529764',
+    imageSha256: 'e90b56d3c6e554d74468e396bf4283b705e268b576dbff49a8901f857ccda22b',
+    farSha256: '33ef1ecfd7d5806e05f065dfc904bd68333a8d1a4de81b40985ad68a9d20273f',
+  },
+  '-no-quick-no-33cm-no-modem': {
+    packageSha256: 'a0d0f6d7524f07fb155a2935cf40543288c142273bcaa50a211ef9e60528f8de',
+    imageSha256: '2d72c7d9b71610abd610e5319d5aa51bf088018378c3f474bf408c0f928e0fb1',
+    farSha256: '89a73326f2bc0db5195848d47a19f0faf24aef0869fcbfd20258713dc0de0de7',
+  },
+};
 const featureBuilds = {
   '0.1.10-rc.10': rc10Builds,
   '0.1.10-rc.11': rc11Builds,
   '0.1.10-rc.12': rc12Builds,
+  '0.1.10-rc.14': rc14Builds,
 };
 const bandVersions = ['0.1.8', '0.1.9', '0.1.10-rc.2', ...Object.keys(featureBuilds)];
 

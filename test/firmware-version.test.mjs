@@ -13,8 +13,9 @@ import { fetchApp } from '../dist/apps/catalog.mjs';
 const root = new URL('../', import.meta.url);
 const previousRobot36Release = '0.1.10-rc.2';
 const productionRelease = '0.1.10-rc.11';
-const featureRelease = '0.1.10-rc.12';
-const featureReleases = ['0.1.10-rc.10', productionRelease, featureRelease];
+const previousFeatureRelease = '0.1.10-rc.12';
+const featureRelease = '0.1.10-rc.14';
+const featureReleases = ['0.1.10-rc.10', productionRelease, previousFeatureRelease, featureRelease];
 const legacyBandReleases = ['0.1.8', '0.1.9', previousRobot36Release];
 const stagedBandReleases = [...legacyBandReleases, ...featureReleases];
 function numericVersion(version) {
@@ -54,7 +55,7 @@ test('the updater retains the pinned v0.1.5 recovery package', async () => {
   assert.equal(BUILD.packageFile, `h9-toolbox-firmware-v${BUILD.version}.fw`);
 });
 
-test('production selects RC11 and staging selects RC12 with matching firmware and app catalogs', async t => {
+test('production selects RC11 and staging selects RC14 with matching firmware and app catalogs', async t => {
   const workflow = await readFile(new URL('.github/workflows/pages.yml', root), 'utf8');
   assert.match(workflow, /run: bash scripts\/build-site\.sh/);
   const site = await mkdtemp(join(tmpdir(), 'h9-pages-'));
@@ -153,8 +154,15 @@ test('production selects RC11 and staging selects RC12 with matching firmware an
       for (const item of [matching.menu, ...matching.apps])
         assert.equal(await sha256(await readFile(join(site, 'dist/apps/catalog', catalogDir, item.file))), item.sha256);
       const about = matching.apps.find(app => app.id === 'about');
-      const appUpdate = ['0.1.10-rc.11', featureRelease].includes(build.version);
-      assert.equal(about.version, appUpdate ? '1.3' : hasFeatureOptions ? '1.2' : '1.1');
+      const appUpdate = [productionRelease, previousFeatureRelease, featureRelease].includes(build.version);
+      if (build.version === featureRelease) {
+        assert.equal(about.version, '1.4');
+        // Both PF action handlers route to the linked scan shims in every installer preset.
+        assert.equal(decodeApplicationBytes(image, 0x7e218, 4).toString('hex'), 'c1eac148', build.id);
+        assert.equal(decodeApplicationBytes(image, 0x7e2f6, 4).toString('hex'), 'c1ea5a48', build.id);
+      } else {
+        assert.equal(about.version, appUpdate ? '1.3' : hasFeatureOptions ? '1.2' : '1.1');
+      }
       if (appUpdate) {
         const brick = matching.apps.find(app => app.id === 'brick_breaker');
         assert.equal(brick.version, '1.1-dev');
@@ -205,7 +213,7 @@ test('production selects RC11 and staging selects RC12 with matching firmware an
 
 });
 
-test('RC12 App Manager offers Spectrum and the contributed apps within the radio capacity', async () => {
+test('the current App Manager offers Spectrum and the contributed apps within the radio capacity', async () => {
   const base = new URL(`firmware-research/module-loader/releases/${featureRelease}/apps/`, root);
   const catalog = { ...JSON.parse(await readFile(new URL('catalog.json', base), 'utf8')), base };
   const fetcher = async url => new Response(await readFile(url));

@@ -303,6 +303,7 @@ static const struct radio_choice radio_choices_45[] = {
     { 6, "Weather" },
     { 7, "PTT2" },
     { 8, "OD PTT" },
+    { 9, "Start Scan" },
 };
 static const struct radio_choice radio_choices_46[] = {
     { 0, "None" },
@@ -314,6 +315,7 @@ static const struct radio_choice radio_choices_46[] = {
     { 6, "Weather" },
     { 7, "PTT2" },
     { 8, "OD PTT" },
+    { 9, "Start Scan" },
 };
 static const struct radio_choice radio_choices_47[] = {
     { 0, "None" },
@@ -332,6 +334,7 @@ static const struct radio_choice radio_choices_48[] = {
     { 4, "Tone" },
     { 5, "Alarm" },
     { 6, "Weather" },
+    { 9, "Start Scan" },
 };
 static const struct radio_choice radio_choices_49[] = {
     { 0, "None" },
@@ -341,6 +344,7 @@ static const struct radio_choice radio_choices_49[] = {
     { 4, "Tone" },
     { 5, "Alarm" },
     { 6, "Weather" },
+    { 9, "Start Scan" },
 };
 static const struct radio_choice radio_choices_50[] = {
     { 0, "Off" },
@@ -713,11 +717,11 @@ static const struct radio_setting radio_settings[] = {
     { "powerLine2", "Power-on line 2", 7184, 16, RADIO_TEXT, RADIO_GROUP_DISPLAY_BUTTONS, 255, 0, 0, 0, 0, 0, 0 },
     { "powerLine3", "Power-on line 3", 7200, 16, RADIO_TEXT, RADIO_GROUP_DISPLAY_BUTTONS, 255, 0, 0, 0, 0, 0, 0 },
     { "topShort", "Top short press", 3216, 1, RADIO_CHOICE, RADIO_GROUP_DISPLAY_BUTTONS, 255, 0, 0, 0, radio_choices_44, 9, 0 },
-    { "pf1Short", "PF1 short press", 3217, 1, RADIO_CHOICE, RADIO_GROUP_DISPLAY_BUTTONS, 255, 0, 0, 0, radio_choices_45, 9, 0 },
-    { "pf2Short", "PF2 short press", 3218, 1, RADIO_CHOICE, RADIO_GROUP_DISPLAY_BUTTONS, 255, 0, 0, 0, radio_choices_46, 9, 0 },
+    { "pf1Short", "PF1 short press", 3217, 1, RADIO_CHOICE, RADIO_GROUP_DISPLAY_BUTTONS, 255, 0, 0, 0, radio_choices_45, 10, 0 },
+    { "pf2Short", "PF2 short press", 3218, 1, RADIO_CHOICE, RADIO_GROUP_DISPLAY_BUTTONS, 255, 0, 0, 0, radio_choices_46, 10, 0 },
     { "topLong", "Top long press", 3219, 1, RADIO_CHOICE, RADIO_GROUP_DISPLAY_BUTTONS, 255, 0, 0, 0, radio_choices_47, 7, 0 },
-    { "pf1Long", "PF1 long press", 3220, 1, RADIO_CHOICE, RADIO_GROUP_DISPLAY_BUTTONS, 255, 0, 0, 0, radio_choices_48, 7, 0 },
-    { "pf2Long", "PF2 long press", 3221, 1, RADIO_CHOICE, RADIO_GROUP_DISPLAY_BUTTONS, 255, 0, 0, 0, radio_choices_49, 7, 0 },
+    { "pf1Long", "PF1 long press", 3220, 1, RADIO_CHOICE, RADIO_GROUP_DISPLAY_BUTTONS, 255, 0, 0, 0, radio_choices_48, 8, 0 },
+    { "pf2Long", "PF2 long press", 3221, 1, RADIO_CHOICE, RADIO_GROUP_DISPLAY_BUTTONS, 255, 0, 0, 0, radio_choices_49, 8, 0 },
     { "btOn", "Bluetooth extended mode", 7969, 1, RADIO_CHOICE, RADIO_GROUP_BLUETOOTH, 255, 0, 0, 0, radio_choices_50, 2, 0 },
     { "btMode", "Bluetooth role", 7970, 1, RADIO_CHOICE, RADIO_GROUP_BLUETOOTH, 255, 0, 0, 0, radio_choices_51, 2, 0 },
     { "btMic", "Bluetooth mic gain", 7971, 1, RADIO_CHOICE, RADIO_GROUP_BLUETOOTH, 255, 0, 0, 0, radio_choices_52, 5, 0 },

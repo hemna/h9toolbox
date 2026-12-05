@@ -6,6 +6,8 @@ START, END = 0xA7300, 0xA77F0
 HOOKS = (
     (0x05060A, bytes.fromhex("76041416"), "ml_rx_register_write"),
     (0x07B394, bytes.fromhex("03ff02107e01"), "ml_rx_close"),
+    (0x07E218, bytes.fromhex("75040216"), "ml_pf_short"),
+    (0x07E2F6, bytes.fromhex("74040416"), "ml_pf_long"),
     (0x089608, bytes.fromhex("501658ed0614"), "ml_rx_scan_counter"),
 )
 SOURCE = Path(__file__).resolve().parents[1] / "src" / "radio_rx_hooks.s"
