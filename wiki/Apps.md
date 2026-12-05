@@ -2,7 +2,7 @@
 
 Install catalog apps with [App Manager](guide/App-Manager.md). Its **Info** panels show an app's description, controls, and available previews. On the unified radio menu, press **Menu** from the channel screen and open the app's group. The group names below follow the catalog; some features also have a direct Radio Settings, Setup, or APRS route.
 
-The RC12 app catalog contains 28 optional apps. A deployment can have an earlier catalog from the same firmware release. See which apps your matching App Manager offers before planning a bundle. The app slot holds 124 KiB, so pick the apps you want to use. [Firmware and catalog compatibility](reference/Firmware-Compatibility.md)
+The RC12 app catalog contains 27 optional apps. A deployment can have an earlier catalog from the same firmware release. See which apps your matching App Manager offers before planning a bundle. The app slot holds 124 KiB, so pick the apps you want to use. [Firmware and catalog compatibility](reference/Firmware-Compatibility.md)
 
 ## Radio, navigation, and setup
 
@@ -13,7 +13,6 @@ The RC12 app catalog contains 28 optional apps. A deployment can have an earlier
 | [GPS Info](apps/gps.md) | Fix, position, grid locator, time, and satellites |
 | [Tracker](apps/tracker.md) | On-radio navigation to a target, including a station position sent from APRS |
 | [Tracker Saver](apps/waypoints.md) | Save, revisit, and recover waypoints |
-| [Robot 36](apps/robot_36.md) | Experimental on-radio SSTV reception and image storage |
 | [About](apps/about.md) | Read the firmware marker and inspect available build information |
 
 ## Games
@@ -49,6 +48,7 @@ The RC12 app catalog contains 28 optional apps. A deployment can have an earlier
 
 ## Separate tools and experiments
 
+- [Robot 36](apps/robot_36.md) covers the experimental SSTV decoder for radios that already have it installed.
 - [Factory Spectrum](apps/factory_spectrum.md) is built into the factory radio functions exposed by the unified menu.
 - [Doom for TD-H9](apps/doom.md) uses its own experimental firmware and game assets.
 

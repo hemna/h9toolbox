@@ -29,7 +29,7 @@ Press **Menu** to start tracking from the normal channel screen or **Back** to c
 
 The **ISS-TV** preset uses a receive-only downlink and defaults to VFO A. On firmware and app versions that support the decoder handoff, select **ISS-TV** in List, press **Menu** for Plot, press **Menu** again for Track, and press **5**. If Robot 36 is installed, it opens with the pass's Doppler plan. Press **Menu** in Robot 36 to receive. [Robot 36](robot_36.md)
 
-The app catalog records on-radio decoder support beginning with v0.1.10-rc.2. Earlier v0.1.9 firmware can follow the ISS-TV downlink for a separate decoder. Use the published preset when its downlink matches the event. You can also tune a different announced downlink directly and open Robot 36 from the radio's Apps menu.
+Support for handing off to an installed on-radio decoder began with v0.1.10-rc.2. Earlier v0.1.9 firmware can follow the ISS-TV downlink for a separate decoder. Use the published preset when its downlink matches the event. You can also tune a different announced downlink directly and open Robot 36 from the radio's Apps menu.
 
 ## Troubleshooting and verification
 

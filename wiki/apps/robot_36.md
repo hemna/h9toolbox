@@ -4,7 +4,7 @@ Robot 36 decodes Robot 36 SSTV from an FM signal and draws a 160 × 120 color im
 
 ## Install and receive
 
-1. Use H9 Toolbox Firmware with Robot 36 audio support and add **Robot 36** from the matching App Manager catalog. Choose **Write to radio** after selecting it. To use automatic ISS Doppler handoff, install or update **FM Satellite Passes** from the same catalog. [App Manager guide](../guide/App-Manager.md)
+1. These steps are for radios that already have the experimental decoder installed. Robot 36 has been removed from App Manager. For the ISS Doppler shortcut, use **FM Satellite Passes** from the catalog matching your firmware.
 2. Turn off **Menu → Radio Settings → Bluetooth → Bluetooth extended mode**. Tune the announced FM downlink on the channel screen, then open **Menu → Apps → Robot 36**.
 3. Press **Up/Down** to choose **Direct Audio Input** or **Speaker to Mic**. For Speaker to Mic, use the radio's regular speaker volume.
 4. Press **1 Test Audio** to check the selected input. The test uses a local 1200 Hz tone and shows the measured frequency and peak level when samples arrive.

@@ -43,6 +43,6 @@ RC11 uses a matching main firmware and far-flash payload. The updater verifies b
 
 ## After the restart
 
-Check **Setup → About**, if installed, for the firmware marker. About v1.3 shows the options included in each RC11 and RC12 preset. If RC11 shows five **UNKNOWN** rows, update About in the matching App Manager catalog. Update APRS for RC11's transmit review. To use the ISS-TV shortcut, add Robot 36 and update FM Satellite Passes. [APRS](../apps/aprs.md) · [Robot 36](../apps/robot_36.md) · [FM Satellite Passes](../apps/sat_pass.md)
+Check **Setup → About**, if installed, for the firmware marker. About v1.3 shows the options included in each RC11 and RC12 preset. If RC11 shows five **UNKNOWN** rows, update About in the matching App Manager catalog. Update APRS for RC11's transmit review. [APRS](../apps/aprs.md)
 
 [Installer source](../../dist/firmware-update/index.html) · [Recover after an interrupted update](Backup-and-Recovery.md) · [Wiki home](../Home.md)

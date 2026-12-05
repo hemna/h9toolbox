@@ -143,14 +143,11 @@ test('production selects RC11 and staging selects RC12 with matching firmware an
       const catalogDir = build.catalog === '0.1.6' ? 'rc5' : build.catalog;
       const matching = JSON.parse(await readFile(join(site, 'dist/apps/catalog', catalogDir, 'catalog.json'), 'utf8'));
       assert.ok(matching.apps.some(app => app.id === 'aprs'));
-      const robot36 = matching.apps.find(app => app.id === 'robot_36');
+      assert.ok(!matching.apps.some(app => app.id === 'robot_36'), catalogDir);
+      await assert.rejects(stat(join(site, 'dist/apps/catalog', catalogDir, 'robot_36.h9mod')), { code: 'ENOENT' });
       if (build.version === previousRobot36Release || hasFeatureOptions) {
-        assert.deepEqual(robot36?.modules.map(module => module.name), ['ROBOT 36']);
         const satPass = matching.apps.find(app => app.id === 'sat_pass');
         assert.ok(satPass?.modules.some(module => module.name === '.SAT TRACK'));
-        assert.match(satPass.notes.join(' '), /press 5 on the ISS-TV Track screen/);
-      } else {
-        assert.equal(robot36, undefined);
       }
       assert.match(matching.menu.notes.join(' '), new RegExp(build.version.replaceAll('.', '\\.')));
       for (const item of [matching.menu, ...matching.apps])
@@ -166,8 +163,6 @@ test('production selects RC11 and staging selects RC12 with matching firmware an
       }
       assert.equal(await sha256(await readFile(join(site, 'dist/apps/catalog', catalogDir, about.file))), about.sha256);
       if (hasFeatureOptions) {
-        assert.equal(robot36.version, '0.2');
-        assert.match(robot36.controls.join(' '), /Press 2.*saved images/);
         assert.match(matching.menu.controls.join(' '), /If Quick Change was included at install/);
       }
     }
