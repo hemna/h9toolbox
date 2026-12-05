@@ -86,7 +86,10 @@ def build_combined(base: Path, stock_path: Path, output: Path, version: str | No
         if firmware.get("ble_kiss"):
             start, size = firmware["ble_kiss"]["modem_spill"]
             if (int(start, 16), size) != BLE_KISS_MODEM_SPILL:
-                raise ValueError("Unexpected BLE KISS modem staging reservation")
+                raise ValueError(
+                    f"BLE KISS uses {BLE_KISS_MODEM_SPILL[1] - size} bytes of the modem "
+                    "staging block, so the modem updater no longer fits: build without "
+                    "--dev-kiss for that pair, or move the staging block")
             image_parts += (BLE_KISS_MODEM_SPILL,)
             code_limit = 0x660
         else:

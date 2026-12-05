@@ -151,3 +151,8 @@ void h9_ops_consume_tx(struct h9_ops_state *state)
 {
     state->unlocked = 0;
 }
+
+int h9_ops_unlocked(const struct h9_ops_state *state)
+{
+    return state->unlocked;
+}

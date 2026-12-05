@@ -267,6 +267,30 @@ static void outgoing_retry_and_limits(void)
     assert(!memcmp(out.data, expected, length));
 }
 
+static void control_frames(void)
+{
+    struct h9_kiss_stream stream;
+    struct received out = { 0 };
+    struct notifications tx = { .maximum = H9_KISS_NOTIFY_MAX, .accept = 1 };
+    h9_kiss_stream_reset(&stream);
+    uint8_t set[H9_KISS_MAX_CONTROL];
+    memset(set, 0, sizeof set);
+    set[0] = 1;
+    feed_frame(&stream, H9_KISS_CONTROL, set, 2);
+    read_frame(&stream, &out, H9_KISS_CONTROL, set, 2);
+    feed_frame(&stream, H9_KISS_CONTROL, set, H9_KISS_MAX_CONTROL);
+    read_frame(&stream, &out, H9_KISS_CONTROL, set, H9_KISS_MAX_CONTROL);
+    feed_frame(&stream, H9_KISS_CONTROL, set, H9_KISS_MAX_CONTROL + 1);
+    assert(h9_kiss_stream_dispatch(&stream, &out, sink) == H9_KISS_IDLE);
+    assert(stream.malformed == 1 && stream.rejected == 0);
+    assert(h9_kiss_stream_send(&stream, H9_KISS_CONTROL, set, H9_KISS_MAX_CONTROL));
+    assert(!h9_kiss_stream_send(&stream, H9_KISS_CONTROL, set, H9_KISS_MAX_CONTROL + 1));
+    while (h9_kiss_stream_notify(&stream, 0, &tx, notify) == H9_KISS_PROGRESS) { }
+    uint8_t expected[64];
+    unsigned length = frame_bytes(expected, H9_KISS_CONTROL, set, H9_KISS_MAX_CONTROL);
+    assert(tx.size == length && !memcmp(tx.data, expected, length));
+}
+
 static void disconnect_clears_frames(void)
 {
     struct h9_kiss_stream stream;
@@ -298,6 +322,7 @@ int main(void)
     modem_burst_at_default_mtu();
     input_overflow_and_resync();
     outgoing_retry_and_limits();
+    control_frames();
     disconnect_clears_frames();
     puts("BLE KISS framing, modem limits, queue pressure and reconnect passed.");
 }

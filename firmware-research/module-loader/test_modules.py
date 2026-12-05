@@ -38,7 +38,9 @@ EXTRA = {
     "test_sattrack.c": ["modules/satpass/orbit.c"],
     "test_robot36.c": ["modules/robot36/robot36.c", "-lm"],
     "test_ops_protocol.c": ["ble-kiss/ops_protocol.c"],
-    "test_native.c": ["-DH9_RESIDENT_TX", "ble-kiss/ops_protocol.c", "ble-kiss/policy.c", "ble-kiss/stream.c"],
+    "test_control_protocol.c": ["ble-kiss/control_protocol.c"],
+    "test_native.c": ["-DH9_RESIDENT_TX", "ble-kiss/control_protocol.c", "ble-kiss/ops_protocol.c",
+                      "ble-kiss/policy.c", "ble-kiss/stream.c"],
     "test_policy.c": ["ble-kiss/policy.c"],
     "test_stream.c": ["ble-kiss/stream.c"],
 }

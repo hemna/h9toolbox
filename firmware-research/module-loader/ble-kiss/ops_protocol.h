@@ -60,5 +60,8 @@ enum h9_ops_result h9_ops_command(struct h9_ops_state *, const struct h9_ops_io 
  * h9_ops_consume_tx once after the authorized frame leaves the input queue. */
 enum h9_ops_tx_result h9_ops_authorize_tx(const struct h9_ops_state *, const struct h9_ops_io *);
 void h9_ops_consume_tx(struct h9_ops_state *);
+/* Nonzero while this link holds the one-shot unlock. Other commands that write
+ * the radio use the same authorization without consuming it. */
+int h9_ops_unlocked(const struct h9_ops_state *);
 
 #endif

@@ -36,4 +36,7 @@ h9_usb_kiss_menu_entry:
     h9_call h9_ble_rf_read, 0x01e505fe
     h9_call h9_ble_rf_setup, 0x01e58e3e
     h9_call h9_ble_rf_receive, 0x01e595b6
+    h9_call h9_ble_partition_read, 0x01e52cb2
+    h9_call h9_ble_partition_write, 0x01e50128
+    h9_call h9_ble_redraw, 0x01e53306
     h9_call h9_ble_delay, 0x02000a00

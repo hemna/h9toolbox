@@ -90,6 +90,7 @@ static unsigned input_limit(uint8_t command)
     case H9_KISS_DATA: return H9_KISS_MAX_AX25;
     case H9_KISS_TXDELAY: return 1;
     case H9_KISS_SET_HARDWARE: return H9_KISS_MAX_HARDWARE;
+    case H9_KISS_CONTROL: return H9_KISS_MAX_CONTROL;
     default: return 0;
     }
 }
@@ -186,7 +187,7 @@ int h9_kiss_stream_send(struct h9_kiss_stream *stream, uint8_t command, const ui
     if (!data || !length || length > input_limit(command)) return 0;
     if (command == H9_KISS_DATA) {
         if (!has_ax25_address_chain(data, length)) return 0;
-    } else if (command != H9_KISS_SET_HARDWARE) {
+    } else if (command != H9_KISS_SET_HARDWARE && command != H9_KISS_CONTROL) {
         return 0;
     }
     struct h9_kiss_queue *queue = &stream->outgoing;
