@@ -46,7 +46,7 @@ sed -e "s|id=\"optBuild\">|id=\"optBuild\" data-release-firmware data-next-firmw
   -e "s|H9 Toolbox Firmware v0.1.5|H9 Toolbox Firmware v$public_release|g" \
   -e "s|Load H9 Toolbox v0.1.5|Load H9 Toolbox v$public_release|g" \
   -e 's|hold Back from the channel screen to open the app menu|press Menu from the channel screen to open Toolbox|' \
-  -e "s|<!-- release-install-notes -->|<p class=\"fine\">If you have an armed APRS schedule, disarm it on the radio before entering update mode. An armed schedule can resume on restart.</p><p class=\"fine\">After installing v$public_release, update APRS in <a href=\"../apps/?catalog=$public_release\">App Manager</a>. You can also add Robot 36 and update SAT PASS for the ISS-TV shortcut.</p>|" \
+  -e "s|<!-- release-install-notes -->|<p class=\"fine\">If you have an armed APRS schedule, disarm it on the radio before entering update mode. An armed schedule can resume on restart.</p><p class=\"fine\">After installing v$public_release, update APRS in <a href=\"../apps/?catalog=$public_release\">App Manager</a>.</p>|" \
   dist/firmware-update/index.html > dist/firmware-update/index.html.tmp
 mv dist/firmware-update/index.html.tmp dist/firmware-update/index.html
 
