@@ -7,7 +7,7 @@
  * board boundary. Real ATT and RF timing are covered by the radio bench. */
 static union {
     uint32_t alignment;
-    uint8_t bytes[0x1e400];
+    uint8_t bytes[0x2c000];
 } ram;
 static struct control control;
 static struct h9_runtime_prefix runtime_prefix;
@@ -26,6 +26,9 @@ static struct pin_record vm;
 static int vm_good, allow_notify = 1, usb_plugged, unplug_prekey, uart_started;
 static unsigned current_cccd, connects, ads, closes, presses, releases, sent;
 static unsigned usb_write_limit, usb_length, prekey, airtime;
+static uint8_t partition[0x10000];   /* partition 4: VFO records, modes and shifts */
+static unsigned refreshes, redraws, writes;
+static int fail_writes;
 static uint8_t rx_wire[1024];
 static unsigned rx_length;
 static uint8_t modem_wire[511], usb_wire[1024];
@@ -87,7 +90,22 @@ void h9_ble_ptt_release(unsigned arg)
     ++releases;
 }
 unsigned h9_ble_rf_read(unsigned reg) { return reg == 0x30 && TX_FLAG ? 0x4000 : 0; }
-void h9_ble_rf_setup(unsigned redraw) { assert(!redraw); }
+void h9_ble_rf_setup(unsigned redraw) { assert(!redraw); ++refreshes; }
+int h9_ble_partition_read(unsigned part, unsigned at, void *dst, unsigned length)
+{
+    assert(part == 4 && at + length <= sizeof partition && !depth);
+    memcpy(dst, partition + at, length);
+    return 0;
+}
+int h9_ble_partition_write(unsigned part, unsigned at, const void *src, unsigned length)
+{
+    assert(part == 4 && at + length <= sizeof partition && !depth);
+    if (fail_writes) return 1;
+    ++writes;
+    memcpy(partition + at, src, length);
+    return 0;
+}
+void h9_ble_redraw(unsigned arg) { assert(!arg && !depth); ++redraws; }
 void h9_ble_rf_receive(void) {}
 void h9_ble_delay(unsigned delay)
 {
@@ -125,11 +143,11 @@ static void command(const char *data, unsigned length)
     h9_ble_att_write(&end, 1);
 }
 
-static unsigned encode_kiss(uint8_t *wire, const uint8_t *body, unsigned length)
+static unsigned encode_kiss(uint8_t *wire, uint8_t command, const uint8_t *body, unsigned length)
 {
     unsigned size = 0;
     wire[size++] = 0xc0;
-    wire[size++] = H9_KISS_DATA;
+    wire[size++] = command;
     for (unsigned i = 0; i < length; ++i) {
         if (body[i] == 0xc0 || body[i] == 0xdb) {
             wire[size++] = 0xdb;
@@ -143,7 +161,7 @@ static unsigned encode_kiss(uint8_t *wire, const uint8_t *body, unsigned length)
 static void frame(void)
 {
     uint8_t wire[2 * sizeof packet_body + 3];
-    unsigned size = encode_kiss(wire, packet_body, sizeof packet_body);
+    unsigned size = encode_kiss(wire, H9_KISS_DATA, packet_body, sizeof packet_body);
     h9_ble_att_write(wire, 8);
     h9_ble_att_write(wire + 8, size - 8);
 }
@@ -151,7 +169,7 @@ static void frame(void)
 static void assert_modem_frame(const uint8_t *body, unsigned length)
 {
     uint8_t kiss[2 * H9_KISS_MAX_AX25 + 3];
-    unsigned size = encode_kiss(kiss, body, length);
+    unsigned size = encode_kiss(kiss, H9_KISS_DATA, body, length);
     assert(modem_length == size + 6);
     assert(!memcmp(modem_wire, "\xc0\xc0\xc0\xc0", 4));
     assert(!memcmp(modem_wire + 4, kiss, size));
@@ -161,7 +179,7 @@ static void assert_modem_frame(const uint8_t *body, unsigned length)
 static void usb_frame(const uint8_t *body, unsigned length)
 {
     uint8_t wire[2 * H9_KISS_MAX_AX25 + 3];
-    unsigned size = encode_kiss(wire, body, length);
+    unsigned size = encode_kiss(wire, H9_KISS_DATA, body, length);
     for (unsigned at = 0; at < size; ) {
         unsigned count = size - at > 17 ? 17 : size - at;
         assert(h9_usb_kiss_ingress(wire + at, count, 1) == 1);
@@ -202,7 +220,7 @@ static void test_usb(void)
 
     B(0xC1B3u) = 1;
     uint8_t expected[2 * H9_KISS_MAX_AX25 + 3];
-    unsigned expected_size = encode_kiss(expected, maximum, sizeof maximum);
+    unsigned expected_size = encode_kiss(expected, H9_KISS_DATA, maximum, sizeof maximum);
     int decoded;
     assert(h9_ble_modem_frame(maximum, sizeof maximum, &decoded));
     advance(1);
@@ -255,6 +273,177 @@ static void test_spp_holdoff(void)
     W(0xcf1cu) = 0;
 }
 
+static void control_frame(const uint8_t *body, unsigned length)
+{
+    uint8_t wire[2 * H9_KISS_MAX_CONTROL + 3];
+    h9_ble_att_write(wire, encode_kiss(wire, H9_KISS_CONTROL, body, length));
+}
+
+static unsigned set_payload(uint8_t *p, unsigned side, uint32_t rx, uint32_t tx, uint16_t rx_tone,
+                            uint16_t tx_tone, unsigned direction, uint32_t offset)
+{
+    p[0] = H9_CONTROL_SET;
+    p[1] = (uint8_t)side;
+    h9_control_f10_write(rx, p + 2);
+    if (tx) h9_control_f10_write(tx, p + 6);
+    else memset(p + 6, 0xff, 4);   /* an empty TX field means simplex */
+    p[10] = (uint8_t)rx_tone; p[11] = (uint8_t)(rx_tone >> 8);
+    p[12] = (uint8_t)tx_tone; p[13] = (uint8_t)(tx_tone >> 8);
+    p[14] = (uint8_t)direction;
+    h9_control_f10_write(offset, p + 15);
+    return H9_CONTROL_SET_BYTES;
+}
+
+static unsigned vfo_fields(uint8_t *f, unsigned side, uint32_t rx, uint32_t tx, uint16_t rx_tone,
+                           uint16_t tx_tone, unsigned direction, uint32_t offset)
+{
+    unsigned n = 0;
+    f[n++] = (uint8_t)side;
+    h9_control_f10_write(rx, f + n); n += 4;
+    h9_control_f10_write(tx, f + n); n += 4;
+    f[n++] = (uint8_t)rx_tone; f[n++] = (uint8_t)(rx_tone >> 8);
+    f[n++] = (uint8_t)tx_tone; f[n++] = (uint8_t)(tx_tone >> 8);
+    f[n++] = (uint8_t)direction;
+    h9_control_f10_write(offset, f + n); n += 4;
+    return n;
+}
+
+static void expect_record(const uint8_t *fields, unsigned length)
+{
+    uint8_t body[H9_CONTROL_GET_REPLY_BYTES], wire[2 * H9_CONTROL_GET_REPLY_BYTES + 3];
+    unsigned n = 0;
+    body[n++] = H9_CONTROL_GET_REPLY;
+    memcpy(body + n, fields, length);
+    n += length;
+    unsigned size = encode_kiss(wire, H9_KISS_CONTROL, body, n);
+    assert(rx_length == size && !memcmp(rx_wire, wire, size));
+    rx_length = 0;
+}
+
+static void expect_code(unsigned code)
+{
+    uint8_t body[] = { H9_CONTROL_SET_REPLY, (uint8_t)code };
+    uint8_t wire[2 * sizeof body + 3];
+    unsigned size = encode_kiss(wire, H9_KISS_CONTROL, body, sizeof body);
+    assert(rx_length == size && !memcmp(rx_wire, wire, size));
+    rx_length = 0;
+}
+
+static void test_control(void)
+{
+    enum { A = 0x1950, MODE_A = 0xca2, SHIFT_A = 0xcb0 };
+    uint8_t payload[H9_KISS_MAX_CONTROL], fields[H9_CONTROL_FIELDS];
+    uint32_t value;
+
+    /* 145.500 simplex in VFO A, as the radio stores it; the side still reports
+     * its channel mode in bits 0-1 of the mode byte until a save clears them. */
+    memset(partition, 0, sizeof partition);
+    h9_control_f10_write(14550000u, partition + A);
+    h9_control_f10_write(14550000u, partition + A + 4);
+    memset(partition + A + 8, 0xff, 4);
+    partition[MODE_A] = 0xa5;
+    advance(4);
+    rx_length = 0;
+
+    /* A configured PIN without the unlock is refused before any write. */
+    unsigned before = refreshes;
+    control_frame(payload, set_payload(payload, 0, 14652000u, 0, 0xffff, 0xffff, 0, 0));
+    advance(4);
+    assert(partition[MODE_A] == 0xa5 && refreshes == before);
+    expect_code(H9_CONTROL_LOCKED);
+
+    command("H9PUradio", 9);
+    advance(3);
+    rx_length = 0;
+
+    control_frame(payload, set_payload(payload, 0, 14652000u, 0, 0xffff, 0xffff, 0, 0));
+    advance(4);
+    assert(partition[MODE_A] == 0xa4 && refreshes == before + 1 && redraws == 1);
+    assert(h9_control_f10_read(partition + A, &value) && value == 14652000u);
+    assert(h9_control_f10_read(partition + A + 4, &value) && value == 14652000u);
+    assert(partition[A + 8] == 0xff && partition[A + 11] == 0xff && (partition[A + 14] & 3u) == 0);
+    expect_code(H9_CONTROL_APPLIED);
+
+    /* The same values again are already stored, so nothing is written. */
+    unsigned stored_writes = writes;
+    control_frame(payload, set_payload(payload, 0, 14652000u, 0, 0xffff, 0xffff, 0, 0));
+    advance(4);
+    assert(writes == stored_writes && refreshes == before + 1 && redraws == 1);
+    expect_code(H9_CONTROL_APPLIED);
+
+    /* A zero tone is stored as the record's own spelling of "no tone". */
+    control_frame(payload, set_payload(payload, 0, 14652000u, 0, 0, 0, 0, 0));
+    advance(4);
+    assert(partition[A + 8] == 0xff && partition[A + 9] == 0xff && partition[A + 10] == 0xff &&
+           partition[A + 11] == 0xff);
+    expect_code(H9_CONTROL_APPLIED);
+
+    /* A repeater keeps TX, both tones, the direction and the shift word. */
+    control_frame(payload, set_payload(payload, 0, 14760000u, 14700000u, 0x0670, 0x0670, 1, 60000u));
+    advance(4);
+    assert((partition[A + 14] & 3u) == 1 && partition[A + 8] == 0x70 && partition[A + 10] == 0x70);
+    assert(partition[A + 9] == 0x06 && partition[A + 11] == 0x06);
+    assert(h9_control_f10_read(partition + SHIFT_A, &value) && value == 60000u);
+    expect_code(H9_CONTROL_APPLIED);
+
+    /* The same values in channel mode still need the VFO switch. */
+    partition[MODE_A] = 0xa5;
+    control_frame(payload, set_payload(payload, 0, 14760000u, 14700000u, 0x0670, 0x0670, 1, 60000u));
+    advance(4);
+    assert(partition[MODE_A] == 0xa4);
+    expect_code(H9_CONTROL_APPLIED);
+
+    /* GET 0xff answers for the side the radio has selected. */
+    const uint8_t get[] = { H9_CONTROL_GET, H9_CONTROL_SIDE };
+    control_frame(get, sizeof get);
+    advance(4);
+    vfo_fields(fields, 0, 14760000u, 14700000u, 0x0670, 0x0670, 1, 60000u);
+    expect_record(fields, sizeof fields);
+
+    /* An armed satellite tracker owns both VFOs. */
+    W(0x2B8B4u) = 0x54525343u;
+    unsigned kept = refreshes;
+    control_frame(payload, set_payload(payload, 1, 14652000u, 0, 0xffff, 0xffff, 0, 0));
+    advance(4);
+    assert(refreshes == kept);
+    expect_code(H9_CONTROL_TRACKING);
+    W(0x2B8B4u) = 0;
+
+    /* A refused write leaves the previous frequency and VFO mode in place. */
+    fail_writes = 1;
+    control_frame(payload, set_payload(payload, 0, 14500000u, 0, 0xffff, 0xffff, 0, 0));
+    advance(4);
+    assert(h9_control_f10_read(partition + A, &value) && value == 14760000u);
+    assert(partition[MODE_A] == 0xa4);
+    expect_code(H9_CONTROL_WRITE_FAILED);
+    fail_writes = 0;
+
+    /* A full reply queue must hold the command back: running it and failing to
+     * reply would rewrite the same record on the next poll. */
+    allow_notify = 0;
+    control_frame(get, sizeof get);
+    control_frame(get, sizeof get);
+    advance(4);
+    stored_writes = writes;
+    kept = refreshes;
+    control_frame(payload, set_payload(payload, 0, 14500000u, 0, 0xffff, 0xffff, 0, 0));
+    advance(4);
+    assert(writes == stored_writes && refreshes == kept);
+    allow_notify = 1;
+    for (unsigned i = 0; i < 20 && refreshes == kept; ++i) advance(1);
+    assert(refreshes == kept + 1 && writes > stored_writes);
+    assert(h9_control_f10_read(partition + A, &value) && value == 14500000u);
+    advance(20);   /* let the replies that were held finish draining */
+    rx_length = 0;
+
+    /* A side with no stored frequency answers zero instead of staying silent. */
+    memset(partition, 0, sizeof partition);
+    control_frame(get, sizeof get);
+    advance(4);
+    vfo_fields(fields, 0, 0, 0, 0, 0, 0, 0);
+    expect_record(fields, sizeof fields);
+}
+
 int main(void)
 {
     static const struct h9_runtime_api runtime = { .abi = H9_RUNTIME_ABI, .packet_tx = guarded };
@@ -300,6 +489,8 @@ int main(void)
     frame();
     advance(2);
     assert(sent == 2);
+
+    test_control();
 
     allow_notify = 0;
     command("H9W?", 4);

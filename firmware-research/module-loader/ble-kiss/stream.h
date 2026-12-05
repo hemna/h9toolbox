@@ -7,6 +7,8 @@ enum {
     H9_KISS_DATA = 0,
     H9_KISS_TXDELAY = 1,
     H9_KISS_SET_HARDWARE = 6,
+    H9_KISS_CONTROL = 15,         /* Toolbox Control, see control_protocol.h */
+    H9_KISS_MAX_CONTROL = 19,     /* a 19-byte SET request or GET reply; a SET reply is 2 */
     H9_KISS_MIN_AX25 = 15,
     H9_KISS_MAX_AX25 = 329,       /* 256 information bytes and up to eight digipeaters */
     H9_KISS_MAX_HARDWARE = 251,

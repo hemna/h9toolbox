@@ -1,6 +1,7 @@
 /* BR23 wiring for the portable BLE profile. The ATT callback queues data.
  * The stock my_app task owns RF, asynchronous notifications and recovery. */
 #include "native.h"
+#include "control_protocol.h"
 #include "ops_protocol.h"
 #include "policy.h"
 #include "stream.h"
@@ -9,8 +10,13 @@
 enum {
     KISS_NOTIFY_HANDLE = 0x19, KISS_CCCD_HANDLE = 0x1a, PIN_VM_KEY = 248,
     CONTROL_MAGIC = 0x32454c42, PIN_MAGIC = 0x4e495048,
-    PACKET_EXPIRY = 500, BLE_DISCONNECTED = 5, USB_LINK = UINT16_MAX
+    PACKET_EXPIRY = 500, BLE_DISCONNECTED = 5, USB_LINK = UINT16_MAX,
+    /* Partition 4, the record the stock refresh loads: 16 bytes per side, the
+     * side's mode byte, and the repeater shift the channel preview reads. */
+    VFO_PARTITION = 4, VFO_RECORD = 0x1950, VFO_MODE = 0xca2, VFO_SHIFT = 0xcb0
 };
+/* satshare.h RES_MAGIC, as src/stub.s compares it. */
+#define TRACKER_ARMED 0x54525343u
 
 struct pin_record {
     uint32_t magic;
@@ -59,6 +65,8 @@ _Static_assert(sizeof(struct control) <= H9_BLE_CONTROL_BYTES, "KISS native cont
 #define SIDE B(0x11B50u)
 #define ROUTE B(0x11AECu)
 #define TX_SETTING B(0xC533u)
+/* satshare.h: SAT_SHARED + the res_magic offset that src/stub.s also reads. */
+#define TRACKER W(0x2B8B4u)
 
 void *h9_ble_alloc(unsigned);
 void h9_ble_free(void *);
@@ -77,6 +85,9 @@ void h9_ble_ptt_release(unsigned);
 unsigned h9_ble_rf_read(unsigned);
 void h9_ble_rf_setup(unsigned);
 void h9_ble_rf_receive(void);
+int h9_ble_partition_read(unsigned, unsigned, void *, unsigned);
+int h9_ble_partition_write(unsigned, unsigned, const void *, unsigned);
+void h9_ble_redraw(unsigned);
 void h9_ble_delay(unsigned);
 unsigned h9_usb_kiss_available(void);
 unsigned h9_usb_kiss_write(const uint8_t *, unsigned);
@@ -235,6 +246,15 @@ static int reply(void *context, const uint8_t *data, unsigned length)
     return ok;
 }
 
+static int control_reply(void *context, const uint8_t *data, unsigned length)
+{
+    struct live_link *link = context;
+    LOCK();
+    int ok = h9_kiss_stream_send(&link->stream, H9_KISS_CONTROL, data, length);
+    UNLOCK();
+    return ok;
+}
+
 static int radio_info(void *context, uint8_t out[H9_OPS_INFO_BYTES])
 {
     (void)context;
@@ -294,6 +314,93 @@ static int set_pin(void *context, const uint8_t *pin, unsigned length)
 void h9_ble_allow_pin(void)
 {
     if (CONTROL->magic == CONTROL_MAGIC) h9_ops_enable_pin_setup(&CONTROL->ops, TICK);
+}
+
+/* Read one side's stored record. 0xff asks for the selected side. An empty or
+ * unreadable word reads as frequency zero, which a client can see; only a
+ * partition error fails. */
+static int read_vfo(void *context, struct h9_control_vfo *v)
+{
+    (void)context;
+    if (v->side == H9_CONTROL_SIDE) v->side = (uint8_t)(SIDE >> 7);
+    uint8_t record[16], shift[4];
+    if (h9_ble_partition_read(VFO_PARTITION, VFO_RECORD + 16u * v->side, record,
+                              sizeof record)) return 0;
+    if (!h9_control_f10_read(record, &v->rx)) v->rx = 0;
+    if (!h9_control_f10_read(record + 4, &v->tx)) v->tx = v->rx;
+    v->rx_tone = (uint16_t)(record[8] | record[9] << 8);
+    v->tx_tone = (uint16_t)(record[10] | record[11] << 8);
+    v->direction = record[14] & 3u;
+    v->offset = 0;
+    if (v->direction &&
+        (h9_ble_partition_read(VFO_PARTITION, VFO_SHIFT + 4u * v->side, shift, sizeof shift) ||
+         !h9_control_f10_read(shift, &v->offset))) return 0;
+    return 1;
+}
+
+static int write_checked(unsigned at, const uint8_t *data, unsigned length)
+{
+    uint8_t verify[16];
+    if (h9_ble_partition_write(VFO_PARTITION, at, data, length) ||
+        h9_ble_partition_read(VFO_PARTITION, at, verify, length)) return 0;
+    for (unsigned i = 0; i < length; ++i) if (verify[i] != data[i]) return 0;
+    return 1;
+}
+
+/* The scanner's save path, which keeps TX, the shift and both tones: write the
+ * side's whole record, force that side to VFO mode, then let stock reload both
+ * VFOs and redraw. A side that already holds these values is left alone, and a
+ * failed write restores the original record and mode. */
+static uint8_t apply_vfo(void *context, struct h9_control_vfo *v)
+{
+    /* The PIN gates SET here, the only path a SET has. */
+    if (CONTROL->pin_ready && CONTROL->pin.length && !h9_ops_unlocked(&CONTROL->ops))
+        return H9_CONTROL_LOCKED;
+    struct h9_control_vfo now;
+    now.side = v->side;
+    if (!read_vfo(context, &now)) return H9_CONTROL_WRITE_FAILED;
+    v->side = now.side;
+    unsigned at = VFO_RECORD + 16u * v->side, mode_at = VFO_MODE + v->side;
+    unsigned shift_at = VFO_SHIFT + 4u * v->side;
+    uint8_t mode;
+    if (h9_ble_partition_read(VFO_PARTITION, mode_at, &mode, 1))
+        return H9_CONTROL_WRITE_FAILED;
+    /* Re-sending what the side already holds must not erase flash again, but
+     * only a side already in VFO mode is really done. */
+    if (!(mode & 3u) && now.rx == v->rx && now.tx == v->tx && now.rx_tone == v->rx_tone &&
+        now.tx_tone == v->tx_tone && now.direction == v->direction && now.offset == v->offset)
+        return H9_CONTROL_APPLIED;
+    /* .SAT TRACK rewrites both VFOs and puts the user's back at pass end. */
+    if (TRACKER == TRACKER_ARMED) return H9_CONTROL_TRACKING;
+    uint8_t original[16], next[16], shift[4], old_shift[4], next_mode;
+    if (h9_ble_partition_read(VFO_PARTITION, at, original, sizeof original))
+        return H9_CONTROL_WRITE_FAILED;
+    copy_bytes(next, original, sizeof next);
+    h9_control_f10_write(v->rx, next);
+    h9_control_f10_write(v->tx, next + 4);
+    next[8] = (uint8_t)v->rx_tone; next[9] = (uint8_t)(v->rx_tone >> 8);
+    next[10] = (uint8_t)v->tx_tone; next[11] = (uint8_t)(v->tx_tone >> 8);
+    next[14] = (uint8_t)((next[14] & ~3u) | v->direction);
+    next_mode = mode & ~3u;
+    if (v->offset) {
+        if (h9_ble_partition_read(VFO_PARTITION, shift_at, old_shift, sizeof old_shift))
+            return H9_CONTROL_WRITE_FAILED;
+        h9_control_f10_write(v->offset, shift);
+    }
+    if (!write_checked(at, next, sizeof next) ||
+        (next_mode != mode && !write_checked(mode_at, &next_mode, 1)) ||
+        (v->offset && !write_checked(shift_at, shift, sizeof shift))) {
+        /* If the record cannot be restored, keep the side in VFO mode so the
+         * mode byte and the record still agree. */
+        if (write_checked(at, original, sizeof original)) {
+            write_checked(mode_at, &mode, 1);
+            if (v->offset) write_checked(shift_at, old_shift, sizeof old_shift);
+        }
+        return H9_CONTROL_WRITE_FAILED;
+    }
+    h9_ble_rf_setup(0);  /* reloads both VFOs from the saved records */
+    h9_ble_redraw(0);
+    return H9_CONTROL_APPLIED;
 }
 
 static enum h9_kiss_sink_result stage(void *context, uint8_t command,
@@ -458,7 +565,14 @@ static void poll(unsigned radio_idle)
             struct h9_kiss_frame *frame = &link->pending;
             int done = now - link->queued >= PACKET_EXPIRY;
             if (!done && frame->command == H9_KISS_DATA) done = radio_idle && packet(link, &io);
-            else if (!done) done = h9_ops_command(&c->ops, &io, frame->command, frame->payload,
+            else if (!done && frame->command == H9_KISS_CONTROL) {
+                const struct h9_control_io control = { link, control_reply, read_vfo, apply_vfo };
+                /* A full reply queue retries the whole command, and a retried
+                 * SET writes flash again, so wait for room before running it. */
+                if (radio_idle && link->stream.outgoing.count < H9_KISS_SLOTS)
+                    done = h9_control_command(&control, frame->payload, frame->length) !=
+                           H9_CONTROL_BUSY;
+            } else if (!done) done = h9_ops_command(&c->ops, &io, frame->command, frame->payload,
                                                  frame->length, now) != H9_OPS_BUSY;
             if (done) frame->length = 0;
         }

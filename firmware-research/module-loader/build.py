@@ -64,7 +64,10 @@ CHANNEL_LABEL_RAM = 0x29900
 BLE_KISS_RAM = 0x29880
 BLE_KISS_CODE, BLE_KISS_CODE_END = 0xA5510, 0xA6940
 # Unified firmware draws a complete lossless copy of the native manual.
-# The tail before its relocated ATT table can hold staged modem data.
+# The tail before its relocated ATT table can hold staged modem data. The
+# Toolbox Control command is 24 bytes short of the original window, so it
+# borrows this block; the manifest then reports what is left for the modem
+# updater, and combine_rc4.py refuses a pair that no longer fits.
 BLE_KISS_MODEM_SPILL_END = 0xA6F00
 BLE_KISS_HOOKS = {
     0x5DCDE: "h9_ble_att_write",
@@ -611,7 +614,7 @@ def apply_resident_tx(app: bytearray, stock: bytes, resident: bytes, out: Path, 
 
 def build_ble_kiss(out: Path, toolchain: Path) -> tuple[bytes, dict]:
     native = ROOT / "ble-kiss"
-    sources = [native / (name + ".c") for name in ("native", "ops_protocol", "stream", "policy")]
+    sources = [native / (name + ".c") for name in ("native", "control_protocol", "ops_protocol", "stream", "policy")]
     sources.append(ROOT / "modules/common/gfx.c")  # compiler's freestanding memcpy
     objects = [assemble(native / "native_io.s", out), assemble(ROOT / "src/usb_kiss_route.s", out)]
     objects += [compile_c(src, out, toolchain, flags=("-DH9_RESIDENT_TX",)) for src in sources]
@@ -621,8 +624,9 @@ def build_ble_kiss(out: Path, toolchain: Path) -> tuple[bytes, dict]:
     code = text_of(program, origin)
     if (program.entry != origin or symbol(program, "h9_ble_menu_entry") != origin + 4
             or symbol(program, "h9_usb_kiss_menu_entry") != origin + 8
-            or len(code) > BLE_KISS_CODE_END - BLE_KISS_CODE):
-        raise ValueError("BLE KISS code exceeds its original manual-image window")
+            or len(code) > BLE_KISS_MODEM_SPILL_END - BLE_KISS_CODE):
+        raise ValueError(f"BLE KISS code exceeds its code window and modem staging block: "
+                         f"{len(code)} of {BLE_KISS_MODEM_SPILL_END - BLE_KISS_CODE} bytes")
     return code, {name: symbol(program, name) for name in names}
 
 
@@ -631,15 +635,16 @@ def apply_ble_kiss(stock, app, native, assembler, out):
 
     code, exports = native
     end = BLE_KISS_CODE + len(code)
-    if not (BLE_KISS_CODE < end <= BLE_KISS_CODE_END):
+    if not (BLE_KISS_CODE < end <= BLE_KISS_MODEM_SPILL_END):
         raise ValueError("BLE KISS executable window")
     if app[BLE_KISS_CODE:end] != stock[BLE_KISS_CODE:end]:
         raise ValueError("BLE KISS region overlaps an existing main app patch")
     if app[BLE_KISS_CODE_END:BLE_KISS_MODEM_SPILL_END] != stock[BLE_KISS_CODE_END:BLE_KISS_MODEM_SPILL_END]:
         raise ValueError("Reserved modem staging area differs from stock manual data")
     app[BLE_KISS_CODE:end] = code
-    spill_size = BLE_KISS_MODEM_SPILL_END - BLE_KISS_CODE_END
-    app[BLE_KISS_CODE_END:BLE_KISS_MODEM_SPILL_END] = bytes(spill_size)
+    spill_start = max(BLE_KISS_CODE_END, end)
+    spill_size = BLE_KISS_MODEM_SPILL_END - spill_start
+    app[spill_start:BLE_KISS_MODEM_SPILL_END] = bytes(spill_size)
     resident_hooks = elf.read((out / "resident_tx_hooks.elf").read_bytes())
     prior_targets = {
         0x5DCDE: symbol(resident_hooks, "ml_guarded_kiss") - IMAGE_BASE,
@@ -662,7 +667,7 @@ def apply_ble_kiss(stock, app, native, assembler, out):
                          ((BLE_KISS_MODEM_SPILL_END - 1 + 0x5100) & ~0xFFF) + 1, 0x1000))
     sectors.update((site + 0x5100) & ~0xFFF for site in BLE_KISS_HOOKS)
     report.update(code_app_offset=hex(BLE_KISS_CODE), code_bytes=len(code),
-                  modem_spill=[hex(BLE_KISS_CODE_END), spill_size],
+                  modem_spill=[hex(spill_start), spill_size],
                   control_ram=hex(BLE_KISS_RAM), hook_sites=[hex(site) for site in BLE_KISS_HOOKS],
                   changed_flash_sectors=list(map(hex, sorted(sectors))))
     return report

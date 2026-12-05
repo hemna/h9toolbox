@@ -42,6 +42,41 @@ programming and return KISS to Bluetooth. The radio starts with USB KISS
 off after a power cycle. Classic Bluetooth serial KISS requires separate
 support.
 
+### Toolbox Control
+
+Command `0x0F` sets the operating frequency from an app, the way Ferrite
+firmware QSYs a Radtel RT-950 Pro. It is Toolbox's own namespace, not an
+H9 OPS op, and both BLE and USB-C KISS accept it.
+
+Frames carry the radio's own storage layout: frequencies and the offset are
+4-byte little-endian BCD in 10 Hz units (`FF FF FF FF` for none), and tones
+are the 2-byte codes the radio stores — CTCSS as BCD tenths of a hertz
+(`06 70` is 67.0 Hz), DCS with its flag bit (`23 80` is D023N, `23 C0` is
+D023R), `FF FF` for none. Direction is 0 simplex, 1 minus, 2 plus.
+
+| Op | Request |
+| --- | --- |
+| `01` GET | `side` (0 A, 1 B, `FF` the selected side) |
+| `02` SET | `side rx[4] tx[4] rxtone[2] txtone[2] dir offset[4]` (18 bytes) |
+
+GET replies `0F 81 side rx[4] tx[4] rxtone[2] txtone[2] dir offset[4]`; SET
+replies `0F 82 result` and nothing else, so a refusal can never read back as a
+stored frequency. An empty TX field means simplex. `result` is `00` applied,
+`81` bad side, `82` bad frequency, `83` bad tone, `84` bad direction or
+offset, `85` locked, `86` write or verify failed, `87` satellite tracker
+armed. Tone `00 00` is accepted as "none" and stored as `FF FF`.
+
+A SET writes the side's stored VFO record, forces that side to VFO mode, then
+lets stock reload and redraw, so offset, TX and both tones survive and PTT
+uses the new frequency. It does not need a PIN when none is configured;
+otherwise it needs the H9 OPS unlock, which the SET does not consume. A QSY
+sticks: there is no auto-restore, and an armed beacon reports its own refusal
+rather than transmitting on the old frequency.
+
+This is host-tested and not yet flashed or run on a radio. The bench
+checklist and the code table are in the
+[design note](../../docs/superpowers/specs/2026-12-05-ble-frequency-control-design.md).
+
 ## Legacy AF00 firmware and modem
 
 This setup carried a Winlink upload over 1200-baud AX.25 through K9ESV-10. It pairs the TD-H9 Type-C main firmware with the separate APRS 1.0.15 modem and a local Bluetooth bridge. The same Python host setup targets macOS, Windows, and Linux.

@@ -6507,3 +6507,41 @@ result yet.**
 - Native tests passed. The four RC10 presets and their modem-updater pairs
   built with a shared app catalog and passed offline readback. Over-the-air
   testing is pending.
+
+### Toolbox Control: frequency over KISS (2026-12-05)
+
+- KISS command `0x0F` GET/SET now carries one side's whole VFO: RX, TX, both
+  tones, direction and the shift word. Frequencies and the offset are 4-byte
+  little-endian BCD in 10 Hz units, matching partition 4 `0xCB0`, and tones
+  keep the radio's 2-byte code.
+- A SET reuses the scanner's save recipe
+  (`menu-replacement/radio_scan.c` `save_result`) instead of writing RAM:
+  record at `0x1950 + 16*side`, mode bits 0-1 of `0xCA2 + side` cleared to
+  force VFO mode, shift at `0xCB0 + 4*side`, read back each write, restore the
+  original on any mismatch, then `0x01E58E3E(0)` and `0x01E53306(0)`.
+- Refusals: `81` bad side, `82` bad frequency, `83` bad tone (its family and
+  range, not the radio's exact code list), `84` bad direction or offset, `85`
+  PIN not unlocked, `86` write or verify failed, `87` satellite tracker armed
+  (`0x2B8B4` holds the resource magic).
+- Static only: `h9_ble_att_write` already drops bytes in programming mode and
+  the module menu dispatches with `radio_idle = 0`, so a SET cannot apply from
+  either place and needs no new busy reply.
+- Host tests added: `ble-kiss/test_control_protocol.c` (parse, validation,
+  tone families, PIN gating, every code, full queue retry), `test_native.c`
+  through the real dispatcher with a stubbed partition 4, and `test_stream.c`
+  for the `0x0F` limits. `test_build.py`, the module suite and the node tests
+  pass.
+- Measured on a full Toolbox build: the module is 6,608 bytes at app+`0xA5510`.
+  The original window is 5,168 bytes and the build without this command already
+  uses 5,132 of it, so the feature cannot fit there; every other adjacent range
+  is claimed (the far payloads are packed to their last byte, the free `my_app`
+  runs are patched by existing shims). The build now lets the module grow into
+  the 1,472-byte modem staging block that ends at `0xA6F00`, 32 bytes to spare,
+  and reports the remainder in `ble_kiss.modem_spill`. A build whose spill is
+  short can no longer be combined into the on-radio modem updater;
+  `combine_rc4.py` stops with a message that names the cause instead of failing
+  later on the stage size.
+- Not flashed: the image builds and the package hashes verify, but neither the
+  record recipe nor the retune has run on a radio, and the bench checklist in
+  `docs/superpowers/specs/2026-12-05-ble-frequency-control-design.md` has not
+  been run.
