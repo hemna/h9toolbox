@@ -17,8 +17,6 @@ install, hold **Back** to open it.
   frequencies outside 2 m. APRS transmission requires an amateur radio licence.
 - **FM Satellite Passes.** See the next five passes for your location, plot
   them across the sky, and tune for Doppler shift during a pass.
-- **Robot 36 SSTV.** An experimental receiver with a gallery for full and
-  partial images. Open **ISS-TV** in SAT PASS for Doppler correction.
 - **GPS Info.** Check coordinates, altitude, your Maidenhead grid square,
   satellite signals, and UTC or local time.
 - **SmartBeacon and APRS Mute.** Send automatic APRS position reports with

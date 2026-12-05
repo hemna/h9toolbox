@@ -230,8 +230,7 @@
     "Check amsat.org/status first: several FM satellites are intermittent or silent.",
     "You are responsible for transmitting: low power, a suitable antenna, your licence. Try the uplink on a dummy load first.",
     "Orbital data ages: refresh it in Satellite settings every week or two (needs a connection to CelesTrak).",
-    "If the radio loses power mid-pass, VFO A and B keep the last tracked values until you open the menu (hold Back).",
-    "With Robot 36 installed, press 5 on the ISS-TV Track screen to decode on the radio."
+    "If the radio loses power mid-pass, VFO A and B keep the last tracked values until you open the menu (hold Back)."
    ],
    "config": "satellites",
    "data": [
@@ -345,34 +344,6 @@
    "ram": 895,
    "crc16": "352a",
    "sha256": "bb96fd24c4735b93e961189b96042d0bd418baaff8d70638433d4349d9e98c6d"
-  },
-  {
-   "id": "robot_36",
-   "name": "ROBOT 36",
-   "title": "Robot 36",
-   "version": "0.1",
-   "category": "Radio",
-   "description": "Decode received Robot 36 SSTV images on the radio's display.",
-   "controls": [
-    "Tune the FM downlink, open Robot 36 and press Menu to receive.",
-    "For ISS Doppler correction, select ISS-TV in SAT PASS and press 5 on its Track screen."
-   ],
-   "notes": [
-    "Requires firmware with Robot 36 audio capture support."
-   ],
-   "modules": [
-    {
-     "name": "ROBOT 36",
-     "bytes": 5140,
-     "ram": 5140,
-     "crc16": "ffa6"
-    }
-   ],
-   "file": "robot_36.h9mod",
-   "bytes": 5140,
-   "ram": 5140,
-   "crc16": "ffa6",
-   "sha256": "b9ccd5d5f7c1b0a2644de9cc3ec3a57910b833d6dfb6920262850ab2c7f36f46"
   }
  ],
  "profile": "smartbeacon"

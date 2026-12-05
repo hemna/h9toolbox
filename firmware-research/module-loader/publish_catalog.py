@@ -87,25 +87,11 @@ def smartbeacon_catalog(meta: dict, bundle_path: Path, data: bytes, built: dict,
             )
             if feature_presets:
                 app["notes"].append("For packet clients, use Bluetooth LE KISS or select USB KISS in Radio Tools. Turn USB KISS off to resume USB programming.")
-        if app["id"] == "sat_pass" and "ROBOT 36" in built:
-            app["notes"] = [*app["notes"], "With Robot 36 installed, press 5 on the ISS-TV Track screen to decode on the radio."]
         apps.append(app)
     apps.append({
         "id": "about", "name": "ABOUT", "title": "About", "version": "1.2" if feature_presets else "1.1",
         "category": "Setup", "description": "Show the installed firmware version and build options.",
     })
-    if "ROBOT 36" in built:
-        apps.append({
-            "id": "robot_36", "name": "ROBOT 36", "title": "Robot 36",
-            "version": "0.2" if feature_presets else "0.1", "category": "Radio",
-            "description": "Decode received Robot 36 SSTV images on the radio's display.",
-            "controls": [
-                "Tune the FM downlink, open Robot 36 and press Menu to receive.",
-                "For ISS Doppler correction, select ISS-TV in SAT PASS and press 5 on its Track screen.",
-                *(["Press 2 from the Robot 36 setup screen to view saved images. Back stops reception and saves decoded rows."] if feature_presets else []),
-            ],
-            "notes": ["Requires firmware with Robot 36 audio capture support."],
-        })
     return {"profile": "smartbeacon", "menu": menu, "apps": apps}
 
 
