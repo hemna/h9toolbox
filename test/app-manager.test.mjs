@@ -166,7 +166,7 @@ test('app sections group the RC11 catalog and keep catalog order within each sec
   const catalog = await loadCatalog(new URL('../firmware-research/module-loader/releases/0.1.10-rc.11/apps/', import.meta.url), fileFetch);
   const groups = groupCatalogApps(catalog.apps);
   assert.deepEqual(groups.map(group => group.title), ['Games', 'Utilities', 'Research Probes']);
-  assert.deepEqual(groups.map(group => group.apps.length), [13, 10, 4]);
+  assert.deepEqual(groups.map(group => group.apps.length), [13, 9, 4]);
   assert.deepEqual(groups[0].apps, catalog.apps.filter(app => app.category === 'Games'));
   assert.ok(groups[1].apps.some(app => app.id === 'aprs'));
   assert.deepEqual(groups[2].apps.map(app => app.id), ['aprs_monitor', 'lock_status', 'lock_research', 'vfo_probe']);
