@@ -2,7 +2,8 @@
 
 from pathlib import Path
 
-START, END = 0xA7300, 0xA77F0
+# The verified BLE advertising reservation ends here in the retired manual image.
+START, END = 0xA7200, 0xA77F0
 HOOKS = (
     (0x05060A, bytes.fromhex("76041416"), "ml_rx_register_write"),
     (0x07B394, bytes.fromhex("03ff02107e01"), "ml_rx_close"),
@@ -10,6 +11,7 @@ HOOKS = (
     (0x07E2F6, bytes.fromhex("74040416"), "ml_pf_long"),
     (0x089608, bytes.fromhex("501658ed0614"), "ml_rx_scan_counter"),
 )
+REPLY_SLEEP_HOOK = (0x07BACC, bytes.fromhex("50ee4914"), "ml_reply_sleep")
 SOURCE = Path(__file__).resolve().parents[1] / "src" / "radio_rx_hooks.s"
 
 
@@ -29,7 +31,8 @@ def apply(stock, image, code, targets, assembler):
     if not code or end > END or image[START:end] != stock[START:end]:
         raise ValueError("RX options shim overlaps existing instructions")
     redirects = []
-    for site, expected, name in HOOKS:
+    hooks = (*HOOKS, REPLY_SLEEP_HOOK) if REPLY_SLEEP_HOOK[2] in targets else HOOKS
+    for site, expected, name in hooks:
         stop = site + len(expected)
         if stock[site:stop] != expected or image[site:stop] != expected:
             raise ValueError(f"RX options hook at {site:#x} differs from stock")
@@ -43,8 +46,8 @@ def apply(stock, image, code, targets, assembler):
     for site, stop, redirect in redirects:
         image[site:stop] = redirect
     image[START:end] = code
-    changed = {((site + 0x5100) & ~0xFFF) for site, _, _ in HOOKS}
+    changed = {((site + 0x5100) & ~0xFFF) for site, _, _ in hooks}
     changed.update(range((START + 0x5100) & ~0xFFF, ((end - 1 + 0x5100) & ~0xFFF) + 1, 0x1000))
-    return {"hook_sites": [hex(site) for site, _, _ in HOOKS], "shim_app_offset": hex(START),
+    return {"hook_sites": [hex(site) for site, _, _ in hooks], "shim_app_offset": hex(START),
             "shim_bytes": len(code), "changed_flash_sectors": [hex(sector) for sector in sorted(changed)],
             "hardware_tested": False}

@@ -16,7 +16,7 @@ PROFILE_SIZE_FIELDS = (0x4FCE2, 0x4FCF2)
 # Unified menu draws its separately encoded, pixel-verified copies of the three
 # manual images. Reserve part of the retired native HAM QR image here. The
 # packet bridge can use app+0xA5504..0xA6F00 without overlapping this reservation.
-PROFILE_START, PROFILE_LIMIT = 0xA6F00, 0xA7300
+PROFILE_START, PROFILE_LIMIT = 0xA6F00, 0xA7200
 ADV_DATA = 0xA7094
 
 ADV_BUILD_START, ADV_SUBMIT_CALL = 0x4E240, 0x4E272
