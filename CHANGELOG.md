@@ -1,5 +1,10 @@
 # Changelog
 
+## H9 Toolbox Firmware v0.1.10-rc.15
+
+- After a Bluetooth or USB KISS transmission, the radio keeps the modem receive path open for up to two seconds on the configured APRS receive channel. The speaker follows the usual squelch setting. This targets missed early replies reported in [#22](https://github.com/melidosian/h9toolbox/issues/22). On-radio reception still needs verification.
+- Update **About** to v1.5 in App Manager to see the options installed with RC15.
+
 ## H9 Toolbox Firmware v0.1.10-rc.14
 
 - Assign **Start Scan** to a short or long press of **PF1** or **PF2** in **Radio Settings → Display & buttons** or the web Programmer. The shortcut works from the unlocked channel screen in every build preset. For a long press, use a non-PTT short action on that button.

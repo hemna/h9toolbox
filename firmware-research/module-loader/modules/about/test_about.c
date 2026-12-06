@@ -39,7 +39,9 @@ unsigned gfx_wait_key(void) { return H9_KEY_BACK; }
 int main(void)
 {
     struct h9_api api = {.version = 5};
-    for (unsigned rc = 10; rc <= 12; ++rc) {
+    const unsigned releases[] = {10, 11, 12, 14, 15};
+    for (unsigned i = 0; i < sizeof releases / sizeof releases[0]; ++i) {
+        unsigned rc = releases[i];
         api.firmware = rc << 24 | 0x10au;
         for (unsigned flags = 0; flags < 8; ++flags) {
             dispatch = flags & 1 ? (flags & 2 ? 0x30b1eac1u : 0x30afeac1u) : 0x92e2047fu;
