@@ -51,7 +51,7 @@ static uint32_t instruction(uint32_t address)
 static int selectable_options(uint32_t firmware)
 {
     return firmware == 0x0a00010au || firmware == 0x0b00010au || firmware == 0x0c00010au ||
-           firmware == 0x0e00010au;
+           firmware == 0x0e00010au || firmware == 0x0f00010au;
 }
 
 static enum option_state modem_updater(uint32_t firmware, uint32_t screen, uint32_t launch)

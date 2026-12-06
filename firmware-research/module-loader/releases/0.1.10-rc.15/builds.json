@@ -1,0 +1,74 @@
+[
+  {
+    "id": "0.1.10-rc.15",
+    "quickControls": true,
+    "band33cm": true,
+    "includeModem": true,
+    "packageSha256": "019b34c093b68a23cc1248d8fa2efafd7fe446f967598cb8c9955c6f61a14b36",
+    "imageSha256": "dad584532cf30eba9aecb35e64899f72d54fc4105560480ce12520422abb4a58",
+    "farSha256": "fc2bd9b926ecd5f2d4fbe026a18ede56fcde618ea2cec445c5c7393ce4783b5f"
+  },
+  {
+    "id": "0.1.10-rc.15-no-modem",
+    "quickControls": true,
+    "band33cm": true,
+    "includeModem": false,
+    "packageSha256": "c07e2d71d8983203eccbe8efe46693a9809dec4d57ac663d36574c6f3da3172a",
+    "imageSha256": "dcdcab53434e55eed56f7b5736828746db7f0726c823441c7dfe11a59913fbdf",
+    "farSha256": "a989cdcee7cb02d936d63a9da0ef709f0cffda3348ea1feaabf7cd55de6c43ce"
+  },
+  {
+    "id": "0.1.10-rc.15-no-33cm",
+    "quickControls": true,
+    "band33cm": false,
+    "includeModem": true,
+    "packageSha256": "382168226b08b4c4787923345e7c4469f7de8d8f74441f14cde030622ddbcf69",
+    "imageSha256": "3a9ef8b9039060d766cbaba423dfd6ad9d5a0ce3c3ec7fb0e57ffcc44561f6df",
+    "farSha256": "ae2b6f96f1e728bc7624c5fd81a7125457ad60d623565f83b81803e2a920c0e7"
+  },
+  {
+    "id": "0.1.10-rc.15-no-33cm-no-modem",
+    "quickControls": true,
+    "band33cm": false,
+    "includeModem": false,
+    "packageSha256": "dbab8de26f3ba7a66467abe2049e3849a11294dedc61629e3327806f24b2dacb",
+    "imageSha256": "7178be34e38d23080ae9dceb669ecc509407040d1935b497aa2e805fd275013b",
+    "farSha256": "76bd87ddfd277ecf824312a6956776b93754de883137e84507ad2f8759f9a4cd"
+  },
+  {
+    "id": "0.1.10-rc.15-no-quick",
+    "quickControls": false,
+    "band33cm": true,
+    "includeModem": true,
+    "packageSha256": "c41686717b1ce18979ecc1bc0a5cbf149409dc3b81804bb04dbf47a3de959815",
+    "imageSha256": "879c9ae95d23c64fae9ab00f43c426ff2ca9d137dc6fc2dd8ffc6e556a1e950b",
+    "farSha256": "cd2bf22c0b400a2c060385ea4422d97364778a760184c66bddc91ee4fada9251"
+  },
+  {
+    "id": "0.1.10-rc.15-no-quick-no-modem",
+    "quickControls": false,
+    "band33cm": true,
+    "includeModem": false,
+    "packageSha256": "22292b1c90b6af1cf6b4ba9f3e83fcfaa18e422524f1ad92a22ac468bea9f08d",
+    "imageSha256": "d4be3134dce13839a9fc04746f6f1d184efbe97afb307835344e01fdf0a17042",
+    "farSha256": "4c3c1f7f4fbb20c51a97aafca951e3b30275b93a5a0c5379ed3ef5aaba0554be"
+  },
+  {
+    "id": "0.1.10-rc.15-no-quick-no-33cm",
+    "quickControls": false,
+    "band33cm": false,
+    "includeModem": true,
+    "packageSha256": "fb065561c3b6a9614ba32fc741454a6be4874d3b0c6e082a3d1e72e048259b9f",
+    "imageSha256": "0951e84a68d4f42b89ae781b325c304b5ce9837de4cbd1844683541950987653",
+    "farSha256": "126a2615def1fd6ea296ad0760cff881a5c8e90c1f4168c1a207f5b5bb882a3e"
+  },
+  {
+    "id": "0.1.10-rc.15-no-quick-no-33cm-no-modem",
+    "quickControls": false,
+    "band33cm": false,
+    "includeModem": false,
+    "packageSha256": "275aa80ad179ebbdecd69cc1797728be1cd4621cf10159161a56cd88ec2fc0d8",
+    "imageSha256": "da801d000065fb01c9960d3179d8db23530f0af15916e22243f2e2f8e0d3bf7f",
+    "farSha256": "a3d7fe69345d7b7fb3bdafdb0d566c142d43271d6629bec89bbdee97b6e87668"
+  }
+]

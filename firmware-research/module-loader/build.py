@@ -706,12 +706,12 @@ def apply_resident_tx(app: bytearray, stock: bytes, resident: bytes, out: Path, 
             "shims_bytes": len(code), "call_sites": [hex(site) for site, _, _ in RESIDENT_TX_CALLS]}
 
 
-def build_ble_kiss(out: Path, toolchain: Path) -> tuple[bytes, dict]:
+def build_ble_kiss(out: Path, toolchain: Path, reply_poll: int) -> tuple[bytes, dict]:
     native = ROOT / "ble-kiss"
     sources = [native / (name + ".c") for name in ("native", "ops_protocol", "stream", "policy")]
     sources.append(ROOT / "modules/common/gfx.c")  # compiler's freestanding memcpy
     objects = [assemble(native / "native_io.s", out), assemble(ROOT / "src/usb_kiss_route.s", out)]
-    objects += [compile_c(src, out, toolchain, flags=("-DH9_RESIDENT_TX",)) for src in sources]
+    objects += [compile_c(src, out, toolchain, flags=("-DH9_RESIDENT_TX", f"-DH9_REPLY_POLL_ADDR={reply_poll:#x}u")) for src in sources]
     origin = IMAGE_BASE + BLE_KISS_CODE
     names = ("h9_ble_tick", "h9_ble_menu_entry", "h9_usb_kiss_menu_entry", *BLE_KISS_HOOKS.values())
     program = link(objects, origin, "h9_ble_pin_entry", out, "ble_kiss_native", keep=names)
@@ -765,16 +765,18 @@ def apply_ble_kiss(stock, app, native, assembler, out):
     return report
 
 
-def build_rx_options(out: Path, toolchain: Path) -> tuple[bytes, dict]:
+def build_rx_options(out: Path, toolchain: Path, *, kiss_reply=False) -> tuple[bytes, dict]:
     sys.path.insert(0, str(ROOT / "menu-replacement"))
     import radio_rx_options_patch as rx
     source = out / "radio_rx_hooks.s"
-    source.write_text(rx.assembly())
+    source.write_text((".equ ML_KISS_REPLY, 1\n" if kiss_reply else "") + rx.assembly())
     radio = ROOT / "menu-replacement"
     objects = [assemble(source, out), assemble(radio / "radio_io.s", out),
-               compile_c(radio / "radio_rx_options.c", out, toolchain)]
+               compile_c(radio / "radio_rx_options.c", out, toolchain, flags=("-DH9_KISS_REPLY",) if kiss_reply else ())]
     start = IMAGE_BASE + rx.START
     names = tuple(name for _, _, name in rx.HOOKS)
+    if kiss_reply:
+        names += (rx.REPLY_SLEEP_HOOK[2], "h9_reply_poll")
     program = link(objects, start, "h9_rx_restore", out, "radio_rx_options", keep=names)
     code = text_of(program, start)
     if len(code) > rx.END - rx.START:
@@ -1143,8 +1145,8 @@ def build(stock_image: Path, stock_package: Path, toolchain: Path, out: Path,
     if unified_menu:
         run([sys.executable, "-I", str(ROOT / "menu-replacement" / "generate_manuals.py"), str(stock_image)])
     resident = build_resident(out, toolchain, auto_tx=auto_tx) if resident_beacon else None
-    ble_native = build_ble_kiss(out, toolchain) if unified_menu and auto_tx else None
-    rx_options = build_rx_options(out, toolchain) if unified_menu else None
+    rx_options = build_rx_options(out, toolchain, kiss_reply=auto_tx) if unified_menu else None
+    ble_native = build_ble_kiss(out, toolchain, rx_options[1]["h9_reply_poll"]) if rx_options and auto_tx else None
     modules, flash, far_menu_body = build_modules(out, toolchain, resident_beacon,
                                                  flash_shared=flash_shared, auto_tx=auto_tx,
                                                  far_menu=far_menu, radio_menu_preview=radio_menu_preview,

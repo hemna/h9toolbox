@@ -14,8 +14,9 @@ const root = new URL('../', import.meta.url);
 const previousRobot36Release = '0.1.10-rc.2';
 const productionRelease = '0.1.10-rc.11';
 const previousFeatureRelease = '0.1.10-rc.12';
-const featureRelease = '0.1.10-rc.14';
-const featureReleases = ['0.1.10-rc.10', productionRelease, previousFeatureRelease, featureRelease];
+const pfScanRelease = '0.1.10-rc.14';
+const featureRelease = '0.1.10-rc.15';
+const featureReleases = ['0.1.10-rc.10', productionRelease, previousFeatureRelease, pfScanRelease, featureRelease];
 const legacyBandReleases = ['0.1.8', '0.1.9', previousRobot36Release];
 const stagedBandReleases = [...legacyBandReleases, ...featureReleases];
 function numericVersion(version) {
@@ -55,7 +56,7 @@ test('the updater retains the pinned v0.1.5 recovery package', async () => {
   assert.equal(BUILD.packageFile, `h9-toolbox-firmware-v${BUILD.version}.fw`);
 });
 
-test('production selects RC11 and staging selects RC14 with matching firmware and app catalogs', async t => {
+test('production selects RC11 and staging selects RC15 with matching firmware and app catalogs', async t => {
   const workflow = await readFile(new URL('.github/workflows/pages.yml', root), 'utf8');
   assert.match(workflow, /run: bash scripts\/build-site\.sh/);
   const site = await mkdtemp(join(tmpdir(), 'h9-pages-'));
@@ -154,12 +155,14 @@ test('production selects RC11 and staging selects RC14 with matching firmware an
       for (const item of [matching.menu, ...matching.apps])
         assert.equal(await sha256(await readFile(join(site, 'dist/apps/catalog', catalogDir, item.file))), item.sha256);
       const about = matching.apps.find(app => app.id === 'about');
-      const appUpdate = [productionRelease, previousFeatureRelease, featureRelease].includes(build.version);
-      if (build.version === featureRelease) {
-        assert.equal(about.version, '1.4');
+      const appUpdate = [productionRelease, previousFeatureRelease, pfScanRelease, featureRelease].includes(build.version);
+      if ([pfScanRelease, featureRelease].includes(build.version)) {
+        assert.equal(about.version, build.version === pfScanRelease ? '1.4' : '1.5');
         // Both PF action handlers route to the linked scan shims in every installer preset.
-        assert.equal(decodeApplicationBytes(image, 0x7e218, 4).toString('hex'), 'c1eac148', build.id);
-        assert.equal(decodeApplicationBytes(image, 0x7e2f6, 4).toString('hex'), 'c1ea5a48', build.id);
+        const replyWindow = build.version === featureRelease;
+        assert.equal(decodeApplicationBytes(image, 0x7e218, 4).toString('hex'), replyWindow ? 'c1ea4548' : 'c1eac148', build.id);
+        assert.equal(decodeApplicationBytes(image, 0x7e2f6, 4).toString('hex'), replyWindow ? 'c1eade47' : 'c1ea5a48', build.id);
+        assert.equal(decodeApplicationBytes(image, 0x7bacc, 4).toString('hex'), replyWindow ? 'c1eafd5b' : '50ee4914', build.id);
       } else {
         assert.equal(about.version, appUpdate ? '1.3' : hasFeatureOptions ? '1.2' : '1.1');
       }

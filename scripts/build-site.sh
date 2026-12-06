@@ -6,7 +6,7 @@ site_release=${1:-$production_release}
 versions=(0.1.7 0.1.8 0.1.9 0.1.10-rc.2 0.1.10-rc.10 "$production_release")
 update_apps=APRS
 if [[ "$site_release" != "$production_release" ]]; then
-  versions+=(0.1.10-rc.12 "$site_release")
+  versions+=(0.1.10-rc.12 0.1.10-rc.14 "$site_release")
   update_apps="About, Brick Breaker, GPS Info and APRS"
 fi
 

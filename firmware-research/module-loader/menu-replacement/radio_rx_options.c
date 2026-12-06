@@ -27,6 +27,108 @@ static unsigned aprs_receive(void)
     return 1;
 }
 
+#ifdef H9_KISS_REPLY
+#include "../ble-kiss/reply_window.h"
+#ifndef REPLY_TICK
+#define REPLY_TICK (*(const volatile uint32_t *)0x1d8b0u)
+#define REPLY_ROUTE (*(const volatile uint8_t *)0x11aecu)
+#define REPLY_SCREEN (*(const volatile uint8_t *)0x11ab0u)
+#define REPLY_HOME (*(const volatile uint8_t *)0x11ac6u)
+#define REPLY_SCAN (*(const volatile uint8_t *)0x11afbu)
+#define REPLY_READ(reg) ((unsigned (*)(unsigned))0x01e505feu)(reg)
+#endif
+
+enum { REPLY_TICKS = 200, TURNAROUND_TICKS = 20, RF_MODE = 0x30, RX_SETUP = 0xbdf1,
+       RX_CLOSED = 0xbdf5, RX_OPEN = 0xbff5, RF_AF = 0x47, AF_MUTE = 0x6040, AF_FM = 0x6140 };
+
+static int reply_channel(void)
+{
+    return APRS_ENABLED == 1 && APRS_SIDE >= 1 && APRS_SIDE <= 2 &&
+           REPLY_ROUTE + 1u == APRS_SIDE && REPLY_SCREEN <= 1 && REPLY_HOME == 3 &&
+           !REPLY_SCAN && !RF_BUSY &&
+           CURRENT_FREQ && CURRENT_FREQ == (APRS_SIDE == 1 ? VFO_A_FREQ : VFO_B_FREQ);
+}
+
+unsigned h9_reply_listening(void)
+{
+    return H9_REPLY->side && REPLY_TICK - H9_REPLY->started < REPLY_TICKS &&
+           H9_REPLY->side == APRS_SIDE && H9_REPLY->frequency == CURRENT_FREQ && reply_channel();
+}
+
+/* This hook sees stock's actual RF mode requests, including TX, retunes
+ * and native squelch opens. Only substitute the two closed RX modes.
+ * Never drive the speaker GPIO or change the carrier/busy detector. */
+static void restore_reply_af(void)
+{
+    if (H9_REPLY->af_muted) {
+        H9_REPLY->af_muted = 0;
+        if (!RF_BUSY && REPLY_READ(RF_AF) == AF_FM) h9_rx_write(RF_AF, AF_MUTE);
+    }
+}
+
+static unsigned reply_mode(unsigned value)
+{
+    if (!H9_REPLY->side) return value;
+    H9_REPLY->stock_mode = 0;
+    if (value == RX_CLOSED || value == RX_SETUP) {
+        if (h9_reply_listening()) {
+            H9_REPLY->stock_mode = value;
+            return RX_OPEN;
+        }
+    } else if (value != RX_OPEN) {
+        H9_REPLY->side = 0;
+        restore_reply_af();
+    }
+    return value;
+}
+
+static void end_reply(void)
+{
+    H9_REPLY->side = 0;
+    unsigned stock = H9_REPLY->stock_mode;
+    H9_REPLY->stock_mode = 0;
+    if (stock && !RF_BUSY && REPLY_READ(RF_MODE) == RX_OPEN)
+        h9_rx_write(RF_MODE, stock);
+    restore_reply_af();
+}
+
+void h9_reply_poll(unsigned connection)
+{
+    if (H9_REPLY->side && (connection != H9_REPLY->connection || !h9_reply_listening()))
+        end_reply();
+    if (!H9_REPLY->pending) return;
+    /* Wait briefly if stock is still completing PTT release. A delayed
+     * callback after a disconnect, new session or menu must never arm RX. */
+    if (H9_REPLY->pending == 1) {
+        H9_REPLY->connection = connection;
+        H9_REPLY->started = REPLY_TICK;
+        H9_REPLY->pending = 2;
+    }
+    if (!connection || connection != H9_REPLY->connection ||
+        REPLY_TICK - H9_REPLY->started >= TURNAROUND_TICKS) {
+        H9_REPLY->pending = 0;
+        return;
+    }
+    if (!reply_channel()) return;
+    unsigned mode = REPLY_READ(RF_MODE);
+    if (mode != RX_SETUP && mode != RX_CLOSED && mode != RX_OPEN) return;
+    unsigned af = REPLY_READ(RF_AF);
+    if (af != AF_MUTE && af != AF_FM) return;
+    H9_REPLY->side = APRS_SIDE;
+    H9_REPLY->frequency = CURRENT_FREQ;
+    H9_REPLY->started = REPLY_TICK;
+    H9_REPLY->pending = 0;
+    if (af == AF_MUTE) {
+        H9_REPLY->af_muted = 1;
+        h9_rx_write(RF_AF, AF_FM);
+    }
+    if (mode != RX_OPEN) {
+        H9_REPLY->stock_mode = mode;
+        h9_rx_write(RF_MODE, RX_OPEN);
+    }
+}
+#endif
+
 unsigned h9_rx_close_immediately(void)
 {
     return radio_rx_tail_mode(RADIO_RX_STATE) == 4 && !aprs_receive();
@@ -58,6 +160,14 @@ unsigned h9_rx_register(unsigned reg, unsigned value)
 {
     /* Capture the value supplied by stock before applying a receive preset.
      * Stock owns both registers and can reprogram either at every retune. */
+#ifdef H9_KISS_REPLY
+    if (reg == RF_MODE) return reply_mode(value);
+    if (reg == RF_AF && H9_REPLY->side) {
+        H9_REPLY->af_muted = value == AF_MUTE && h9_reply_listening();
+        if (H9_REPLY->af_muted) return AF_FM;
+        if (value != AF_FM && value != AF_MUTE) end_reply();
+    }
+#endif
     if (reg == 0x43) STOCK_43 = value;
     if (reg == 0x4e) STOCK_4E = value;
     return adjusted_register(reg, value);

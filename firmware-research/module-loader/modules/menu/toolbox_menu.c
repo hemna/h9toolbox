@@ -739,6 +739,10 @@ unsigned toolbox_menu(const struct h9_api *loader, unsigned count)
 #endif
     gfx_fill(0, 0, H9_WIDTH, H9_HEIGHT, UI_BG);
     DRAW_MENU();
+#ifdef H9_NATIVE_BLE_KISS
+    /* Relinquish any packet reply window before waiting for a held menu key. */
+    ((void (*)(void))H9_BLE_MENU_ENTRY)();
+#endif
     gfx_wait_release();
     uint32_t last_key = MENU_TICK;
     struct h9_key_ramp input = {0};
