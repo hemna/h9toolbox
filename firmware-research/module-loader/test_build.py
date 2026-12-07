@@ -171,6 +171,23 @@ class ResourceWriteProtection(unittest.TestCase):
         self.assertEqual((0x3b6 << 12, 0x400 << 12), (0x3B6000, 0x400000))
 
 
+class BleKissEntryJumps(unittest.TestCase):
+    def test_relocated_entries_keep_the_menu_addresses_working(self):
+        from pi32v2isa import objdump, table
+
+        decoder = objdump.decoder_for(table.load(), mcpu="r3")
+        self.assertEqual(build.BLE_KISS_CODE_END - build.BLE_KISS_CODE, 0x21A8)
+        self.assertEqual(build.BLE_KISS_MODEM_SPILL_END - build.BLE_KISS_MODEM_SPILL_START, 0x5C0)
+        for slot, target in zip(build.BLE_KISS_ENTRIES,
+                                (build.BLE_KISS_CODE, build.BLE_KISS_CODE + 4, build.BLE_KISS_CODE + 8)):
+            code = build.goto_bytes(target, slot)
+            self.assertEqual(len(code), 4)
+            _, _, size, instruction = decoder.decode(code, 0)
+            match = re.fullmatch(r"goto (-?\d+)", instruction)
+            self.assertIsNotNone(match, instruction)
+            self.assertEqual(slot + size + int(match.group(1)), target)
+
+
 class FirmwareVersion(unittest.TestCase):
     def test_version_word_keeps_low_bytes_and_records_release_candidate(self):
         self.assertEqual(build.firmware_version_word("0.1.6"), 0x00000106)

@@ -6708,17 +6708,21 @@ The module occupies 4,390 bytes of the app slot and its package SHA-256 is `1fee
   through the real dispatcher with a stubbed partition 4, and `test_stream.c`
   for the `0x0F` limits. `test_build.py`, the module suite and the node tests
   pass.
-- Measured on a full Toolbox build: the module is 6,608 bytes at app+`0xA5510`.
-  The original window is 5,168 bytes and the build without this command already
-  uses 5,132 of it, so the feature cannot fit there; every other adjacent range
-  is claimed (the far payloads are packed to their last byte, the free `my_app`
-  runs are patched by existing shims). The build now lets the module grow into
-  the 1,472-byte modem staging block that ends at `0xA6F00`, 32 bytes to spare,
-  and reports the remainder in `ble_kiss.modem_spill`. A build whose spill is
-  short can no longer be combined into the on-radio modem updater;
-  `combine_rc4.py` stops with a message that names the cause instead of failing
-  later on the stage size.
+- Measured on the full Toolbox bench build (dev feature set, `--resident-tx`):
+  the module links at app+`0xA3000` and is 6,652 bytes in the 8,616-byte
+  region `0xA3000`-`0xA51A8`. The unified menu draws the manual images from
+  its own lossless copies, so the stock GMRS QR image there is free, and the
+  S2 resource service starts at `0xA51A8`. The menu's pinned calls still land
+  on the old entry table, so `0xA5510`, `0xA5514` and `0xA5518` each hold a
+  four-byte jump to `0xA3000`, `0xA3004` and `0xA3008`. The original 5,168-byte
+  window at `0xA5510` is no longer used by the module.
+- The modem staging block stays a fixed reservation: the build zeroes
+  `0xA6940`-`0xA6F00` and reports `ble_kiss.modem_spill` as `0xa6940`, 1,472,
+  which is what `combine_rc4.py` checks. Staging the updater onto the Full and
+  Ham base pairs (the Ham pair rebuilt with `--no-33cm`) reconstructed the same
+  modem image in both, SHA-256
+  `fe2872db934e7f45965238cf2306f3ccad26a338f7e56fb67291191eaf9e1430`, the RC15
+  modem image, and the round-trip check in the combiner passed.
 - Not flashed: the image builds and the package hashes verify, but neither the
   record recipe nor the retune has run on a radio, and the bench checklist in
-  `docs/superpowers/specs/2026-12-05-ble-frequency-control-design.md` has not
-  been run.
+  `kiss-tnc/toolbox-control.md` has not been run.

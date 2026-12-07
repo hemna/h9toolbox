@@ -31,6 +31,9 @@ IMAGE_PARTS = ((0x6F368, 4800), (0x734A6, 6000))
 RC4_HEAP_END = 0x29900
 BLE_KISS_HEAP_END = 0x29880
 BLE_KISS_MODEM_SPILL = (0xA6940, 0x5C0)
+# The RC15 modem image, including the receive-window patch; the stage rebuilt
+# from it must match byte for byte.
+RX15_MODEM_SHA256 = "fe2872db934e7f45965238cf2306f3ccad26a338f7e56fb67291191eaf9e1430"
 RC4_VERSION = 0x04000106
 RC5_VERSION = (0, 1, 6, 5)
 
@@ -87,9 +90,9 @@ def build_combined(base: Path, stock_path: Path, output: Path, version: str | No
             start, size = firmware["ble_kiss"]["modem_spill"]
             if (int(start, 16), size) != BLE_KISS_MODEM_SPILL:
                 raise ValueError(
-                    f"BLE KISS uses {BLE_KISS_MODEM_SPILL[1] - size} bytes of the modem "
-                    "staging block, so the modem updater no longer fits: build without "
-                    "--dev-kiss for that pair, or move the staging block")
+                    f"BLE KISS reports modem staging {start}/{size}, not "
+                    f"{BLE_KISS_MODEM_SPILL[0]:#x}/{BLE_KISS_MODEM_SPILL[1]}: this "
+                    "firmware moved the staging block, so rebuild both halves of the pair")
             image_parts += (BLE_KISS_MODEM_SPILL,)
             code_limit = 0x660
         else:
@@ -105,6 +108,8 @@ def build_combined(base: Path, stock_path: Path, output: Path, version: str | No
     stage_start = stage_address - FAR_START
     stage_end = RESIDENT_START - FAR_START
     image = patch_modem((KISS / "APRS-1.0.15-rx15-rxff.bin").read_bytes())
+    if digest(image) != RX15_MODEM_SHA256:
+        raise ValueError("Reconstructed modem image differs from the RC15 modem image")
     extra_start = (len(far) + 3) & ~3
     image_offset = sum(size for _, size in image_parts)
     tail_start = stage_start + code_limit

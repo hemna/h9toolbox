@@ -32,7 +32,7 @@ void reply_poll(unsigned connection)
 }
 
 static struct pin_record vm;
-static int vm_good, allow_notify = 1, usb_plugged, unplug_prekey, uart_started;
+static int vm_good, vm_missing = 1, allow_notify = 1, usb_plugged, unplug_prekey, uart_started;
 static unsigned current_cccd, connects, ads, closes, presses, releases, sent;
 static unsigned usb_write_limit, usb_length, prekey, airtime;
 static uint8_t partition[0x10000];   /* partition 4: VFO records, modes and shifts */
@@ -50,7 +50,9 @@ void h9_ble_free(void *p) { assert(!depth); free(p); }
 int h9_ble_vm_read(unsigned key, void *data, unsigned count)
 {
     assert(key == PIN_VM_KEY && count == sizeof vm && !depth);
-    if (!vm_good) return -1;
+    /* The stock VM answers -252 for a missing record and a negative error for
+     * an unreadable partition. */
+    if (!vm_good) return vm_missing ? -252 : -1;
     memcpy(data, &vm, count);
     return (int)count;
 }
@@ -453,6 +455,73 @@ static void test_control(void)
     expect_record(fields, sizeof fields);
 }
 
+/* Re-read the PIN record from the VM, as a radio does on power-up. */
+static void reload_pin(void)
+{
+    CONTROL->magic = 0;
+    rx_length = 0;
+    ++TICK;
+    h9_ble_menu_poll();
+}
+
+/* The stored PIN record decides whether a SET runs. A missing record is the
+ * factory default and leaves SET open. An unreadable or malformed record keeps
+ * it locked, as does a configured record until the client unlocks. */
+static void test_pin_record_states(void)
+{
+    enum { A = 0x1950, MODE_A = 0xca2 };
+    uint8_t payload[H9_KISS_MAX_CONTROL];
+    uint32_t value;
+
+    memset(partition, 0, sizeof partition);
+    h9_control_f10_write(14550000u, partition + A);
+    partition[MODE_A] = 0xa5;
+
+    /* No record: SET runs. */
+    vm_good = 0, vm_missing = 1;
+    reload_pin();
+    control_frame(payload, set_payload(payload, 0, 14550000u, 0, 0xffff, 0xffff, 0, 0));
+    advance(4);
+    assert(partition[MODE_A] == 0xa4);
+    expect_code(H9_CONTROL_APPLIED);
+
+    /* An unreadable record keeps SET locked and the side untouched. */
+    vm_good = 0, vm_missing = 0;
+    reload_pin();
+    control_frame(payload, set_payload(payload, 0, 14652000u, 0, 0xffff, 0xffff, 0, 0));
+    advance(4);
+    assert(h9_control_f10_read(partition + A, &value) && value == 14550000u);
+    expect_code(H9_CONTROL_LOCKED);
+
+    /* A record that reads back but cannot be validated is locked too. */
+    memset(&vm, 0, sizeof vm);
+    vm.length = 5;
+    vm.version = 1;
+    vm_good = 1, vm_missing = 1;
+    reload_pin();
+    control_frame(payload, set_payload(payload, 0, 14652000u, 0, 0xffff, 0xffff, 0, 0));
+    advance(4);
+    assert(h9_control_f10_read(partition + A, &value) && value == 14550000u);
+    expect_code(H9_CONTROL_LOCKED);
+
+    /* A configured record stays locked until the client unlocks it. */
+    vm.magic = 0x4e495048u;   /* PIN_MAGIC */
+    memcpy(vm.digits, "radio", 5);
+    reload_pin();
+    control_frame(payload, set_payload(payload, 0, 14652000u, 0, 0xffff, 0xffff, 0, 0));
+    advance(4);
+    assert(h9_control_f10_read(partition + A, &value) && value == 14550000u);
+    expect_code(H9_CONTROL_LOCKED);
+
+    command("H9PUradio", 9);
+    advance(3);
+    rx_length = 0;
+    control_frame(payload, set_payload(payload, 0, 14652000u, 0, 0xffff, 0xffff, 0, 0));
+    advance(4);
+    assert(h9_control_f10_read(partition + A, &value) && value == 14652000u);
+    expect_code(H9_CONTROL_APPLIED);
+}
+
 int main(void)
 {
     static const struct h9_runtime_api runtime = { .abi = H9_RUNTIME_ABI, .packet_tx = guarded };
@@ -500,6 +569,7 @@ int main(void)
     assert(sent == 2);
 
     test_control();
+    test_pin_record_states();
 
     allow_notify = 0;
     command("H9W?", 4);

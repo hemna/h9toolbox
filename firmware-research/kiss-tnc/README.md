@@ -51,7 +51,7 @@ H9 OPS op, and both BLE and USB-C KISS accept it.
 Frames carry the radio's own storage layout: frequencies and the offset are
 4-byte little-endian BCD in 10 Hz units (`FF FF FF FF` for none), and tones
 are the 2-byte codes the radio stores — CTCSS as BCD tenths of a hertz
-(`06 70` is 67.0 Hz), DCS with its flag bit (`23 80` is D023N, `23 C0` is
+(`70 06` is 67.0 Hz), DCS with its flag bit (`23 80` is D023N, `23 C0` is
 D023R), `FF FF` for none. Direction is 0 simplex, 1 minus, 2 plus.
 
 | Op | Request |
@@ -75,7 +75,7 @@ rather than transmitting on the old frequency.
 
 This is host-tested and not yet flashed or run on a radio. The bench
 checklist and the code table are in the
-[design note](../../docs/superpowers/specs/2026-12-05-ble-frequency-control-design.md).
+[Toolbox Control note](toolbox-control.md).
 
 ## Legacy AF00 firmware and modem
 

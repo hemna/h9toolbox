@@ -110,11 +110,12 @@ static void initialize(void)
     struct control *c = CONTROL;
     h9_ops_init(&c->ops);
     c->pin_ready = 0;
-    /* As with the pinned 33 cm setting, a missing VM record is a valid
-     * factory default. An invalid existing record leaves BLE TX locked. */
+    c->pin.length = 0;
+    /* The stock VM reports a missing record as -252, which is the valid factory
+     * default: SET and TX stay open. A read error, a short read or a malformed
+     * record leaves pin_ready clear, so SET and TX stay locked. */
     int n = h9_ble_vm_read(PIN_VM_KEY, &c->pin, sizeof c->pin);
-    if (n <= 0) {
-        c->pin.length = 0;
+    if (n == -252) {
         c->pin_ready = 1;
     } else if (n == sizeof c->pin && c->pin.magic == PIN_MAGIC && c->pin.version == 1 &&
                c->pin.length >= H9_OPS_PIN_MIN && c->pin.length <= H9_OPS_PIN_MAX) {
@@ -361,8 +362,9 @@ static int write_checked(unsigned at, const uint8_t *data, unsigned length)
  * failed write restores the original record and mode. */
 static uint8_t apply_vfo(void *context, struct h9_control_vfo *v)
 {
-    /* The PIN gates SET here, the only path a SET has. */
-    if (CONTROL->pin_ready && CONTROL->pin.length && !h9_ops_unlocked(&CONTROL->ops))
+    /* The PIN gates SET here, the only path a SET has. A record that could not
+     * be validated leaves pin_ready clear and stays locked. */
+    if ((!CONTROL->pin_ready || CONTROL->pin.length) && !h9_ops_unlocked(&CONTROL->ops))
         return H9_CONTROL_LOCKED;
     struct h9_control_vfo now;
     now.side = v->side;

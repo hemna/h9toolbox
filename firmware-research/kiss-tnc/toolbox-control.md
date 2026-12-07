@@ -124,15 +124,20 @@ fields written by hand.
 
 ## Code size
 
-The module is linked at app+`0xA5510`. Its original window ends at `0xA6940`
-(5,168 bytes) and this command does not fit: the finished module is 6,608
-bytes, and the Toolbox build already used 5,132 of the 5,168. The only
-adjacent free range is the 1,472-byte modem staging block at
-`0xA6940`-`0xA6F00`, which the on-radio modem updater reserves for its
-relocated stage. The build now lets BLE KISS grow into that block and reports
-the remainder in `ble_kiss.modem_spill`; `combine_rc4.py` refuses to stage the
-modem updater when the remainder is short, with a message saying so. Leaving
-32 bytes free is the whole margin.
+The module links at app+`0xA3000`, where stock stored the GMRS manual QR
+image: the unified menu draws its own lossless copies of the manual images, so
+the 8,616-byte range `0xA3000`-`0xA51A8` is free, and the S2 resource service
+starts at the upper bound. The menu still calls the module's old entry table at
+`0xA5510`, `0xA5514` and `0xA5518`, so each slot keeps a four-byte jump to the
+new entry at `0xA3000`, `0xA3004` and `0xA3008`. The original window was 5,168
+bytes and the build without this command already used 5,132 of it.
+
+The 1,472-byte modem staging block at `0xA6940`-`0xA6F00` stays a fixed
+reservation: the build zeroes it for the on-radio modem updater and reports
+`ble_kiss.modem_spill` as `0xa6940`/1,472, which is what `combine_rc4.py`
+checks before staging the modem image. Staging the Full and Ham base pairs
+reconstructed the same modem image in both, the RC15 image
+`fe2872db934e7f45965238cf2306f3ccad26a338f7e56fb67291191eaf9e1430`.
 
 ## Authorisation
 
@@ -141,6 +146,11 @@ directly (`ops_protocol.c:145`): if no PIN is configured, allow; otherwise
 require the H9 OPS unlock. One unlock covers the session and is not consumed
 by a SET; disconnect clears it through `h9_ops_link_reset`. GET needs no
 unlock. `ops_protocol.c` gains `h9_ops_unlocked()`.
+
+A missing VM record (the stock VM's `-252`) is a confirmed factory default and
+leaves SET open. A read error, a short read or a malformed record clears
+`pin_ready`, and SET stays locked because it can no longer tell an absent PIN
+from a lost one.
 
 The same dispatcher serves the BLE and USB-KISS links. Both accept `0x0F`;
 the PIN rules are identical, and USB is physically at the radio.
@@ -189,14 +199,18 @@ the PIN rules are identical, and USB is physically at the radio.
 - `ble-kiss/test_native.c`: the frame through `h9_ble_att_write` into the
   dispatcher with a stubbed partition 4, proving the record fields, the forced
   VFO mode byte, the shift word, the stock refresh and redraw, the tracker
-  refusal, the PIN refusal and the rollback after a failed write.
+  refusal, the PIN refusal and the rollback after a failed write. It also
+  covers each PIN-record state: a missing record applies a SET, a read error
+  or a malformed record replies `85`, and a configured record replies `85`
+  before the unlock and `00` after.
 - `ble-kiss/test_stream.c`: `0x0F` accepted in and out, its limit enforced, and
   an oversized frame rejected as malformed.
 - `test_build.py`, the module tests and `node --test test/*.test.mjs` still
   pass.
-- A real firmware build and every hardware item below are still outstanding:
-  Docker, the stock `app.bin` and the Jieli image are not present on this
-  machine, so the code-window size and the expected hashes are unverified.
+- A real firmware build and every hardware item below are still outstanding.
+  The full bench build links the module at 6,652 bytes in the 8,616-byte
+  `0xA3000`-`0xA51A8` region, and a staged modem pair rebuilt the RC15 modem
+  image, but nothing has run on a TD-H9.
 
 ## Bench checklist
 
@@ -223,6 +237,6 @@ Run after flashing, before merge. None of it has been run yet.
 
 ## Release and PR
 
-Branch from `main`, PR to `main`, no version bump or release promotion here.
+Branch from `dev`, PR to `dev`, no version bump or release promotion here.
 The PR states the firmware must be flashed and the checklist run before merge,
 and records the result in `resource-flash-log.md` as the repo requires.

@@ -15,7 +15,7 @@ PROFILE_POINTERS = (0x23FF6, 0x4FCEA)
 PROFILE_SIZE_FIELDS = (0x4FCE2, 0x4FCF2)
 # Unified menu draws its separately encoded, pixel-verified copies of the three
 # manual images. Reserve part of the retired native HAM QR image here. The
-# packet bridge can use app+0xA5504..0xA6F00 without overlapping this reservation.
+# packet bridge sits at app+0xA3000 and the modem staging block at 0xA6940.
 PROFILE_START, PROFILE_LIMIT = 0xA6F00, 0xA7200
 ADV_DATA = 0xA7094
 
