@@ -29,6 +29,9 @@ Short version of the rules (details in the handbook, section 1):
   features by their name and firmware version. Use `dev` only for branch
   and deployment details in engineering documentation.
 
+- Use the deployed branch's `firmware-research/module-loader/VERSION` as the
+  single release pin for the installer and App Manager. Fail the build if the
+  rendered defaults or published packages disagree with that version.
 - Before calling a firmware PR to `main` ready to merge, state the intended
   public release version and verify the default installer and App Manager
   catalog from the PR's production deployment output. Use the normal URLs

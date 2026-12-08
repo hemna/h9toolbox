@@ -1,13 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-production_release=0.1.10-rc.11
-site_release=${1:-$production_release}
-versions=(0.1.7 0.1.8 0.1.9 0.1.10-rc.2 0.1.10-rc.10 "$production_release")
-update_apps=APRS
-if [[ "$site_release" != "$production_release" ]]; then
-  versions+=(0.1.10-rc.12 0.1.10-rc.14 "$site_release")
-  update_apps="About, Brick Breaker, GPS Info and APRS"
+loader=firmware-research/module-loader
+site_release=$(<"$loader/VERSION")
+if ! [[ "$site_release" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[1-9][0-9]*)?$ && -f "$loader/releases/$site_release/builds.json" ]]; then
+  echo "Missing or invalid packaged firmware release in $loader/VERSION: $site_release" >&2
+  exit 1
 fi
 
 # Publish the KISS TNC test page.
@@ -40,8 +38,8 @@ mkdir -p dist/apps/catalog/rc5
 cp "$preview_release"/apps/* dist/apps/catalog/rc5/
 
 # Publish the current firmware and retain earlier versions for recovery.
-for version in "${versions[@]}"; do
-  release=firmware-research/module-loader/releases/"$version"
+for release in "$loader"/releases/*/; do
+  version=$(basename "$release")
   (cd "$release" && sha256sum -c SHA256SUMS)
   cp "$release"/h9-toolbox-{firmware-v"$version"*.fw,v"$version"*-far.bin} dist/firmware-update/dev/
   mkdir -p "dist/apps/catalog/$version"
@@ -53,7 +51,7 @@ sed -e "s|id=\"optBuild\">|id=\"optBuild\" data-release-firmware data-next-firmw
   -e "s|H9 Toolbox Firmware v0.1.5|H9 Toolbox Firmware v$site_release|g" \
   -e "s|Load H9 Toolbox v0.1.5|Load H9 Toolbox v$site_release|g" \
   -e 's|hold Back from the channel screen to open the app menu|press Menu from the channel screen to open Toolbox|' \
-  -e "s|<!-- release-install-notes -->|<p class=\"fine\">If you have an armed APRS schedule, disarm it on the radio before entering update mode. An armed schedule can resume on restart.</p><p class=\"fine\">After installing v$site_release, update $update_apps in <a href=\"../apps/?catalog=$site_release\">App Manager</a>.</p>|" \
+  -e "s|<!-- release-install-notes -->|<p class=\"fine\">If you have an armed APRS schedule, disarm it on the radio before entering update mode. An armed schedule can resume on restart.</p><p class=\"fine\">After installing v$site_release, update your installed apps in <a href=\"../apps/?catalog=$site_release\">App Manager</a>.</p>|" \
   dist/firmware-update/index.html > dist/firmware-update/index.html.tmp
 mv dist/firmware-update/index.html.tmp dist/firmware-update/index.html
 
@@ -70,3 +68,5 @@ mv dist/firmware/index.html.tmp dist/firmware/index.html
 
 sed "s|In v0\.1\.10-rc\.11,|In v$site_release,|" dist/index.html > dist/index.html.tmp
 mv dist/index.html.tmp dist/index.html
+
+node scripts/verify-site-release.mjs

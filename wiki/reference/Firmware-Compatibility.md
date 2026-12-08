@@ -21,7 +21,7 @@ RC11 stands for **v0.1.10-rc.11**. The installer, primary firmware, far-flash pa
 - Read the installer version before loading. It determines the main package and matching far payload. Customizing options retains that release version.
 - Open the App Manager linked at the end of the install. Read the installed apps and check the offered catalog. An app catalog can gain releases within the same main firmware version.
 - Check **Setup → About** to confirm the firmware marker. About v1.3 shows the feature flags on RC11 and RC12. Use About v1.4 for RC14 and v1.5 for RC15. [About guide](../apps/about.md)
-- The public deployment source targets RC11. The original RC11 public catalog has nine entries. This wiki describes the expanded 27-entry catalog in the later RC11 source. An app may be absent if your deployment serves the earlier catalog. [Public build configuration](https://github.com/melidosian/h9toolbox/blob/main/scripts/build-site.sh) · [Expanded catalog](../../firmware-research/module-loader/releases/0.1.10-rc.11/apps/catalog.json)
+- The public installer and App Manager follow the [firmware version on main](https://github.com/melidosian/h9toolbox/blob/main/firmware-research/module-loader/VERSION). The original RC11 public catalog has nine entries. This wiki describes the expanded 27-entry catalog in the later RC11 source. An app may be absent if your deployment serves the earlier catalog. [Public build configuration](https://github.com/melidosian/h9toolbox/blob/main/scripts/build-site.sh) · [Expanded catalog](../../firmware-research/module-loader/releases/0.1.10-rc.11/apps/catalog.json)
 
 ## RC11 feature combinations
 
