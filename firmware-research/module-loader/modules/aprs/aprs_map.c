@@ -2,6 +2,9 @@
  * Up/Down zoom, Menu: next station, 1-5 or hold Menu: other screens, Back: station list.
  * Without a GPS fix the map centres on the selected station. */
 #include "aprs_core.h"
+#ifdef H9_TRACKER_NAV
+#include "aprs_nav.h"
+#endif
 
 enum { MAP_Y = TITLE_H, MAP_H = 90, CX = 80, CY = MAP_Y + 45, RADIUS_PX = 42, ZOOMS = 9, INFO_Y = FOOT_Y - 10 };
 static const uint16_t RADIUS_KM[ZOOMS] = { 1, 2, 5, 10, 20, 50, 100, 200, 500 };
@@ -61,7 +64,13 @@ static void draw(void)
         n = put_str(b, A->st[A->map_sel].call);
         b[n++] = ' ';
         put_range(b + n, &A->st[A->map_sel]);
+#ifdef H9_TRACKER_NAV
+        b[19] = 0;
         aprs_line(INFO_Y, b, UI_TEXT, UI_BG);
+        gfx_text(118, INFO_Y, "6 NAV", 5, 1, UI_HINT, UI_BG);
+#else
+        aprs_line(INFO_Y, b, UI_TEXT, UI_BG);
+#endif
     } else {
         aprs_line(INFO_Y, "NO POSITIONS YET", UI_DIM, UI_BG);
     }
@@ -82,6 +91,9 @@ unsigned module_main(const struct h9_api *api, unsigned self)
             A->list_sel = A->map_sel;
             if (aprs_tab(api, ev, TAB_MAP)) return 0;
         }
+#ifdef H9_TRACKER_NAV
+        else if (ev == EV_DIGIT + 6 && aprs_navigate(api, A->map_sel, NAV_APRS_MAP)) return 0;
+#endif
         else if (aprs_tab(api, ev, TAB_MAP)) return 0;
         else if (ev == EV_HOLD) { if (aprs_go(api, APRS_MSG) || aprs_go(api, APRS_LIST)) return 0; }
         else if (ev == EV_BACK) { aprs_go(api, APRS_LIST); return 0; }

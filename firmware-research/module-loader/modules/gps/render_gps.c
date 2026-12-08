@@ -17,6 +17,10 @@ static unsigned char host_tz_byte = 7;   /* UTC-5 */
 
 #include "h9mod.h"
 #include "gfx.h"
+#include "gnss_units.h"
+int radio_vm_read(unsigned k, void *p, unsigned n) { (void)k; (void)p; (void)n; return -252; }
+int radio_partition_read(unsigned p, unsigned o, void *dst, unsigned n)
+{ (void)p; (void)o; (void)n; *(uint8_t *)dst = GNSS_KMH; return 0; }
 static uint16_t fb[160 * 128];
 static unsigned wx0, wx1, wy0, wy1, wcur;
 void h9_lcd_window(unsigned x0, unsigned y0, unsigned x1, unsigned y1) { wx0 = x0; wy0 = y0; wx1 = x1; wy1 = y1; wcur = 0; }

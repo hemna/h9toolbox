@@ -22,6 +22,10 @@ APRS = "modules/aprs"
 COMMON = "modules/common"
 BEACON = [f"{APRS}/beacon_core.c", f"{APRS}/third_party/smartbeacon/smartbeacon.c"]
 EXTRA = {
+    "test_about.c": [f'-DABOUT_RELEASE="{(ROOT / "VERSION").read_text().strip()}"'],
+    "test_tracker.c": ["-ffunction-sections", "-Wl,--gc-sections", "modules/satpass/orbit.c", "modules/tracker/trk_deg.c"],
+    "test_aprs_lookup.c": ["-ffunction-sections", "-Wl,--gc-sections"],
+    "test_radio_reply.c": ["-ffunction-sections", "-Wl,--gc-sections"],
     "test_aprs_send.c": ["-ffunction-sections", "-fdata-sections", "-Wl,--gc-sections", f"{APRS}/aprs_tx.c"],
     "test_beacon.c": [*BEACON, f"{APRS}/aprs_tx.c"],
     "test_beacon_screen.c": BEACON,
@@ -30,6 +34,7 @@ EXTRA = {
     "test_beacon_tx.c": [f"{APRS}/beacon_core.c", f"{APRS}/aprs_tx.c"],
     "test_toolbox_settings_pair.c": [f"{COMMON}/toolbox_settings_pair.c"],
     "test_mail_pair.c": [f"{COMMON}/mail_pair.c", f"{COMMON}/toolbox_settings_pair.c"],
+    "test_waypoint_store.c": ["modules/waypoints/waypoint_store.c", f"{COMMON}/toolbox_settings_pair.c"],
     "test_sattrack.c": ["modules/satpass/orbit.c"],
     "test_robot36.c": ["modules/robot36/robot36.c", "-lm"],
     "test_ops_protocol.c": ["ble-kiss/ops_protocol.c"],

@@ -12,6 +12,8 @@ static union {
 static struct control control;
 static struct h9_runtime_prefix runtime_prefix;
 static unsigned depth;
+static struct h9_reply_window test_reply;
+#define H9_REPLY (&test_reply)
 #define H9_BLE_HOST
 #define CONTROL (&control)
 #define B(addr) (ram.bytes[(addr)])
@@ -21,6 +23,13 @@ static unsigned depth;
 #define LOCK() do { assert(!depth); depth = 1; } while (0)
 #define UNLOCK() do { assert(depth); depth = 0; } while (0)
 #include "native.c"
+
+static unsigned reply_starts;
+void reply_poll(unsigned connection)
+{
+    if (connection && test_reply.pending) ++reply_starts;
+    test_reply.pending = 0;
+}
 
 static struct pin_record vm;
 static int vm_good, allow_notify = 1, usb_plugged, unplug_prekey, uart_started;
@@ -311,6 +320,8 @@ int main(void)
     assert(ads == 2 && !BLE_HANDLE);
     advance(2);
     assert(!CONTROL->link);
+    assert(reply_starts == sent);
     test_usb();
+    assert(reply_starts == sent);
     return 0;
 }

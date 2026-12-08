@@ -2,6 +2,16 @@
  * Gameplay bytes match the hardware-tested stage-26 body exactly.
  * Stock reset/app_core, controller setup, and lower LCD transfer remain. */
     .section .text,"ax",@progbits
+    .ifdef TOOLBOX_GAME_EXIT
+    /* App Manager runs on an initialized display. Keep the caller's frame
+     * (including r15, used for the score) for the return to Toolbox. */
+    .globl brick_breaker_module_entry
+brick_breaker_module_entry:
+    [--sp] = {rets, r15-r4}
+    sp += -136
+    r8 = sp + 0
+    call clear_screen
+    .else
     .globl hello_display_hook
 hello_display_hook:
     /* GPIO9 breathing LED was proven from the replacement reset probe. */
@@ -126,6 +136,7 @@ panel_command_done:
     r3 = 0x01e79dc6
     call r3
 
+    .endif
 ball_start:
     /* Persistent state: ball x/y, dx/dy, paddle x, key address, score. */
     r9 = 64
@@ -138,6 +149,9 @@ ball_start:
     r0 = 0x3fffffff
     [r8+132] = r0
     call draw_bricks
+    .ifdef TOOLBOX_GAME_EXIT
+    call draw_exit_hint
+    .endif
     r0 = 136
     r1 = 0
     call draw_score
@@ -160,14 +174,26 @@ ball_loop:
     r0 = 20
     r3 = 0x01e516c6
     call r3
+    .ifdef TOOLBOX_GAME_EXIT
+    call game_key
+    if (r0 == 15) goto game_exit
+    .else
     r3 = 0x01e515ac
     call r3
+    .endif
     [r8+128] = r13
     r6 = r9
     r7 = r10
+    .ifndef TOOLBOX_GAME_EXIT
     r0 = b[r14+0] (u)
+    .endif
     if (r0 == 12) goto paddle_left
+    .ifdef TOOLBOX_GAME_EXIT
+    if (r0 == 6) goto paddle_left     /* 4 */
+    if (r0 == 8) goto paddle_right    /* 6 */
+    .else
     if (r0 == 15) goto paddle_right
+    .endif
     goto ball_advance
 paddle_left:
     if (r13 == 0) goto ball_advance
@@ -294,6 +320,9 @@ ball_draw_paddle:
 
 game_over:
     call clear_screen
+    .ifdef TOOLBOX_GAME_EXIT
+    call draw_exit_hint
+    .endif
     r6 = 44
     r7 = game_over_text
     r5 = 9
@@ -313,9 +342,14 @@ game_over_letters:
     r1 = 72
     call draw_score
 game_over_wait:
+    .ifdef TOOLBOX_GAME_EXIT
+    call game_key
+    if (r0 == 15) goto game_exit
+    .else
     r3 = 0x01e515ac
     call r3
     r0 = b[r14+0] (u)
+    .endif
     if (r0 == 13) goto game_restart
     r0 = 20
     r3 = 0x01e516c6
@@ -324,6 +358,52 @@ game_over_wait:
 game_restart:
     call clear_screen
     goto ball_start
+
+    .ifdef TOOLBOX_GAME_EXIT
+/* Confirm Back across two ADC scans before returning to the menu. */
+game_key:
+    [--sp] = rets
+    r3 = 0x01e515ac
+    call r3
+    r0 = b[r14+0] (u)
+    if (r0 != 15) goto game_key_done
+    r0 = 20
+    r3 = 0x01e516c6
+    call r3
+    r3 = 0x01e515ac
+    call r3
+    r0 = b[r14+0] (u)
+game_key_done:
+    pc = [sp++]
+
+game_exit:
+    r0 = 20
+    r3 = 0x01e516c6
+    call r3
+    r3 = 0x01e515ac
+    call r3
+    r0 = b[r14+0] (u)
+    if (r0 != 0) goto game_exit
+    sp += 136
+    {pc, r15-r4} = [sp++]
+
+draw_exit_hint:
+    [--sp] = {rets, r7-r4}
+    r6 = 0
+    r7 = exit_text
+exit_letter:
+    r2 = b[r7+0] (u)
+    r2 = r2 << 3
+    r3 = font_glyphs
+    r2 += r3
+    r0 = r6
+    r1 = 0
+    call draw_glyph
+    r7 += 1
+    r6 += 8
+    if (r6 != 104) goto exit_letter
+    {pc, r7-r4} = [sp++]
+    .endif
 
 draw_bricks:
     [--sp] = {rets, r7-r4}
@@ -432,6 +512,19 @@ font_glyphs:
     .byte 0x66,0x66,0x66,0x66,0x66,0x3c,0x18,0
     .byte 0x7c,0x66,0x66,0x7c,0x78,0x6c,0x66,0
     .byte 0,0,0,0,0,0,0,0
+    .ifdef TOOLBOX_GAME_EXIT
+    /* B C K X I T /, for 4/6 BACK EXIT. */
+    .byte 0x7c,0x66,0x66,0x7c,0x66,0x66,0x7c,0
+    .byte 0x3c,0x66,0x60,0x60,0x60,0x66,0x3c,0
+    .byte 0x66,0x6c,0x78,0x70,0x78,0x6c,0x66,0
+    .byte 0x66,0x66,0x3c,0x18,0x3c,0x66,0x66,0
+    .byte 0x3c,0x18,0x18,0x18,0x18,0x18,0x3c,0
+    .byte 0x7e,0x18,0x18,0x18,0x18,0x18,0x18,0
+    .byte 0x03,0x06,0x0c,0x18,0x30,0x60,0x40,0
+exit_text:
+    .byte 4,24,6,17,18,11,19,20,17,13,21,22,23
+    .balign 2
+    .endif
 game_over_text:
     .byte 10,11,12,13,17,14,15,13,16
     .byte 0

@@ -150,7 +150,9 @@ test('the Python-built bundle parses here (when built)', { skip: !existsSync(bui
 });
 
 // ---- catalog (dist/apps/catalog.mjs, catalog/ written by publish_catalog.py)
-import { appState, fetchApp, fetchModule, loadCatalog, menuState, partsOf, selectAppCatalog, withModule, withModules, withUpdatedMenu, withoutApp, withoutModule } from '../dist/apps/catalog.mjs';
+import { appState, fetchApp, fetchModule, groupCatalogApps, loadCatalog, menuState, partsOf, selectAppCatalog, withApp, withModule, withModules, withUpdatedMenu, withoutApp, withoutModule } from '../dist/apps/catalog.mjs';
+
+import { appPreviews } from '../dist/apps/previews.mjs';
 
 const catalogDir = new URL('../dist/apps/catalog/', import.meta.url);
 const fileFetch = async url => {
@@ -159,6 +161,34 @@ const fileFetch = async url => {
   const bytes = readFileSync(path);
   return { ok: true, status: 200, json: async () => JSON.parse(bytes), arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length) };
 };
+
+test('app sections group the RC11 catalog and keep catalog order within each section', async () => {
+  const catalog = await loadCatalog(new URL('../firmware-research/module-loader/releases/0.1.10-rc.11/apps/', import.meta.url), fileFetch);
+  const groups = groupCatalogApps(catalog.apps);
+  assert.deepEqual(groups.map(group => group.title), ['Games', 'Utilities', 'Research Probes']);
+  assert.deepEqual(groups.map(group => group.apps.length), [13, 9, 4]);
+  assert.deepEqual(groups[0].apps, catalog.apps.filter(app => app.category === 'Games'));
+  assert.ok(groups[1].apps.some(app => app.id === 'aprs'));
+  assert.deepEqual(groups[2].apps.map(app => app.id), ['aprs_monitor', 'lock_status', 'lock_research', 'vfo_probe']);
+  assert.deepEqual(groupCatalogApps([{ id: 'uncategorized' }]).map(group => group.title), ['Utilities']);
+});
+
+test('the classic and RC11 Info pages resolve screen previews for every app', async () => {
+  const classic = await loadCatalog(catalogDir, fileFetch);
+  const rc11 = await loadCatalog(new URL('../firmware-research/module-loader/releases/0.1.10-rc.11/apps/', import.meta.url), fileFetch);
+  for (const catalog of [classic, rc11]) {
+    for (const app of catalog.apps) {
+      const previews = appPreviews(app, catalog.base);
+      assert.ok(previews.length, app.id);
+      for (const { src, caption } of previews) {
+        const image = readFileSync(src);
+        assert.equal(image.toString('ascii', 1, 4), 'PNG', src.href);
+        assert.equal(image.readUInt32BE(16) * 4, image.readUInt32BE(20) * 5, src.href);
+        assert.ok(caption.trim(), src.href);
+      }
+    }
+  }
+});
 
 test('published catalog: every file matches its entry', async () => {
   const catalog = await loadCatalog(catalogDir, fileFetch);
@@ -243,6 +273,12 @@ test('dev catalog recognizes the bench apps and restores a downgraded menu in on
   const standaloneBeacon = [oldMenu, diagnostic, aprs.find(m => m.name === 'APRS BEACON')];
   assert.deepEqual(await withUpdatedMenu(bench, standaloneBeacon, { fetcher: fileFetch }), [newMenu, diagnostic, beacon]);
 
+  const renamed = { ...benchAprs, previousName: 'OLD STATIONS' };
+  const renamedBench = { ...bench, apps: [renamed] };
+  const oldName = { ...beacon, name: renamed.previousName };
+  assert.deepEqual(await withUpdatedMenu(renamedBench, [oldMenu, diagnostic, oldName], { fetcher: fileFetch }),
+    [newMenu, diagnostic, ...expectedApps.filter(module => partsOf(renamed).some(part => part.name === module.name))]);
+
   const differentMenu = [MENU, ...installed.slice(1)];
   assert.deepEqual(menuState(bench, differentMenu), { status: 'different', canUpdate: false });
   assert.deepEqual(menuState(bench, differentMenu, true), { status: 'different', canUpdate: true });
@@ -269,4 +305,30 @@ test('multi-module app: added, updated and removed together', () => {
   assert.equal(appState(item, partial, partial).status, 'outdated');
   assert.deepEqual(withoutApp(staged, item).map(m => m.name), ['MENU']);
   assert.equal(appState(item, staged, withoutApp(staged, item)).status, 'removing');
+});
+
+test('updating or removing an app replaces its previous main module name', () => {
+  const parts = parseBundle(buildBundle([mod('TRACKSVR', 300), mod('.WPT EDIT', 200)]));
+  const item = {
+    name: 'TRACKSVR', previousName: 'WAYPOINTS',
+    modules: parts.map(part => ({ name: part.name, crc16: part.crc.toString(16).padStart(4, '0') })),
+  };
+  const other = mod('OTHER APP', 120);
+  const installed = [MENU, { ...parts[0], name: item.previousName }, other, parts[1]];
+  assert.equal(appState(item, installed, installed).status, 'outdated');
+  const updated = withApp(installed, parts, null, item);
+  assert.equal(appState(item, installed, updated).status, 'updating');
+  assert.deepEqual(updated, [MENU, parts[0], other, parts[1]]);
+  assert.deepEqual(withApp([...installed, parts[0]], parts, null, item), [MENU, other, parts[1], parts[0]]);
+  assert.deepEqual(withApp(updated, parts, null, item), updated);
+  assert.deepEqual(withoutApp(installed, item), [MENU, other]);
+  assert.deepEqual(withoutApp(updated, item), [MENU, other]);
+});
+
+test('updating Mines keeps both numbered game shortcuts', () => {
+  const old = mod('MINES', 160);
+  const current = mod('MINESWIPER', 180);
+  const snake = mod('SNAKE', 100);
+  const item = { name: current.name, previousName: old.name };
+  assert.deepEqual(withApp([MENU, old, snake], [current], null, item), [MENU, current, snake]);
 });

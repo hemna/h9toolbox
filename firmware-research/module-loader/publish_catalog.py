@@ -31,7 +31,9 @@ def smartbeacon_catalog(meta: dict, bundle_path: Path, data: bytes, built: dict,
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     firmware = manifest["firmware"]
     version = firmware_version or firmware["firmware_version"]
-    feature_presets = version in {"0.1.10-rc.10", "0.1.10-rc.11"}
+    about_versions = {"0.1.10-rc.10": "1.2", "0.1.10-rc.11": "1.3", "0.1.10-rc.12": "1.3",
+                      "0.1.10-rc.14": "1.4", "0.1.10-rc.15": "1.5"}
+    feature_presets = version in about_versions
     resident = firmware["resident_beacon"] or {}
     if (firmware["loader_api"] != 5 or not resident.get("auto_tx")
             or manifest["bundle"]["sha256"] != sha256(data).hexdigest()
@@ -67,7 +69,7 @@ def smartbeacon_catalog(meta: dict, bundle_path: Path, data: bytes, built: dict,
     apps = []
     for classic in meta["apps"]:
         app = {key: value for key, value in classic.items() if key != "screenshots"}
-        if app["id"] != "aprs":
+        if app["id"] != "aprs" and not app.get("optional"):
             app["version"] += "-dev"
         if app["id"] == "aprs":
             app.update(
@@ -89,20 +91,60 @@ def smartbeacon_catalog(meta: dict, bundle_path: Path, data: bytes, built: dict,
                 app["notes"].append("For packet clients, use Bluetooth LE KISS or select USB KISS in Radio Tools. Turn USB KISS off to resume USB programming.")
         apps.append(app)
     apps.append({
-        "id": "about", "name": "ABOUT", "title": "About", "version": "1.2" if feature_presets else "1.1",
+        "id": "about", "name": "ABOUT", "title": "About", "version": about_versions.get(version, "1.1"),
         "category": "Setup", "description": "Show the installed firmware version and build options.",
     })
     return {"profile": "smartbeacon", "menu": menu, "apps": apps}
+
+
+def catalog_modules(bundle_path: Path, data: bytes) -> dict:
+    """Read the radio starter bundle and its manifest's optional downloads."""
+    built = {module["name"]: module for module in build.parse_bundle(data)}
+    manifest_path = bundle_path.with_name("h9_toolbox_modules-manifest.json")
+    if not manifest_path.is_file():
+        return built
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    extras = manifest.get("catalog_modules", [])
+    if extras and manifest["bundle"]["sha256"] != sha256(data).hexdigest():
+        raise SystemExit("The optional app downloads do not match this starter bundle.")
+    for item in extras:
+        filename = item["file"]
+        if Path(filename).name != filename or not filename.endswith(".h9mod"):
+            raise SystemExit(f"Invalid optional app filename {filename!r}")
+        extra = (bundle_path.parent / "modules" / filename).read_bytes()
+        if sha256(extra).hexdigest() != item["sha256"]:
+            raise SystemExit(f"Optional module {filename} does not match its manifest checksum.")
+        modules = build.parse_bundle(extra)
+        if len(modules) != 1 or modules[0]["name"] in built:
+            raise SystemExit(f"Optional module {filename} is not a unique single-module download.")
+        built[modules[0]["name"]] = modules[0]
+    return built
 
 
 def publish(bundle_path: Path = BUNDLE, out: Path = OUT, *, smartbeacon: bool = False,
             firmware_version: str | None = None) -> dict:
     meta = json.loads(SOURCE.read_text(encoding="utf-8"))
     data = bundle_path.read_bytes()
-    built = {m["name"]: m for m in build.parse_bundle(data)}
+    built = catalog_modules(bundle_path, data)
     if smartbeacon:
         meta = smartbeacon_catalog(meta, bundle_path, data, built, firmware_version)
     out.mkdir(parents=True, exist_ok=True)
+
+    apps = []
+    for item in meta["apps"]:
+        app = dict(item)
+        if app.pop("optional", False) and app["name"] not in built:
+            continue
+        if app["id"] == "aprs" and "TRACKER" in built:
+            app["version"] = "1.1.1"
+            app["controls"] = [
+                *app["controls"],
+                "With Tracker installed, press 6 (NAV) in Station Info or Map to open Tracker's Radar for the selected station with a known position. Press Back from Radar to reach the Tracker menu, then Back to return to APRS.",
+            ]
+        if app["id"] == "tracker" and "TRACKSVR" in built:
+            app["version"] = "1.1.1"
+            app["controls"] = [*app["controls"], "Open Tracker Saver from the Tracker menu to save or recall positions."]
+        apps.append(app)
 
     def entry(item: dict) -> dict:
         names = item.get("modules", [item["name"]])
@@ -123,7 +165,7 @@ def publish(bundle_path: Path = BUNDLE, out: Path = OUT, *, smartbeacon: bool = 
         return {**item, "modules": parts, "file": file, "bytes": sum(p["bytes"] for p in parts),
                 "ram": max(p["ram"] for p in parts), "crc16": parts[0]["crc16"], "sha256": sha256(data).hexdigest()}
 
-    catalog = {"format": 1, "menu": entry(meta["menu"]), "apps": [entry(a) for a in meta["apps"]]}
+    catalog = {"format": 1, "menu": entry(meta["menu"]), "apps": [entry(app) for app in apps]}
     if smartbeacon:
         catalog["profile"] = meta["profile"]
     ids = [catalog["menu"]["id"], *(a["id"] for a in catalog["apps"])]
@@ -133,6 +175,9 @@ def publish(bundle_path: Path = BUNDLE, out: Path = OUT, *, smartbeacon: bool = 
     for stale in out.glob("*.h9mod"):
         if stale.name not in {f"{i}.h9mod" for i in ids}:
             stale.unlink()
+    license_files = {app["credits"]["licenseFile"] for app in apps if "credits" in app}
+    for filename in license_files:
+        (out / filename).write_bytes(SOURCE.with_name(filename).read_bytes())
     (out / "catalog.json").write_text(json.dumps(catalog, indent=1) + "\n", encoding="utf-8")
     # The satellites SAT PASS can track: the App Manager's settings list and the data it builds from them.
     (out / "satellites.json").write_bytes((ROOT / "modules" / "satpass" / "satellites.json").read_bytes())

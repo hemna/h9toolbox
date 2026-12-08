@@ -76,3 +76,20 @@ test('APRS interval, callsign, and options validate before editing', () => {
   assert.throws(() => writeSetting(original, find('call'), 'TOOLONG'), /ASCII/);
   assert.throws(() => writeSetting(original, find('ssid'), '17'), /listed/);
 });
+
+test('Start Scan round-trips for each PF gesture in its own clone-image byte', () => {
+  const offsets = { pf1Short: 0xc99, pf2Short: 0xc9a, pf1Long: 0xc9c, pf2Long: 0xc9d };
+  for (const [id, offset] of Object.entries(offsets)) {
+    const setting = find(id);
+    const original = image();
+    const expected = original.slice();
+    expected[offset] = 9;
+    assert.deepEqual(setting.options.find(([, label]) => label === 'Start Scan'), [9, 'Start Scan', 'Toolbox RC14+']);
+    const changed = writeSetting(original, setting, '9');
+    assert.deepEqual(changed, expected);
+    assert.equal(readSetting(changed, setting), '9');
+  }
+  for (const id of ['topShort', 'topLong']) {
+    assert.throws(() => writeSetting(image(), find(id), '9'), /listed/);
+  }
+});

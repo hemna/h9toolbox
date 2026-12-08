@@ -32,6 +32,10 @@ ml_rx_register_write:
     /* Replay the prologue replaced at app+0x5060a. r4 temporarily retains
      * the register number while the standard C ABI returns a new value. */
     [--sp] = {rets, r6-r4}
+    .ifdef ML_KISS_REPLY
+    if (r0 == 0x30) goto register_adjust
+    if (r0 == 0x47) goto register_adjust
+    .endif
     if (r0 == 0x43) goto register_adjust
     if (r0 != 0x4e) goto register_rejoin
 register_adjust:
@@ -84,3 +88,42 @@ h9_rx_write:
      * The stock continuation saves its usual scratch registers and handles SPI. */
     [--sp] = {rets, r6-r4}
     goto register_rejoin
+
+/* Called by stock after distinguishing short and long presses. The native
+ * release handlers are separate, including the immediate PTT2 / OD PTT path. */
+    .globl ml_pf_short
+ml_pf_short:
+    if (r0 == 9) goto pf_scan
+    [--sp] = {rets, r5, r4}
+    r2 = r0
+    r3 = 0x01e7e31c
+    goto r3
+
+    .globl ml_pf_long
+ml_pf_long:
+    if (r0 == 9) goto pf_scan
+    [--sp] = {rets, r4}
+    r4 = r0
+    r3 = 0x01e7e3fa
+    goto r3
+
+pf_scan:
+    goto h9_pf_start_scan
+
+    .ifdef ML_KISS_REPLY
+    .globl ml_reply_sleep
+ml_reply_sleep:
+    /* Stock reached the sleep edge of its duty cycle. If a packet reply is
+     * due, restart the idle counter before stock toggles the RF route. */
+    [--sp] = {rets, r2-r0}
+    call h9_reply_listening
+    if (r0 != 0) goto reply_awake
+    {rets, r2-r0} = [sp++]
+    r1 = b[r4+73] (u)
+    r3 = 0x01e7bbd0
+    goto r3
+reply_awake:
+    {rets, r2-r0} = [sp++]
+    r3 = 0x01e7bc10
+    goto r3
+    .endif

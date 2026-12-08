@@ -1,6 +1,7 @@
 /* BR23 wiring for the portable BLE profile. The ATT callback queues data.
  * The stock my_app task owns RF, asynchronous notifications and recovery. */
 #include "native.h"
+#include "reply_window.h"
 #include "ops_protocol.h"
 #include "policy.h"
 #include "stream.h"
@@ -38,7 +39,14 @@ struct control {
     uint8_t pin_ready, usb_mode;
     struct pin_record pin;
 };
-_Static_assert(sizeof(struct control) <= H9_BLE_CONTROL_BYTES, "KISS native control RAM");
+_Static_assert(sizeof(struct control) <= H9_REPLY_RAM - H9_BLE_CONTROL_RAM, "KISS control overlaps reply state");
+_Static_assert(sizeof(struct h9_reply_window) <= H9_BLE_CONTROL_RAM + H9_BLE_CONTROL_BYTES - H9_REPLY_RAM,
+               "KISS reply state overlaps channel labels");
+#ifndef H9_BLE_HOST
+#define reply_poll ((void (*)(unsigned))H9_REPLY_POLL_ADDR)
+#else
+void reply_poll(unsigned connected);
+#endif
 
 #ifndef H9_BLE_HOST
 #define CONTROL ((struct control *)H9_BLE_CONTROL_RAM)
@@ -350,6 +358,7 @@ static void stock_packet(const void *data, unsigned length)
             (h9_ble_rf_read(0x30) & 0x4000)) {
             h9_ble_write_modem(link->tx_wire, size);
             h9_ble_delay(h9_packet_airtime_ms(data, length));
+            H9_REPLY->pending = 1;
         }
         h9_ble_ptt_release(0);
         c->sending = 1;
@@ -438,7 +447,10 @@ static void poll(unsigned radio_idle)
     struct control *c = CONTROL;
     if (c->magic != CONTROL_MAGIC) initialize();
     uint32_t now = TICK;
-    if (now == c->last_tick) return;
+    if (now == c->last_tick) {
+        if (!radio_idle) reply_poll(0);
+        return;
+    }
     c->last_tick = now;
     if (c->usb_mode && !h9_usb_kiss_available()) h9_usb_kiss_mode(1);
     uint16_t handle = selected_handle();
@@ -463,6 +475,7 @@ static void poll(unsigned radio_idle)
             if (done) frame->length = 0;
         }
     }
+    reply_poll(radio_idle && !PROGRAMMING && link_for(selected_handle()) ? c->generation + 1u : 0);
     if (radio_idle && handle != USB_LINK) watchdog(now, handle, listening, link ? link->send_stalls : 0);
 }
 

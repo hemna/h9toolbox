@@ -2,14 +2,15 @@
 
 Free browser tools and custom firmware for the TIDRADIO TD-H9.
 
-[Open H9 Toolbox](https://h9toolbox.com/) · [Explore the firmware](https://h9toolbox.com/firmware/) · [Bluetooth programmer](https://h9toolbox.com/programmer/) · [App Manager](https://h9toolbox.com/apps/) · [Changelog](CHANGELOG.md)
+[Open H9 Toolbox](https://h9toolbox.com/) · [Explore the firmware](https://h9toolbox.com/firmware/) · [Bluetooth programmer](https://h9toolbox.com/programmer/) · [App Manager](https://h9toolbox.com/apps/) · [Wiki](wiki/Home.md) · [Changelog](CHANGELOG.md)
 
 ## H9 Toolbox Firmware
 
-H9 Toolbox Firmware v0.1.10-rc.11 builds on the stock Type-C v1.0.38
-firmware and keeps your saved channels and settings. Press **Menu** from
-the channel screen to open Toolbox. If you included Quick Change at
-install, hold **Back** to open it.
+H9 Toolbox Firmware builds on the stock Type-C v1.0.38 firmware. It keeps
+your saved channels and settings and adds an app menu. On current unified
+menu builds, press **Menu** from the channel screen to open Toolbox.
+If Quick Change was included, hold **Back** to open it. On v0.1.5,
+hold **Back** for the app menu. [Radio controls](wiki/guide/Radio-Controls.md)
 
 - **APRS.** View heard stations, distance and bearing, a map around your GPS
   position, and messages. **Review Send** shows the transmit channel name
@@ -40,12 +41,12 @@ install, hold **Back** to open it.
    Find stock firmware under **Advanced**. Keep USB connected through
    verification. Select the optional `.h9hid` backup for an exact rollback.
    The updater requests a reboot after verification and gives manual
-   restart instructions if the radio stays in update mode.
+   restart instructions if the radio stays in update mode. [Firmware installer guide](wiki/guide/Firmware-Installer.md)
 3. With the radio on its normal channel screen, use the App Manager linked
    from your updater to choose apps and select **Write to radio**.
    Update **APRS** to get the new Send screen. Add or update **About**,
    then open **Setup → About** on the radio to see the installed version
-   and build options.
+   and build options. [About guide](wiki/apps/about.md)
    [App Manager](https://h9toolbox.com/apps/)
 4. If you want full KISS TNC and the updater verifies that the modem
    update was staged, follow **Optional: Unlock KISS TNC** on the restart
@@ -63,6 +64,7 @@ APRS modem uses its own recovery procedure. [TD-H9 recovery guide](https://h9too
 
 ## Project files
 
+- [Build your first app with AI](wiki/development/Contributor-Quick-Start.md) walks through making and trying a Toolbox app with a coding tool.
 - [Module loader and apps](firmware-research/module-loader/README.md) contains the Toolbox sources and build instructions.
 - [Firmware research](firmware-research/README.md) contains the analysis, replacement-source work, USB flasher, and HID recovery tools.
 - [VFO control discovery](prototypes/vfo-control/README.md) contains the Bluetooth remote-control experiment and hardware observations.
@@ -71,22 +73,30 @@ APRS modem uses its own recovery procedure. [TD-H9 recovery guide](https://h9too
 
 The `htcommander` repository is a separate project with its own TD-H9 integration.
 
+## Contributors
+
+Thanks to dkxce for the MIT-licensed code and ideas behind Tracker,
+Tracker Saver, Bootscreen, DKXCEPIC, the lock tools and the expanded
+on-radio game catalog.
+[TDH9Apps source](https://github.com/dkxce/TDH9Apps) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+
 ## Hosting
 
 GitHub Pages builds `main` with `scripts/build-site.sh` for
 [h9toolbox.com](https://h9toolbox.com/). Cloudflare Pages builds `dev` with
 `scripts/build-dev-site.sh` for [dev.h9toolbox.com](https://dev.h9toolbox.com/)
 and records that commit at [`/dev-build.txt`](https://dev.h9toolbox.com/dev-build.txt).
-The production installer defaults to H9 Toolbox Firmware v0.1.10-rc.11
-with the Full preset. The `dev` deployment stages changes before
-promotion to `main`. Both deployments serve the main firmware, far-flash
-payload and matching App Manager catalog.
+The production installer defaults to H9 Toolbox Firmware v0.1.10-rc.11 with the Full preset.
+The staging build targets H9 Toolbox Firmware v0.1.10-rc.12 and retains the RC11 installer and app catalog.
+The `dev` branch stages changes before promotion to `main`, including app
+catalog updates that can ship independently from the firmware version.
+[Release and catalog compatibility](wiki/reference/Firmware-Compatibility.md)
 
 The production site uses Google Analytics 4 for page views and automatic
 interaction events. The tag runs only on `h9toolbox.com`. H9 Toolbox keeps
 radio images, channels, and settings out of Analytics.
 
-**AI disclosure:** H9 Toolbox was entirely and responsibly AI generated under human direction.
+**AI disclosure:** H9 Toolbox uses AI-generated code under human direction and includes credited third-party contributions.
 
 ## Bluetooth programmer
 

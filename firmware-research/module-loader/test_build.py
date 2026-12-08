@@ -76,6 +76,46 @@ class UnifiedMenu(unittest.TestCase):
         self.assertIn("r1 = r10\n    goto ml_call_loaded", far_entry)
 
 
+class BrickBreaker(unittest.TestCase):
+    def test_catalog_game_returns_on_back_from_both_screens(self):
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder)
+            game = build.build_brick_breaker(out, flash_shared=True)
+            program = build.elf.read((out / "mod_brick_breaker.elf").read_bytes())
+        body = game["body"]
+        symbols = {s.name: s.value - build.LOAD for s in program.symbols}
+        decode = build.objdump.decoder_for(build.table.load(), mcpu="r3").decode
+
+        def instructions(start, end):
+            offset = symbols[start]
+            while offset < symbols[end]:
+                _, _, size, operation = decode(body, offset)
+                offset += size
+                yield offset, operation
+
+        def key_branches(start, end):
+            branches = {}
+            for after, operation in instructions(start, end):
+                match = re.fullmatch(r"if \(r0 == (\d+)\) goto (-?\d+)", operation)
+                if match:
+                    branches[int(match[1])] = after + int(match[2])
+            return branches
+
+        play = key_branches("ball_loop", "paddle_left")
+        over = key_branches("game_over_wait", "game_restart")
+        self.assertEqual(play[15], symbols["game_exit"])
+        self.assertEqual(over[15], play[15])
+        self.assertEqual((play[6], play[8]), (symbols["paddle_left"], symbols["paddle_right"]))
+        self.assertEqual(over[13], symbols["game_restart"])
+        entry = [op for _, op in instructions("brick_breaker_module_entry", "ball_start")]
+        exit_ops = [op for _, op in instructions("game_exit", "draw_exit_hint")]
+        self.assertEqual(entry[:2], ["[--sp] = {rets, r15-r4}", "sp += -136"])
+        self.assertEqual(exit_ops[-2:], ["sp += 136", "{pc, r15-r4} = [sp++]"])
+        for version in ("0.1.10-rc.11", "0.1.10-rc.12"):
+            packaged = ROOT / "releases" / version / "apps" / "brick_breaker.h9mod"
+            self.assertEqual(packaged.read_bytes(), build.bundle([game]))
+
+
 class SerialCloneWrite(unittest.TestCase):
     """USB clone writes use sector-aware writes, including channels in unified builds."""
 

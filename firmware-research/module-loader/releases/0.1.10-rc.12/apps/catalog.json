@@ -1,0 +1,1009 @@
+{
+ "format": 1,
+ "menu": {
+  "id": "menu",
+  "name": "MENU",
+  "title": "Toolbox menu",
+  "description": "Unified Menu-key interface with settings, channels, APRS and optional Quick Change.",
+  "version": "2.2",
+  "replaces": [
+   "ac00",
+   "f1a7",
+   "522b",
+   "f31f"
+  ],
+  "summary": "Press Menu to open Toolbox from the channel screen.",
+  "controls": [
+   "Up and Down move or adjust. Menu opens or saves. Back returns one level.",
+   "If Quick Change was included at install, hold Back on the channel screen to open it."
+  ],
+  "notes": [
+   "Use matching H9 Toolbox Firmware v0.1.10-rc.12."
+  ],
+  "modules": [
+   {
+    "name": "MENU",
+    "bytes": 8,
+    "ram": 8,
+    "crc16": "2293"
+   }
+  ],
+  "file": "menu.h9mod",
+  "bytes": 8,
+  "ram": 8,
+  "crc16": "2293",
+  "sha256": "755b8ee68fa46e710ef58426c848d530a571b068a8e1f42e3df91ec398e06265"
+ },
+ "apps": [
+  {
+   "id": "brick_breaker",
+   "name": "BRICK BREAKER",
+   "title": "Brick Breaker",
+   "description": "Clear 30 bricks with a bouncing ball. Press Back to return to Toolbox.",
+   "version": "1.1-dev",
+   "category": "Games",
+   "summary": "Break 30 bricks with a bouncing ball.",
+   "controls": [
+    "4 moves the paddle left, 6 moves it right. Menu also moves left.",
+    "Up restarts after GAME OVER. Back exits during play or after GAME OVER."
+   ],
+   "modules": [
+    {
+     "name": "BRICK BREAKER",
+     "bytes": 1504,
+     "ram": 1504,
+     "crc16": "f723"
+    }
+   ],
+   "file": "brick_breaker.h9mod",
+   "bytes": 1504,
+   "ram": 1504,
+   "crc16": "f723",
+   "sha256": "8625767f6373f7fe54abd5f6672d21902924c4a5e5d97754be5b5d42768530b5"
+  },
+  {
+   "id": "maze_chase",
+   "name": "MAZE CHASE",
+   "title": "Maze Chase",
+   "version": "0.3-dev",
+   "category": "Games",
+   "summary": "Eat every dot while four prowlers hunt you.",
+   "description": "An original maze game. Steer through a 25 by 19 maze eating every dot while four prowlers (red, pink, cyan and orange, each hunting a different way) chase you. A power pellet in each corner turns them blue for a few seconds so you can eat them for 200, 400, 800 and 1600 points. You have three lives; each level makes the prowlers faster. The tunnel in the middle row wraps from one side to the other. Sound effects play through the radio's speaker: dot munches, power pellets, eaten prowlers, a start jingle, level clear, defeat.",
+   "controls": [
+    "On the title screen, 5 turns sound on or off; any other key starts.",
+    "2, 4, 6, 8 steer (up, left, right, down); Up and Down also steer up and down.",
+    "The turn you choose is taken at the next opening.",
+    "Menu pauses and resumes. Back leaves to the menu.",
+    "After GAME OVER: Menu plays again, Back leaves."
+   ],
+   "notes": [
+    "Sound is experimental. It drives the speaker's DAC the way the Doom firmware does, and has not been tried inside the app loader yet. If the radio acts up, switch sound off on the title screen.",
+    "Score and best score are kept only until you leave the game.",
+    "Not tested on a radio yet."
+   ],
+   "modules": [
+    {
+     "name": "MAZE CHASE",
+     "bytes": 5412,
+     "ram": 5412,
+     "crc16": "907a"
+    }
+   ],
+   "file": "maze_chase.h9mod",
+   "bytes": 5412,
+   "ram": 5412,
+   "crc16": "907a",
+   "sha256": "e89dbac823254f60cfee1f21fdc7929a6c5eca3dbf417e0f960e3d2801210ed8"
+  },
+  {
+   "id": "spectrum",
+   "name": "SPECTRUM",
+   "title": "Toolbox Spectrum",
+   "version": "0.2",
+   "category": "Tools",
+   "description": "Sweep around a keypad-entered center frequency. The graph shows the exact first and last scan frequencies.",
+   "controls": [
+    "Open Radio Tools \u2192 Spectrum. Type 14652 and press Menu for 146.52000 MHz. Back cancels entry.",
+    "Up and Down change the span. Press Menu to listen to the peak, then Menu again to save it to the active VFO. Back returns to the sweep."
+   ],
+   "modules": [
+    {
+     "name": "SPECTRUM",
+     "bytes": 4390,
+     "ram": 4390,
+     "crc16": "bb3e"
+    }
+   ],
+   "file": "spectrum.h9mod",
+   "bytes": 4390,
+   "ram": 4390,
+   "crc16": "bb3e",
+   "sha256": "1fee6fde46228a8b9eecc56bfb4c30c7561d1931873219a6c46444447cd237b4"
+  },
+  {
+   "id": "snake",
+   "name": "SNAKE",
+   "title": "Snake",
+   "version": "1.0",
+   "category": "Games",
+   "description": "Collect food as the snake grows and speeds up. Avoid the walls and your own tail.",
+   "controls": [
+    "Steer with 2, 4, 6 and 8. You can also use 5 to move down.",
+    "Press * to pause or resume, or Back to leave. After GAME OVER, press any key to return to the menu."
+   ],
+   "credits": {
+    "author": "dkxce",
+    "source": "https://github.com/dkxce/TDH9Apps",
+    "license": "MIT",
+    "licenseFile": "LICENSE.dkxce.md"
+   },
+   "modules": [
+    {
+     "name": "SNAKE",
+     "bytes": 1410,
+     "ram": 2942,
+     "crc16": "28ea"
+    }
+   ],
+   "file": "snake.h9mod",
+   "bytes": 1410,
+   "ram": 2942,
+   "crc16": "28ea",
+   "sha256": "c9d4cf3f639025192a2c327668a0fe66454b193c7c3aff74299261a49c172562"
+  },
+  {
+   "id": "reversi",
+   "name": "OTHELLO",
+   "previousName": "REVERSI",
+   "title": "Othello",
+   "version": "1.0",
+   "category": "Games",
+   "description": "Play Othello against the radio. Place discs to flip your opponent's discs and finish with the most on the board.",
+   "controls": [
+    "Move the cursor with 2, 4, 6 and 8. You can also use 5 to move down.",
+    "Press 0 to place a disc, # for a new game, or Back to leave."
+   ],
+   "credits": {
+    "author": "dkxce",
+    "source": "https://github.com/dkxce/TDH9Apps",
+    "license": "MIT",
+    "licenseFile": "LICENSE.dkxce.md"
+   },
+   "modules": [
+    {
+     "name": "OTHELLO",
+     "bytes": 1977,
+     "ram": 2068,
+     "crc16": "3cf2"
+    }
+   ],
+   "file": "reversi.h9mod",
+   "bytes": 1977,
+   "ram": 2068,
+   "crc16": "3cf2",
+   "sha256": "0eb1f37ee7bca1bfe552b2708d276eb0d1b2c04dfd0ddad4322c51f1e71e1e6d"
+  },
+  {
+   "id": "mines",
+   "name": "MINESWIPER",
+   "previousName": "MINES",
+   "title": "Mineswiper",
+   "version": "1.0",
+   "category": "Games",
+   "description": "Find 22 hidden mines on a 15-by-11 grid. Use the numbers to open every safe square.",
+   "controls": [
+    "Move the cursor with 2, 4, 6 and 8. You can also use 5 to move down.",
+    "Press 0 to open a square, * to flag or unflag it, # for a new game, or Back to leave."
+   ],
+   "credits": {
+    "author": "dkxce",
+    "source": "https://github.com/dkxce/TDH9Apps",
+    "license": "MIT",
+    "licenseFile": "LICENSE.dkxce.md"
+   },
+   "modules": [
+    {
+     "name": "MINESWIPER",
+     "bytes": 1968,
+     "ram": 2506,
+     "crc16": "76ae"
+    }
+   ],
+   "file": "mines.h9mod",
+   "bytes": 1968,
+   "ram": 2506,
+   "crc16": "76ae",
+   "sha256": "a4aff394307a12a653d11d98a8d371d5bfaee0f4bb69d4f6312b170eaa2ac516"
+  },
+  {
+   "id": "pool",
+   "name": "8BALLPOOL",
+   "previousName": "8 BALL POOL",
+   "title": "8 Ball Pool",
+   "version": "1.0",
+   "category": "Games",
+   "description": "Clear the pool table in as few shots as you can. Sink the black 8-ball last.",
+   "controls": [
+    "Aim with 4 and 6, or use 1 and 3 for fine adjustments. Adjust power with 2 and 8, then press 5 to shoot.",
+    "Press * to pause or resume, or Back to leave. Press a key after the result to rack again."
+   ],
+   "credits": {
+    "author": "dkxce",
+    "source": "https://github.com/dkxce/TDH9Apps",
+    "license": "MIT",
+    "licenseFile": "LICENSE.dkxce.md"
+   },
+   "modules": [
+    {
+     "name": "8BALLPOOL",
+     "bytes": 2624,
+     "ram": 2888,
+     "crc16": "8464"
+    }
+   ],
+   "file": "pool.h9mod",
+   "bytes": 2624,
+   "ram": 2888,
+   "crc16": "8464",
+   "sha256": "f09f3f05ac92074abb9b16cf049598a2e15b24fd2942eb55029e8a0198a75241"
+  },
+  {
+   "id": "fuse_maze",
+   "name": "BOMBERMAN",
+   "previousName": "FUSE MAZE",
+   "title": "Bomberman",
+   "version": "1.0",
+   "category": "Games",
+   "description": "Recover energy cores from a generated maze while avoiding roaming hazards.",
+   "controls": [
+    "Use 2, 4, 6, and 8 to move. Press 0 to set a timed charge, then move clear. Collect every core and reach the exit.",
+    "Press * to pause, # to retry or advance, and Back to leave."
+   ],
+   "credits": {
+    "author": "dkxce",
+    "source": "https://github.com/dkxce/TDH9Apps",
+    "license": "MIT",
+    "licenseFile": "LICENSE.dkxce.md"
+   },
+   "modules": [
+    {
+     "name": "BOMBERMAN",
+     "bytes": 2905,
+     "ram": 3376,
+     "crc16": "d3e8"
+    }
+   ],
+   "file": "fuse_maze.h9mod",
+   "bytes": 2905,
+   "ram": 3376,
+   "crc16": "d3e8",
+   "sha256": "55d3eb6dbe63c09783f6ebf9c2f0bafa40244abb51aed104f53bc0dedf02f2dd"
+  },
+  {
+   "id": "blast_grid",
+   "name": "BOMBERMAN2",
+   "previousName": "BLAST GRID",
+   "title": "Bomberman 2",
+   "version": "1.0",
+   "category": "Games",
+   "description": "Place a batch of pulse anchors to clear crystals from a generated board.",
+   "controls": [
+    "Use 2, 4, 6, and 8 to move the cursor. Press 0 to place or remove an anchor. Press # to fire or advance.",
+    "Press * to reset the puzzle or Back to leave."
+   ],
+   "credits": {
+    "author": "dkxce",
+    "source": "https://github.com/dkxce/TDH9Apps",
+    "license": "MIT",
+    "licenseFile": "LICENSE.dkxce.md"
+   },
+   "modules": [
+    {
+     "name": "BOMBERMAN2",
+     "bytes": 1953,
+     "ram": 2344,
+     "crc16": "9573"
+    }
+   ],
+   "file": "blast_grid.h9mod",
+   "bytes": 1953,
+   "ram": 2344,
+   "crc16": "9573",
+   "sha256": "d87588d8dd862ab462c05eae2168dce0aa4860a6d1d0834490b934bcef3b1cd3"
+  },
+  {
+   "id": "relay_tanks",
+   "name": "BATTLECITY",
+   "previousName": "RELAY TANKS",
+   "title": "Battle City",
+   "version": "1.0",
+   "category": "Games",
+   "description": "Activate three relays and drive to the gate while facing enemy drones.",
+   "controls": [
+    "Press Menu to start. Use 2, 4, 6, and 8 to move and 5 or Menu to fire.",
+    "Drive over the relays to activate them. A relay also repairs one hull point. Press Back to leave."
+   ],
+   "credits": {
+    "author": "dkxce",
+    "source": "https://github.com/dkxce/TDH9Apps",
+    "license": "MIT",
+    "licenseFile": "LICENSE.dkxce.md"
+   },
+   "modules": [
+    {
+     "name": "BATTLECITY",
+     "bytes": 2183,
+     "ram": 2664,
+     "crc16": "a3aa"
+    }
+   ],
+   "file": "relay_tanks.h9mod",
+   "bytes": 2183,
+   "ram": 2664,
+   "crc16": "a3aa",
+   "sha256": "6670ed1e95c88b2a6716275e498bb895326857b27aa5e66cf1d0b7c8951601d6"
+  },
+  {
+   "id": "shaft_runner",
+   "name": "LOADRUNNER",
+   "previousName": "SHAFT RUNNER",
+   "title": "Load Runner",
+   "version": "1.0",
+   "category": "Games",
+   "description": "Collect four survey kits and reach the hatch before the air runs out.",
+   "controls": [
+    "Press Menu to start. Use 4 and 6 to move and 2 and 8 to climb. Press 5 or Menu to operate the lift from its panel.",
+    "Press Back to leave."
+   ],
+   "credits": {
+    "author": "dkxce",
+    "source": "https://github.com/dkxce/TDH9Apps",
+    "license": "MIT",
+    "licenseFile": "LICENSE.dkxce.md"
+   },
+   "modules": [
+    {
+     "name": "LOADRUNNER",
+     "bytes": 2304,
+     "ram": 2791,
+     "crc16": "0694"
+    }
+   ],
+   "file": "shaft_runner.h9mod",
+   "bytes": 2304,
+   "ram": 2791,
+   "crc16": "0694",
+   "sha256": "40f06741e7005582d3521214e1fe3f3a6d473554f13bf7664c32c4109c6fc442"
+  },
+  {
+   "id": "stack_shift",
+   "name": "TETRIS",
+   "previousName": "STACK SHIFT",
+   "title": "Tetris",
+   "version": "1.0",
+   "category": "Games",
+   "description": "Clear rows with five custom pieces and reach a charge of 12.",
+   "controls": [
+    "Press 4 or 6 to shift, 2 to rotate, 8 to drop, * to pause, or Back to leave."
+   ],
+   "credits": {
+    "author": "dkxce",
+    "source": "https://github.com/dkxce/TDH9Apps",
+    "license": "MIT",
+    "licenseFile": "LICENSE.dkxce.md"
+   },
+   "modules": [
+    {
+     "name": "TETRIS",
+     "bytes": 1817,
+     "ram": 2068,
+     "crc16": "e4c2"
+    }
+   ],
+   "file": "stack_shift.h9mod",
+   "bytes": 1817,
+   "ram": 2068,
+   "crc16": "e4c2",
+   "sha256": "841454d30feaefc2cecae731f54ae98d21115abb125c0dc02565d35650f47d85"
+  },
+  {
+   "id": "sea_fight",
+   "name": "SEAFIGHT",
+   "previousName": "SEA FIGHT",
+   "title": "Sea Fight",
+   "version": "1.0.1",
+   "category": "Games",
+   "description": "Play a naval-grid guessing game locally or link with a second radio.",
+   "controls": [
+    "Press 1 for local play or 2 for Radio Link. Choose Host with Up or Join with Down and enter the same room on both radios.",
+    "Review the callsign and transmit frequency, then press Menu to start. The host takes the first turn.",
+    "Use 2, 4, 6, and 8 to aim, 0 to fire or retry, # to rearrange before play, or Back to exit."
+   ],
+   "notes": [
+    "Radio Link transmits direct APRS frames. Use distinct APRS station IDs, the same suitable simplex frequency, and a licensed amateur station.",
+    "Radio Link has passed offline protocol checks. Two-radio validation is pending."
+   ],
+   "credits": {
+    "author": "dkxce",
+    "source": "https://github.com/dkxce/TDH9Apps",
+    "license": "MIT",
+    "licenseFile": "LICENSE.dkxce.md"
+   },
+   "modules": [
+    {
+     "name": "SEAFIGHT",
+     "bytes": 3603,
+     "ram": 4096,
+     "crc16": "f305"
+    },
+    {
+     "name": ".SF RADIO",
+     "bytes": 5719,
+     "ram": 6100,
+     "crc16": "cb5f"
+    }
+   ],
+   "file": "sea_fight.h9mod",
+   "bytes": 9322,
+   "ram": 6100,
+   "crc16": "f305",
+   "sha256": "6d8910a61779a27aead5c27dc089fd18670b1ee623a829b6f4c2eb685831109a"
+  },
+  {
+   "id": "radio_pool",
+   "name": "APRSPOOL",
+   "previousName": "RADIO POOL",
+   "title": "APRS Pool",
+   "version": "1.0",
+   "category": "Games",
+   "description": "Play pool locally or take turns with a second radio.",
+   "controls": [
+    "Press 1 for local play or 2 for Radio Link. Choose Host with Up or Join with Down and enter the same room on both radios.",
+    "Review the callsign and transmit frequency, then press Menu to start. The host takes the first turn.",
+    "Use 4 and 6 to aim, 1 and 3 for fine adjustment, and 2 and 8 for power. Press 0 to shoot, # to retry a radio update, or Back to exit."
+   ],
+   "notes": [
+    "Radio Link transmits direct APRS frames. Use distinct APRS station IDs, the same suitable simplex frequency, and a licensed amateur station.",
+    "Radio Link has passed offline protocol checks. Two-radio validation is pending."
+   ],
+   "credits": {
+    "author": "dkxce",
+    "source": "https://github.com/dkxce/TDH9Apps",
+    "license": "MIT",
+    "licenseFile": "LICENSE.dkxce.md"
+   },
+   "modules": [
+    {
+     "name": "APRSPOOL",
+     "bytes": 2798,
+     "ram": 2976,
+     "crc16": "7c35"
+    },
+    {
+     "name": ".PL RADIO",
+     "bytes": 5940,
+     "ram": 6288,
+     "crc16": "ea9c"
+    }
+   ],
+   "file": "radio_pool.h9mod",
+   "bytes": 8738,
+   "ram": 6288,
+   "crc16": "7c35",
+   "sha256": "a216ba4ce8f569c62d211a9c9579623344060cd356038adc2c4d6511f5d71caf"
+  },
+  {
+   "id": "aprs",
+   "name": "APRS",
+   "title": "APRS",
+   "description": "Browse stations and map, send APRS messages, and keep a six-message inbox/outbox across power cycles. Beacon Status shows the resident scheduler.",
+   "version": "1.1.1",
+   "category": "Radio",
+   "modules": [
+    {
+     "name": "APRS",
+     "bytes": 3430,
+     "ram": 3430,
+     "crc16": "7586"
+    },
+    {
+     "name": ".APRS LIST",
+     "bytes": 6352,
+     "ram": 6352,
+     "crc16": "5314"
+    },
+    {
+     "name": ".APRS INFO",
+     "bytes": 6616,
+     "ram": 6616,
+     "crc16": "349b"
+    },
+    {
+     "name": "APRS MAP",
+     "bytes": 6584,
+     "ram": 6584,
+     "crc16": "3f8f"
+    },
+    {
+     "name": "APRS MSG",
+     "bytes": 6672,
+     "ram": 6672,
+     "crc16": "6dc9"
+    },
+    {
+     "name": "APRS SEND",
+     "bytes": 6692,
+     "ram": 6692,
+     "crc16": "f3c8"
+    },
+    {
+     "name": ".APRS STORE",
+     "bytes": 3847,
+     "ram": 3847,
+     "crc16": "6d4b"
+    },
+    {
+     "name": "APRS BEACON",
+     "bytes": 1564,
+     "ram": 1564,
+     "crc16": "8105"
+    }
+   ],
+   "summary": "Stations, Map, persistent Messages, Send and Beacon Status.",
+   "controls": [
+    "Open APRS \u2192 Stations and use the keypad tabs for List, Map, Messages and Send.",
+    "In Messages, Menu reads the highlighted item; Menu again opens a reply with its station filled in. A Send draft survives APRS screen changes until reboot.",
+    "SENT means a packet was handed to the radio. ACK or REJ appears only after that reply is heard from the recipient. The six most recent messages and their reply state survive power cycles when mailbox storage is available.",
+    "Use APRS Settings in Toolbox to arm the schedule or change the mode, interval, symbol and mute.",
+    "Beacon Status shows the configured APRS VFO and the number of packets submitted to the modem.",
+    "With Tracker installed, press 6 (NAV) in Station Info or Map to open Tracker's Radar for the selected station with a known position. Press Back from Radar to reach the Tracker menu, then Back to return to APRS."
+   ],
+   "notes": [
+    "Automatic beacons need a fresh GPS fix and send from the normal channel screen.",
+    "Persistent messages need the matching firmware guard and unclaimed sectors at 0x3FA000\u20130x3FBFFF. The radio reports when storage is unavailable.",
+    "For packet clients, use Bluetooth LE KISS or select USB KISS in Radio Tools. Turn USB KISS off to resume USB programming."
+   ],
+   "retiredModules": [
+    ".APRS BG"
+   ],
+   "file": "aprs.h9mod",
+   "bytes": 41757,
+   "ram": 6692,
+   "crc16": "7586",
+   "sha256": "f2285590976524e8974d2be828d8aed716f56b52c0013fec2efdbb0ff7d00b85"
+  },
+  {
+   "id": "sat_pass",
+   "name": "SAT PASS",
+   "title": "FM Satellite Passes",
+   "description": "Predict the next five FM satellite passes, view a sky plot, and tune for Doppler shift. ISS-TV tracks the SSTV downlink in receive-only mode and defaults to VFO A. Refresh orbital data in Satellite settings.",
+   "version": "0.26-dev",
+   "category": "Radio",
+   "modules": [
+    {
+     "name": "SAT PASS",
+     "bytes": 5504,
+     "ram": 5504,
+     "crc16": "008c"
+    },
+    {
+     "name": ".SAT PLOT",
+     "bytes": 2884,
+     "ram": 2884,
+     "crc16": "18be"
+    },
+    {
+     "name": ".SAT TRACK",
+     "bytes": 4868,
+     "ram": 4868,
+     "crc16": "1ac0"
+    },
+    {
+     "name": ".SAT TRACKER",
+     "bytes": 3720,
+     "ram": 3720,
+     "crc16": "8932"
+    },
+    {
+     "name": ".SAT DATA",
+     "bytes": 544,
+     "ram": 544,
+     "crc16": "58d7"
+    }
+   ],
+   "summary": "Next five FM satellite passes, a sky plot, and live Doppler tuning of VFO A and B.",
+   "controls": [
+    "Open it from the radio's menu (hold Back). It needs GPS time and a position (or a saved fix).",
+    "LIST: Up/Down pick a pass; Menu opens the sky plot; Back exits.",
+    "PLOT: Up/Down step through the passes; Menu goes to TRACK; Back returns to the list.",
+    "TRACK: live azimuth, elevation, range and the Doppler-corrected SEND (uplink) and LISTEN (downlink) frequencies; Up/Down change pass; Back returns to the list.",
+    "TRACK, then Menu: the start screen. Up: sending on/off. Down: swap which VFO listens. 2: squelch open during the pass. 3: only this pass. 4: PF1 = PTT2. Menu: start. 1: test now (acts at once, whatever the time). Back: cancel.",
+    "After you start, the radio goes back to its normal screen and follows the pass (on older firmware it restarts first). The status bar shows AOS (time to rise) or LOS (time left). Hold Back to stop: your VFO frequencies, tones, squelch and PF1 key are put back."
+   ],
+   "notes": [
+    "For ISS-TV, use the downlink announced by ARISS for the event.",
+    "Times use the radio's own time zone setting.",
+    "Check amsat.org/status first: several FM satellites are intermittent or silent.",
+    "You are responsible for transmitting: low power, a suitable antenna, your licence. Try the uplink on a dummy load first.",
+    "Orbital data ages: refresh it in Satellite settings every week or two (needs a connection to CelesTrak).",
+    "If the radio loses power mid-pass, VFO A and B keep the last tracked values until you open the menu (hold Back)."
+   ],
+   "config": "satellites",
+   "data": [
+    ".SAT DATA"
+   ],
+   "file": "sat_pass.h9mod",
+   "bytes": 17520,
+   "ram": 5504,
+   "crc16": "008c",
+   "sha256": "a4275c14c781664a1bae651acfa45534af2fe3556b1829f24bdf76262f8f6a8b"
+  },
+  {
+   "id": "gps",
+   "name": "GPS",
+   "title": "GPS Info",
+   "description": "Everything the radio's GPS receiver reports, on four pages: position (latitude and longitude, altitude, speed, course, satellites used, HDOP, Maidenhead grid), a sky plot of every satellite in view, signal-to-noise bars per satellite (GPS, GLONASS, Galileo, BeiDou), and time and sentence counts. Read only.",
+   "version": "0.4-dev",
+   "category": "Radio",
+   "summary": "GPS position, sky plot, signal bars and UTC and local time.",
+   "controls": [
+    "Up: previous page. Menu or Down: next page. Back: exit."
+   ],
+   "notes": [
+    "The Position page uses the GNSS Speed unit setting. Firmware v0.1.10-rc.12 adds MPH to the selector.",
+    "The INFO page shows UTC and local time (from the radio's Time zone setting) and the last fix saved on the chip."
+   ],
+   "modules": [
+    {
+     "name": "GPS",
+     "bytes": 5776,
+     "ram": 6256,
+     "crc16": "391f"
+    }
+   ],
+   "file": "gps.h9mod",
+   "bytes": 5776,
+   "ram": 6256,
+   "crc16": "391f",
+   "sha256": "e4d3eb6aa92b9bc520175f915b2f20ea6df5da6ca2447f369227c73f406b1898"
+  },
+  {
+   "id": "tracker",
+   "name": "TRACKER",
+   "title": "Tracker",
+   "version": "1.1.1",
+   "category": "Apps",
+   "modules": [
+    {
+     "name": "TRACKER",
+     "bytes": 4852,
+     "ram": 4852,
+     "crc16": "45db"
+    },
+    {
+     "name": ".TRK FIXED",
+     "bytes": 3816,
+     "ram": 3816,
+     "crc16": "6fa6"
+    },
+    {
+     "name": ".TRK SETUP",
+     "bytes": 4772,
+     "ram": 4772,
+     "crc16": "7938"
+    },
+    {
+     "name": ".TRK RADAR",
+     "bytes": 4737,
+     "ram": 4737,
+     "crc16": "a4d2"
+    },
+    {
+     "name": ".TRK MAP",
+     "bytes": 4969,
+     "ram": 4969,
+     "crc16": "6fc3"
+    },
+    {
+     "name": ".TRK POINTS",
+     "bytes": 4380,
+     "ram": 4380,
+     "crc16": "f345"
+    }
+   ],
+   "summary": "Navigate to coordinates and record a GPS track on the radio.",
+   "description": "View distance and bearing to a waypoint, plot your track on the map and revisit recorded points.",
+   "controls": [
+    "Open Apps \u2192 Tracker on the radio. Use NAVTO \u2192 FIXED to enter coordinates or NAVTO \u2192 CURRENT to use your GPS fix as the target.",
+    "In Radar or Map, press Menu to start, pause or resume recording. Up or Down switches between the views, 5 opens Points, 0 switches between full and split views, and Back returns to the Tracker menu.",
+    "In Radar, * changes the bearing display. In Map, * and # change the scale and 2, 4, 6 and 8 pan the view.",
+    "Open Tracker Saver from the Tracker menu to save or recall positions."
+   ],
+   "notes": [
+    "Recording runs while Tracker screens are open. The track stays in RAM, and opening another app or restarting the radio can clear it."
+   ],
+   "credits": {
+    "author": "dkxce",
+    "source": "https://github.com/dkxce/TDH9Apps",
+    "license": "MIT",
+    "licenseFile": "LICENSE.dkxce.md"
+   },
+   "file": "tracker.h9mod",
+   "bytes": 27526,
+   "ram": 4969,
+   "crc16": "45db",
+   "sha256": "e009dae841afe2c9fba4d6a5c8a0cc32320e8c4d142d8eb6061640f9944c9af9"
+  },
+  {
+   "id": "bootscreen",
+   "name": "BOOTSCREEN",
+   "title": "Bootscreen",
+   "version": "1.0",
+   "category": "Tools",
+   "description": "Display the radio's saved startup image without restarting.",
+   "controls": [
+    "Open Tools \u2192 Bootscreen on the radio. Press any key to return to the menu."
+   ],
+   "credits": {
+    "author": "dkxce",
+    "source": "https://github.com/dkxce/TDH9Apps",
+    "license": "MIT",
+    "licenseFile": "LICENSE.dkxce.md"
+   },
+   "modules": [
+    {
+     "name": "BOOTSCREEN",
+     "bytes": 206,
+     "ram": 206,
+     "crc16": "cb46"
+    }
+   ],
+   "file": "bootscreen.h9mod",
+   "bytes": 206,
+   "ram": 206,
+   "crc16": "cb46",
+   "sha256": "54f33b028eb2c8d7d1fbc575712d7442d2b7fad3590bf61b380b2fe1febabf67"
+  },
+  {
+   "id": "aprs_monitor",
+   "name": "APRS MONITOR",
+   "title": "APRS Monitor (probe)",
+   "description": "First step towards an on-radio APRS client: reads packets and GPS straight from the APRS modem's serial ring and shows the last four stations heard. Receive only.",
+   "version": "0.1-dev",
+   "category": "Experimental",
+   "summary": "Receive-only probe of the APRS modem's packets and GPS.",
+   "controls": [
+    "Back returns to the menu."
+   ],
+   "notes": [],
+   "modules": [
+    {
+     "name": "APRS MONITOR",
+     "bytes": 1500,
+     "ram": 1500,
+     "crc16": "8ab6"
+    }
+   ],
+   "file": "aprs_monitor.h9mod",
+   "bytes": 1500,
+   "ram": 1500,
+   "crc16": "8ab6",
+   "sha256": "a4654d570c8f913307a2a1558cb1d3a219d0cb257bfea43274b92a71ab8a85af"
+  },
+  {
+   "id": "waypoints",
+   "name": "TRACKSVR",
+   "previousName": "WAYPOINTS",
+   "title": "Tracker Saver",
+   "version": "1.0.1",
+   "category": "Tools",
+   "description": "Save, browse, and navigate to named waypoints on the radio.",
+   "controls": [
+    "Open Apps \u2192 TRACKSVR to add, browse, edit, or delete saved positions. Press 5 (NAV) on a saved position to open Tracker Radar."
+   ],
+   "credits": {
+    "author": "dkxce",
+    "source": "https://github.com/dkxce/TDH9Apps",
+    "license": "MIT",
+    "licenseFile": "LICENSE.dkxce.md"
+   },
+   "modules": [
+    {
+     "name": "TRACKSVR",
+     "bytes": 4937,
+     "ram": 4937,
+     "crc16": "b094"
+    },
+    {
+     "name": ".WPT EDIT",
+     "bytes": 4801,
+     "ram": 4801,
+     "crc16": "5728"
+    }
+   ],
+   "notes": [
+    "Tracker Saver stores up to 254 points separately from the app bundle. Install Tracker to navigate to a waypoint. If you used the original Tracker Saver, open Original Points to browse all 255 legacy slots. Press Menu on a point to copy it into the new list, then choose Save Point. The original list stays on the radio."
+   ],
+   "file": "waypoints.h9mod",
+   "bytes": 9738,
+   "ram": 4937,
+   "crc16": "b094",
+   "sha256": "7af34fef7f08b42f8f98166ccfae5c2d8028c6241477e87a8dbce7fda8c29e5c"
+  },
+  {
+   "id": "picture_viewer",
+   "name": "DKXCEPIC",
+   "previousName": "PICTURE VIEWER",
+   "title": "DKXCEPIC",
+   "version": "1.0",
+   "category": "Tools",
+   "description": "Browse saved Robot 36 images, compatible DKXCEPI image packs, and the boot logo.",
+   "controls": [
+    "Use Up and Down to browse images. Press Back to return."
+   ],
+   "credits": {
+    "author": "dkxce",
+    "source": "https://github.com/dkxce/TDH9Apps",
+    "license": "MIT",
+    "licenseFile": "LICENSE.dkxce.md"
+   },
+   "modules": [
+    {
+     "name": "DKXCEPIC",
+     "bytes": 1009,
+     "ram": 1009,
+     "crc16": "3d25"
+    }
+   ],
+   "file": "picture_viewer.h9mod",
+   "bytes": 1009,
+   "ram": 1009,
+   "crc16": "3d25",
+   "sha256": "48b22674d8063dba066028036d5288075d069430339593961c9a0e43d6f2a648"
+  },
+  {
+   "id": "passlock",
+   "name": "PASSLOCK",
+   "title": "Passlock",
+   "version": "1.0",
+   "category": "Tools",
+   "description": "Lock the foreground app session with a four-digit PIN.",
+   "controls": [
+    "Press Menu to set and confirm a PIN. Enter the same PIN to unlock. Back clears an entry while locked."
+   ],
+   "credits": {
+    "author": "dkxce",
+    "source": "https://github.com/dkxce/TDH9Apps",
+    "license": "MIT",
+    "licenseFile": "LICENSE.dkxce.md"
+   },
+   "notes": [
+    "The PIN lives in RAM. A restart clears it. This app does not implement a boot PIN or a radio-wide lock."
+   ],
+   "modules": [
+    {
+     "name": "PASSLOCK",
+     "bytes": 847,
+     "ram": 847,
+     "crc16": "3568"
+    }
+   ],
+   "file": "passlock.h9mod",
+   "bytes": 847,
+   "ram": 847,
+   "crc16": "3568",
+   "sha256": "0c36876e91243bc62259c7035e228071cea403ed0586128019fa58802d0eaa34"
+  },
+  {
+   "id": "lock_status",
+   "name": "DIAGLOCK",
+   "previousName": "LOCK STATUS",
+   "title": "Diaglock",
+   "version": "1.0",
+   "category": "Diagnostics",
+   "description": "Read the stock keypad lock state without changing radio settings.",
+   "controls": [
+    "The radio normally toggles its keypad lock when you hold * on the channel screen. Press Back to exit."
+   ],
+   "credits": {
+    "author": "dkxce",
+    "source": "https://github.com/dkxce/TDH9Apps",
+    "license": "MIT",
+    "licenseFile": "LICENSE.dkxce.md"
+   },
+   "modules": [
+    {
+     "name": "DIAGLOCK",
+     "bytes": 408,
+     "ram": 408,
+     "crc16": "9ac4"
+    }
+   ],
+   "file": "lock_status.h9mod",
+   "bytes": 408,
+   "ram": 408,
+   "crc16": "9ac4",
+   "sha256": "1db3ed30f692da5666182a537ede98c47a5f15b3b521af0ea007bdb04e22d4b5"
+  },
+  {
+   "id": "lock_research",
+   "name": "LOCK RESEARCH",
+   "title": "Lock Research",
+   "version": "1.0",
+   "category": "Diagnostics",
+   "description": "See the stock keypad lock flag and live keypad scan codes.",
+   "controls": [
+    "Press a key to view its scan code. Press Back to exit."
+   ],
+   "credits": {
+    "author": "dkxce",
+    "source": "https://github.com/dkxce/TDH9Apps",
+    "license": "MIT",
+    "licenseFile": "LICENSE.dkxce.md"
+   },
+   "modules": [
+    {
+     "name": "LOCK RESEARCH",
+     "bytes": 449,
+     "ram": 449,
+     "crc16": "4f5e"
+    }
+   ],
+   "file": "lock_research.h9mod",
+   "bytes": 449,
+   "ram": 449,
+   "crc16": "4f5e",
+   "sha256": "a291c682dcc0de2caace68fa203eb4a33cd9302473b1dcaaefcc9a127c83f81c"
+  },
+  {
+   "id": "vfo_probe",
+   "name": "VFO PROBE",
+   "title": "VFO Probe (research)",
+   "description": "A read-only research tool. Page 1 shows the radio's tuning fields, page 2 scans RAM for frequency-like values, and page 3 shows the SAT PASS tracker's status (calls, reverts, flags, squelch and PF1 bytes). It writes nothing.",
+   "version": "0.6-dev",
+   "category": "Experimental",
+   "summary": "Research: where the radio keeps its VFO frequencies, and the tracker's status.",
+   "controls": [
+    "Menu: next page. On the scan page, Up/Down scroll. Back exits."
+   ],
+   "notes": [
+    "Set VFO A and B to two different frequencies (for example 145.800 and 435.000) before scanning."
+   ],
+   "modules": [
+    {
+     "name": "VFO PROBE",
+     "bytes": 2036,
+     "ram": 2036,
+     "crc16": "c08f"
+    }
+   ],
+   "file": "vfo_probe.h9mod",
+   "bytes": 2036,
+   "ram": 2036,
+   "crc16": "c08f",
+   "sha256": "aa6a2284f6dd884fe46e1082fd72646f0cd39174884c44126948500cb1e15e0e"
+  },
+  {
+   "id": "about",
+   "name": "ABOUT",
+   "title": "About",
+   "version": "1.3",
+   "category": "Setup",
+   "description": "Show the installed firmware version and build options.",
+   "modules": [
+    {
+     "name": "ABOUT",
+     "bytes": 1079,
+     "ram": 1079,
+     "crc16": "141f"
+    }
+   ],
+   "file": "about.h9mod",
+   "bytes": 1079,
+   "ram": 1079,
+   "crc16": "141f",
+   "sha256": "70cdd7e6cdd67bad7676101c195f7b865df53a5af143c782922659d193d2f430"
+  }
+ ],
+ "profile": "smartbeacon"
+}

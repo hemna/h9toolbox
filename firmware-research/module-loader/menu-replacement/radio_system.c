@@ -97,7 +97,8 @@ static int information(const struct h9_api *loader)
     line(1, "FIRMWARE", version);
     line(2, "BASE", id.base);
     line(3, "HARDWARE", id.hardware);
-    line(4, "BAND", id.region == 1 ? "HAM" : id.region == 2 ? "GMRS" : "NORMAL");
+    static const char *const bands[] = { "NORMAL", "HAM", "GMRS" };
+    line(4, "BAND", id.region < sizeof bands / sizeof *bands ? bands[id.region] : "UNKNOWN");
     line(5, "ANI", id.ani);
     ui_footer("MENU / BACK RETURN");
     wait_back();

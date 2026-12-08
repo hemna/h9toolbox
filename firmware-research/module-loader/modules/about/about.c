@@ -40,10 +40,18 @@ static void version_text(char *out, uint32_t firmware)
     *out = 0;
 }
 
+#ifndef ABOUT_HOST_TEST
 static uint32_t instruction(uint32_t address)
 {
     const volatile uint16_t *words = (const volatile uint16_t *)(uintptr_t)address;
     return words[0] | ((uint32_t)words[1] << 16);
+}
+#endif
+
+static int selectable_options(uint32_t firmware)
+{
+    return firmware == 0x0a00010au || firmware == 0x0b00010au || firmware == 0x0c00010au ||
+           firmware == 0x0e00010au || firmware == 0x0f00010au;
 }
 
 static enum option_state modem_updater(uint32_t firmware, uint32_t screen, uint32_t launch)
@@ -52,7 +60,7 @@ static enum option_state modem_updater(uint32_t firmware, uint32_t screen, uint3
      * on-radio-aprs/build.py. The shared 0.1.7 and 0.1.8 version markers
      * cannot distinguish their with-modem and no-modem packages. */
     if (screen == 0x8d68eabfu && launch == 0x8e39eabfu) return EXCLUDED;
-    if (firmware == 0x0a00010au)
+    if (selectable_options(firmware))
         return screen == 0xfe56eabeu && launch == 0xfe9eeabeu ? INCLUDED : UNKNOWN;
     if (firmware != 0x000105u)
         return screen == 0xfe56eabeu && launch == 0xfe9beabeu ? INCLUDED : UNKNOWN;
@@ -77,15 +85,20 @@ unsigned module_main(const struct h9_api *api, unsigned self)
     char value[20];
     uint32_t firmware = api->version >= 2 ? api->firmware : 0;
     uint32_t version = firmware & 0x00ffffffu;
-    enum option_state quick = UNKNOWN, band = UNKNOWN, modem = UNKNOWN;
-    if (firmware == 0x0a00010au) {
-        /* The RC10 variants preserve the original dispatcher and RF range
-         * instructions when their corresponding features are excluded. */
-        quick = instruction(0x01e819f0u) == 0x92e2047fu ? EXCLUDED : INCLUDED;
-        band = instruction(0x01e56716u) == 0xc0f0ffc5u ? EXCLUDED : INCLUDED;
+    enum option_state quick = UNKNOWN, edit_scroll = UNKNOWN, band = UNKNOWN, modem = UNKNOWN;
+    if (selectable_options(firmware)) {
+        /* The two Quick Change targets correspond to builds with and without 33 cm. */
+        uint32_t dispatcher = instruction(0x01e819f0u);
+        uint32_t range = instruction(0x01e56716u);
+        if (dispatcher == 0x92e2047fu) quick = EXCLUDED;
+        if (dispatcher == 0x30b1eac1u || dispatcher == 0x30afeac1u) quick = INCLUDED;
+        if (range == 0xc0f0ffc5u) band = EXCLUDED;
+        if (range == 0x8c2eeac1u) band = INCLUDED;
+        edit_scroll = INCLUDED;
         modem = modem_updater(firmware, instruction(0x01e8857eu), instruction(0x01e88588u));
     } else if (version >= 0x000105u && version <= 0x000108u) {
         quick = version >= 0x000107u ? INCLUDED : EXCLUDED;
+        edit_scroll = quick;
         band = version == 0x000108u ? INCLUDED : EXCLUDED;
         modem = modem_updater(version, instruction(0x01e8857eu), instruction(0x01e88588u));
     }
@@ -94,8 +107,8 @@ unsigned module_main(const struct h9_api *api, unsigned self)
     if (firmware) version_text(value, firmware);
     line(0, "FIRMWARE", firmware ? value : "UNKNOWN");
     option(1, "QUICK CHANGE", quick);
-    option(2, "CHANNEL EDIT", firmware == 0x0a00010au ? INCLUDED : quick);
-    option(3, "FASTER SCROLL", firmware == 0x0a00010au ? INCLUDED : quick);
+    option(2, "CHANNEL EDIT", edit_scroll);
+    option(3, "FASTER SCROLL", edit_scroll);
     option(4, "33 CM TOOLS", band);
     option(5, "MODEM UPDATER", modem);
     ui_footer("MENU OR BACK  TOOLBOX");

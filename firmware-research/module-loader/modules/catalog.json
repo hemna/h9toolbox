@@ -1,5 +1,5 @@
 {
-  "comment": "Apps the H9 Toolbox App Manager offers (dist/apps/). publish_catalog.py adds sizes, RAM, CRC and SHA-256 and copies each app to dist/apps/catalog/ as one .h9mod bundle. `name` is the main module (the menu label, 16 characters at most); `modules` lists every module the app installs, main first (default: just `name`). Names starting with '.' are hidden from the on-radio menu.",
+  "comment": "Apps the H9 Toolbox App Manager offers (dist/apps/). publish_catalog.py adds sizes, RAM, CRC and SHA-256 and copies each app to dist/apps/catalog/ as one .h9mod bundle. `name` is the main module (the menu label, 16 characters at most); `modules` lists every module the app installs, main first (default: just `name`). Names starting with '.' are hidden from the on-radio menu. An `optional` app is listed only if its main module is built. Credit `licenseFile` paths are relative to this file and published with the catalog.",
   "menu": {
     "id": "menu",
     "name": "MENU",
@@ -21,16 +21,13 @@
       "id": "brick_breaker",
       "name": "BRICK BREAKER",
       "title": "Brick Breaker",
-      "description": "A small game that runs from the app menu. Break 30 bricks with a bouncing ball; power-cycle the radio to leave it.",
-      "version": "1.0",
+      "description": "Clear 30 bricks with a bouncing ball. Press Back to return to Toolbox.",
+      "version": "1.1",
       "category": "Games",
       "summary": "Break 30 bricks with a bouncing ball.",
       "controls": [
-        "Menu moves the paddle left, Back moves it right.",
-        "Up restarts after GAME OVER."
-      ],
-      "notes": [
-        "There is no exit key: power-cycle the radio to leave."
+        "4 moves the paddle left, 6 moves it right. Menu also moves left.",
+        "Up restarts after GAME OVER. Back exits during play or after GAME OVER."
       ]
     },
     {
@@ -62,6 +59,255 @@
           "file": "shots/maze-chase-2.png",
           "caption": "Later in a game: lives at the top right"
         }
+      ]
+    },
+    {
+      "id": "spectrum",
+      "name": "SPECTRUM",
+      "title": "Toolbox Spectrum",
+      "version": "0.2",
+      "category": "Tools",
+      "optional": true,
+      "description": "Sweep around a keypad-entered center frequency. The graph shows the exact first and last scan frequencies.",
+      "controls": [
+        "Open Radio Tools → Spectrum. Type 14652 and press Menu for 146.52000 MHz. Back cancels entry.",
+        "Up and Down change the span. Press Menu to listen to the peak, then Menu again to save it to the active VFO. Back returns to the sweep."
+      ]
+    },
+    {
+      "id": "snake",
+      "name": "SNAKE",
+      "title": "Snake",
+      "version": "1.0",
+      "category": "Games",
+      "optional": true,
+      "description": "Collect food as the snake grows and speeds up. Avoid the walls and your own tail.",
+      "controls": [
+        "Steer with 2, 4, 6 and 8. You can also use 5 to move down.",
+        "Press * to pause or resume, or Back to leave. After GAME OVER, press any key to return to the menu."
+      ],
+      "credits": {
+        "author": "dkxce",
+        "source": "https://github.com/dkxce/TDH9Apps",
+        "license": "MIT",
+        "licenseFile": "LICENSE.dkxce.md"
+      }
+    },
+    {
+      "id": "reversi",
+      "name": "OTHELLO",
+      "previousName": "REVERSI",
+      "title": "Othello",
+      "version": "1.0",
+      "category": "Games",
+      "optional": true,
+      "description": "Play Othello against the radio. Place discs to flip your opponent's discs and finish with the most on the board.",
+      "controls": [
+        "Move the cursor with 2, 4, 6 and 8. You can also use 5 to move down.",
+        "Press 0 to place a disc, # for a new game, or Back to leave."
+      ],
+      "credits": {
+        "author": "dkxce",
+        "source": "https://github.com/dkxce/TDH9Apps",
+        "license": "MIT",
+        "licenseFile": "LICENSE.dkxce.md"
+      }
+    },
+    {
+      "id": "mines",
+      "name": "MINESWIPER",
+      "previousName": "MINES",
+      "title": "Mineswiper",
+      "version": "1.0",
+      "category": "Games",
+      "optional": true,
+      "description": "Find 22 hidden mines on a 15-by-11 grid. Use the numbers to open every safe square.",
+      "controls": [
+        "Move the cursor with 2, 4, 6 and 8. You can also use 5 to move down.",
+        "Press 0 to open a square, * to flag or unflag it, # for a new game, or Back to leave."
+      ],
+      "credits": {
+        "author": "dkxce",
+        "source": "https://github.com/dkxce/TDH9Apps",
+        "license": "MIT",
+        "licenseFile": "LICENSE.dkxce.md"
+      }
+    },
+    {
+      "id": "pool",
+      "name": "8BALLPOOL",
+      "previousName": "8 BALL POOL",
+      "title": "8 Ball Pool",
+      "version": "1.0",
+      "category": "Games",
+      "optional": true,
+      "description": "Clear the pool table in as few shots as you can. Sink the black 8-ball last.",
+      "controls": [
+        "Aim with 4 and 6, or use 1 and 3 for fine adjustments. Adjust power with 2 and 8, then press 5 to shoot.",
+        "Press * to pause or resume, or Back to leave. Press a key after the result to rack again."
+      ],
+      "credits": {
+        "author": "dkxce",
+        "source": "https://github.com/dkxce/TDH9Apps",
+        "license": "MIT",
+        "licenseFile": "LICENSE.dkxce.md"
+      }
+    },
+    {
+      "id": "fuse_maze",
+      "name": "BOMBERMAN",
+      "previousName": "FUSE MAZE",
+      "title": "Bomberman",
+      "version": "1.0",
+      "category": "Games",
+      "description": "Recover energy cores from a generated maze while avoiding roaming hazards.",
+      "controls": [
+        "Use 2, 4, 6, and 8 to move. Press 0 to set a timed charge, then move clear. Collect every core and reach the exit.",
+        "Press * to pause, # to retry or advance, and Back to leave."
+      ],
+      "credits": {
+        "author": "dkxce",
+        "source": "https://github.com/dkxce/TDH9Apps",
+        "license": "MIT",
+        "licenseFile": "LICENSE.dkxce.md"
+      },
+      "optional": true
+    },
+    {
+      "id": "blast_grid",
+      "name": "BOMBERMAN2",
+      "previousName": "BLAST GRID",
+      "title": "Bomberman 2",
+      "version": "1.0",
+      "category": "Games",
+      "description": "Place a batch of pulse anchors to clear crystals from a generated board.",
+      "controls": [
+        "Use 2, 4, 6, and 8 to move the cursor. Press 0 to place or remove an anchor. Press # to fire or advance.",
+        "Press * to reset the puzzle or Back to leave."
+      ],
+      "credits": {
+        "author": "dkxce",
+        "source": "https://github.com/dkxce/TDH9Apps",
+        "license": "MIT",
+        "licenseFile": "LICENSE.dkxce.md"
+      },
+      "optional": true
+    },
+    {
+      "id": "relay_tanks",
+      "name": "BATTLECITY",
+      "previousName": "RELAY TANKS",
+      "title": "Battle City",
+      "version": "1.0",
+      "category": "Games",
+      "description": "Activate three relays and drive to the gate while facing enemy drones.",
+      "controls": [
+        "Press Menu to start. Use 2, 4, 6, and 8 to move and 5 or Menu to fire.",
+        "Drive over the relays to activate them. A relay also repairs one hull point. Press Back to leave."
+      ],
+      "credits": {
+        "author": "dkxce",
+        "source": "https://github.com/dkxce/TDH9Apps",
+        "license": "MIT",
+        "licenseFile": "LICENSE.dkxce.md"
+      },
+      "optional": true
+    },
+    {
+      "id": "shaft_runner",
+      "name": "LOADRUNNER",
+      "previousName": "SHAFT RUNNER",
+      "title": "Load Runner",
+      "version": "1.0",
+      "category": "Games",
+      "description": "Collect four survey kits and reach the hatch before the air runs out.",
+      "controls": [
+        "Press Menu to start. Use 4 and 6 to move and 2 and 8 to climb. Press 5 or Menu to operate the lift from its panel.",
+        "Press Back to leave."
+      ],
+      "credits": {
+        "author": "dkxce",
+        "source": "https://github.com/dkxce/TDH9Apps",
+        "license": "MIT",
+        "licenseFile": "LICENSE.dkxce.md"
+      },
+      "optional": true
+    },
+    {
+      "id": "stack_shift",
+      "name": "TETRIS",
+      "previousName": "STACK SHIFT",
+      "title": "Tetris",
+      "version": "1.0",
+      "category": "Games",
+      "description": "Clear rows with five custom pieces and reach a charge of 12.",
+      "controls": [
+        "Press 4 or 6 to shift, 2 to rotate, 8 to drop, * to pause, or Back to leave."
+      ],
+      "credits": {
+        "author": "dkxce",
+        "source": "https://github.com/dkxce/TDH9Apps",
+        "license": "MIT",
+        "licenseFile": "LICENSE.dkxce.md"
+      },
+      "optional": true
+    },
+    {
+      "id": "sea_fight",
+      "name": "SEAFIGHT",
+      "previousName": "SEA FIGHT",
+      "title": "Sea Fight",
+      "version": "1.0.1",
+      "category": "Games",
+      "description": "Play a naval-grid guessing game locally or link with a second radio.",
+      "controls": [
+        "Press 1 for local play or 2 for Radio Link. Choose Host with Up or Join with Down and enter the same room on both radios.",
+        "Review the callsign and transmit frequency, then press Menu to start. The host takes the first turn.",
+        "Use 2, 4, 6, and 8 to aim, 0 to fire or retry, # to rearrange before play, or Back to exit."
+      ],
+      "notes": [
+        "Radio Link transmits direct APRS frames. Use distinct APRS station IDs, the same suitable simplex frequency, and a licensed amateur station.",
+        "Radio Link has passed offline protocol checks. Two-radio validation is pending."
+      ],
+      "credits": {
+        "author": "dkxce",
+        "source": "https://github.com/dkxce/TDH9Apps",
+        "license": "MIT",
+        "licenseFile": "LICENSE.dkxce.md"
+      },
+      "optional": true,
+      "modules": [
+        "SEAFIGHT",
+        ".SF RADIO"
+      ]
+    },
+    {
+      "id": "radio_pool",
+      "name": "APRSPOOL",
+      "previousName": "RADIO POOL",
+      "title": "APRS Pool",
+      "version": "1.0",
+      "category": "Games",
+      "description": "Play pool locally or take turns with a second radio.",
+      "controls": [
+        "Press 1 for local play or 2 for Radio Link. Choose Host with Up or Join with Down and enter the same room on both radios.",
+        "Review the callsign and transmit frequency, then press Menu to start. The host takes the first turn.",
+        "Use 4 and 6 to aim, 1 and 3 for fine adjustment, and 2 and 8 for power. Press 0 to shoot, # to retry a radio update, or Back to exit."
+      ],
+      "notes": [
+        "Radio Link transmits direct APRS frames. Use distinct APRS station IDs, the same suitable simplex frequency, and a licensed amateur station.",
+        "Radio Link has passed offline protocol checks. Two-radio validation is pending."
+      ],
+      "credits": {
+        "author": "dkxce",
+        "source": "https://github.com/dkxce/TDH9Apps",
+        "license": "MIT",
+        "licenseFile": "LICENSE.dkxce.md"
+      },
+      "optional": true,
+      "modules": [
+        "APRSPOOL",
+        ".PL RADIO"
       ]
     },
     {
@@ -177,13 +423,14 @@
       "name": "GPS",
       "title": "GPS Info",
       "description": "Everything the radio's GPS receiver reports, on four pages: position (latitude and longitude, altitude, speed, course, satellites used, HDOP, Maidenhead grid), a sky plot of every satellite in view, signal-to-noise bars per satellite (GPS, GLONASS, Galileo, BeiDou), and time and sentence counts. Read only.",
-      "version": "0.3",
+      "version": "0.4",
       "category": "Radio",
       "summary": "GPS position, sky plot, signal bars and UTC and local time.",
       "controls": [
         "Up: previous page. Menu or Down: next page. Back: exit."
       ],
       "notes": [
+        "The Position page uses the GNSS Speed unit setting. Firmware v0.1.10-rc.12 adds MPH to the selector.",
         "The INFO page shows UTC and local time (from the radio's Time zone setting) and the last fix saved on the chip."
       ],
       "screenshots": [
@@ -202,6 +449,56 @@
       ]
     },
     {
+      "id": "tracker",
+      "name": "TRACKER",
+      "title": "Tracker",
+      "version": "1.0.0",
+      "category": "Apps",
+      "optional": true,
+      "modules": [
+        "TRACKER",
+        ".TRK FIXED",
+        ".TRK SETUP",
+        ".TRK RADAR",
+        ".TRK MAP",
+        ".TRK POINTS"
+      ],
+      "summary": "Navigate to coordinates and record a GPS track on the radio.",
+      "description": "View distance and bearing to a waypoint, plot your track on the map and revisit recorded points.",
+      "controls": [
+        "Open Apps → Tracker on the radio. Use NAVTO → FIXED to enter coordinates or NAVTO → CURRENT to use your GPS fix as the target.",
+        "In Radar or Map, press Menu to start, pause or resume recording. Up or Down switches between the views, 5 opens Points, 0 switches between full and split views, and Back returns to the Tracker menu.",
+        "In Radar, * changes the bearing display. In Map, * and # change the scale and 2, 4, 6 and 8 pan the view."
+      ],
+      "notes": [
+        "Recording runs while Tracker screens are open. The track stays in RAM, and opening another app or restarting the radio can clear it."
+      ],
+      "credits": {
+        "author": "dkxce",
+        "source": "https://github.com/dkxce/TDH9Apps",
+        "license": "MIT",
+        "licenseFile": "LICENSE.dkxce.md"
+      }
+    },
+    {
+      "id": "bootscreen",
+      "name": "BOOTSCREEN",
+      "title": "Bootscreen",
+      "version": "1.0",
+      "category": "Tools",
+      "optional": true,
+      "description": "Display the radio's saved startup image without restarting.",
+      "controls": [
+        "Open Tools → Bootscreen on the radio. Press any key to return to the menu."
+      ],
+      "credits": {
+        "author": "dkxce",
+        "source": "https://github.com/dkxce/TDH9Apps",
+        "license": "MIT",
+        "licenseFile": "LICENSE.dkxce.md"
+      }
+    },
+    {
       "id": "aprs_monitor",
       "name": "APRS MONITOR",
       "title": "APRS Monitor (probe)",
@@ -213,6 +510,109 @@
         "Back returns to the menu."
       ],
       "notes": []
+    },
+    {
+      "id": "waypoints",
+      "name": "TRACKSVR",
+      "previousName": "WAYPOINTS",
+      "title": "Tracker Saver",
+      "version": "1.0.1",
+      "category": "Tools",
+      "description": "Save, browse, and navigate to named waypoints on the radio.",
+      "controls": [
+        "Open Apps → TRACKSVR to add, browse, edit, or delete saved positions. Press 5 (NAV) on a saved position to open Tracker Radar."
+      ],
+      "credits": {
+        "author": "dkxce",
+        "source": "https://github.com/dkxce/TDH9Apps",
+        "license": "MIT",
+        "licenseFile": "LICENSE.dkxce.md"
+      },
+      "optional": true,
+      "modules": [
+        "TRACKSVR",
+        ".WPT EDIT"
+      ],
+      "notes": [
+        "Tracker Saver stores up to 254 points separately from the app bundle. Install Tracker to navigate to a waypoint. If you used the original Tracker Saver, open Original Points to browse all 255 legacy slots. Press Menu on a point to copy it into the new list, then choose Save Point. The original list stays on the radio."
+      ]
+    },
+    {
+      "id": "picture_viewer",
+      "name": "DKXCEPIC",
+      "previousName": "PICTURE VIEWER",
+      "title": "DKXCEPIC",
+      "version": "1.0",
+      "category": "Tools",
+      "description": "Browse saved Robot 36 images, compatible DKXCEPI image packs, and the boot logo.",
+      "controls": [
+        "Use Up and Down to browse images. Press Back to return."
+      ],
+      "credits": {
+        "author": "dkxce",
+        "source": "https://github.com/dkxce/TDH9Apps",
+        "license": "MIT",
+        "licenseFile": "LICENSE.dkxce.md"
+      },
+      "optional": true
+    },
+    {
+      "id": "passlock",
+      "name": "PASSLOCK",
+      "title": "Passlock",
+      "version": "1.0",
+      "category": "Tools",
+      "description": "Lock the foreground app session with a four-digit PIN.",
+      "controls": [
+        "Press Menu to set and confirm a PIN. Enter the same PIN to unlock. Back clears an entry while locked."
+      ],
+      "credits": {
+        "author": "dkxce",
+        "source": "https://github.com/dkxce/TDH9Apps",
+        "license": "MIT",
+        "licenseFile": "LICENSE.dkxce.md"
+      },
+      "optional": true,
+      "notes": [
+        "The PIN lives in RAM. A restart clears it. This app does not implement a boot PIN or a radio-wide lock."
+      ]
+    },
+    {
+      "id": "lock_status",
+      "name": "DIAGLOCK",
+      "previousName": "LOCK STATUS",
+      "title": "Diaglock",
+      "version": "1.0",
+      "category": "Diagnostics",
+      "description": "Read the stock keypad lock state without changing radio settings.",
+      "controls": [
+        "The radio normally toggles its keypad lock when you hold * on the channel screen. Press Back to exit."
+      ],
+      "credits": {
+        "author": "dkxce",
+        "source": "https://github.com/dkxce/TDH9Apps",
+        "license": "MIT",
+        "licenseFile": "LICENSE.dkxce.md"
+      },
+      "optional": true
+    },
+    {
+      "id": "lock_research",
+      "name": "LOCK RESEARCH",
+      "title": "Lock Research",
+      "version": "1.0",
+      "category": "Diagnostics",
+      "description": "See the stock keypad lock flag and live keypad scan codes.",
+      "controls": [
+        "Press a key to view its scan code. Press Back to exit."
+      ],
+      "credits": {
+        "author": "dkxce",
+        "source": "https://github.com/dkxce/TDH9Apps",
+        "license": "MIT",
+        "licenseFile": "LICENSE.dkxce.md"
+      },
+      "optional": true
     },
     {
       "id": "vfo_probe",

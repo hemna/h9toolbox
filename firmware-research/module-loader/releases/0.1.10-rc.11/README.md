@@ -10,6 +10,25 @@ the transmit channel name and frequency and scrolls long labels. Built-in
 messages and beacons use frequencies the radio's transmit checks allow,
 including outside 2 m. See the [changelog](../../../../CHANGELOG.md).
 
+The App Manager update also offers Tracker, Bootscreen, Snake, Mineswiper,
+Othello and 8 Ball Pool, contributed by dkxce. Install Tracker and update
+APRS to navigate to a positioned station with **6 NAV** from Station Info
+or Map. This catalog update uses the existing RC11 firmware.
+
+The expanded catalog includes the TDH9Apps game adaptations, Tracker Saver,
+DKXCEPIC, and the lock tools. Choose which apps to install within
+the 124 KiB app slot. Passlock provides a session PIN. The stock keypad
+lock remains available on the channel screen.
+
+About v1.3 recognizes all eight RC11 builds. Brick Breaker v1.1-dev uses
+**4/6** for the paddle and **Back** to exit. GPS Info v0.4-dev reads the
+selected speed unit. These app updates work on the existing RC11 firmware.
+
+After updating the original Tracker Saver, open **Original Points** to browse
+its saved positions. Select a point, press **Menu**, and choose **Save Point**
+to copy it into the new list. The original sector remains readable, including
+its 255th point.
+
 The host tests cover transmit review, scrolling, and a simulated 70 cm
 beacon. Over-the-air testing on the radio is pending. Run
 `sha256sum -c SHA256SUMS` to verify the release files.

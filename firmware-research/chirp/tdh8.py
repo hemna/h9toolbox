@@ -2333,7 +2333,7 @@ class TDH3_Plus(TDH3):
 
     # settings maps
     _lang_map = [
-        ('English', 0), ('中文', 1), ('Türkçe', 2), ('Pусский', 3),
+        ('English', 0), ('中文', 1), ('Türkçe', 2), ('Russian', 3),
         ('Deutsch', 4), ('Española', 5), ('Italiana', 6), ('Française', 7),
         ('แบบไทย', 8),
         ]

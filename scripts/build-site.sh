@@ -1,7 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-public_release=0.1.10-rc.11
+production_release=0.1.10-rc.11
+site_release=${1:-$production_release}
+versions=(0.1.7 0.1.8 0.1.9 0.1.10-rc.2 0.1.10-rc.10 "$production_release")
+update_apps=APRS
+if [[ "$site_release" != "$production_release" ]]; then
+  versions+=(0.1.10-rc.12 0.1.10-rc.14 "$site_release")
+  update_apps="About, Brick Breaker, GPS Info and APRS"
+fi
 
 # Publish the KISS TNC test page.
 mkdir -p dist/kiss-tnc
@@ -33,7 +40,7 @@ mkdir -p dist/apps/catalog/rc5
 cp "$preview_release"/apps/* dist/apps/catalog/rc5/
 
 # Publish the current firmware and retain earlier versions for recovery.
-for version in 0.1.7 0.1.8 0.1.9 0.1.10-rc.2 0.1.10-rc.10 "$public_release"; do
+for version in "${versions[@]}"; do
   release=firmware-research/module-loader/releases/"$version"
   (cd "$release" && sha256sum -c SHA256SUMS)
   cp "$release"/h9-toolbox-{firmware-v"$version"*.fw,v"$version"*-far.bin} dist/firmware-update/dev/
@@ -42,21 +49,24 @@ for version in 0.1.7 0.1.8 0.1.9 0.1.10-rc.2 0.1.10-rc.10 "$public_release"; do
 done
 python3 scripts/package-kiss-bridge.py
 
-sed -e "s|id=\"optBuild\">|id=\"optBuild\" data-release-firmware data-next-firmware data-33cm-firmware=\"$public_release\" data-feature-release=\"$public_release\">|" \
-  -e "s|H9 Toolbox Firmware v0.1.5|H9 Toolbox Firmware v$public_release|g" \
-  -e "s|Load H9 Toolbox v0.1.5|Load H9 Toolbox v$public_release|g" \
+sed -e "s|id=\"optBuild\">|id=\"optBuild\" data-release-firmware data-next-firmware data-33cm-firmware=\"$site_release\" data-feature-release=\"$site_release\">|" \
+  -e "s|H9 Toolbox Firmware v0.1.5|H9 Toolbox Firmware v$site_release|g" \
+  -e "s|Load H9 Toolbox v0.1.5|Load H9 Toolbox v$site_release|g" \
   -e 's|hold Back from the channel screen to open the app menu|press Menu from the channel screen to open Toolbox|' \
-  -e "s|<!-- release-install-notes -->|<p class=\"fine\">If you have an armed APRS schedule, disarm it on the radio before entering update mode. An armed schedule can resume on restart.</p><p class=\"fine\">After installing v$public_release, update APRS in <a href=\"../apps/?catalog=$public_release\">App Manager</a>.</p>|" \
+  -e "s|<!-- release-install-notes -->|<p class=\"fine\">If you have an armed APRS schedule, disarm it on the radio before entering update mode. An armed schedule can resume on restart.</p><p class=\"fine\">After installing v$site_release, update $update_apps in <a href=\"../apps/?catalog=$site_release\">App Manager</a>.</p>|" \
   dist/firmware-update/index.html > dist/firmware-update/index.html.tmp
 mv dist/firmware-update/index.html.tmp dist/firmware-update/index.html
 
 # Select the matching catalog at the normal App Manager URL.
-test -s "dist/apps/catalog/$public_release/catalog.json"
-sed -e "s|id=\"catalog\" class=|id=\"catalog\" data-release-catalog data-next-catalog data-33cm-catalog=\"$public_release\" class=|" \
-  -e "s|hold <b>Back</b> on the radio for the menu|press <b>Menu</b> on the radio with v$public_release|" \
+test -s "dist/apps/catalog/$site_release/catalog.json"
+sed -e "s|id=\"catalog\" class=|id=\"catalog\" data-release-catalog data-next-catalog data-33cm-catalog=\"$site_release\" class=|" \
+  -e "s|hold <b>Back</b> on the radio for the menu|press <b>Menu</b> on the radio with v$site_release|" \
   dist/apps/index.html > dist/apps/index.html.tmp
 mv dist/apps/index.html.tmp dist/apps/index.html
 
-sed -e "s|v0\.1\.8|v$public_release|g" -e "s|V0\.1\.8|V$public_release|g" \
+sed -e "s|v0\.1\.8|v$site_release|g" -e "s|V0\.1\.8|V$site_release|g" \
   dist/firmware/index.html > dist/firmware/index.html.tmp
 mv dist/firmware/index.html.tmp dist/firmware/index.html
+
+sed "s|In v0\.1\.10-rc\.11,|In v$site_release,|" dist/index.html > dist/index.html.tmp
+mv dist/index.html.tmp dist/index.html

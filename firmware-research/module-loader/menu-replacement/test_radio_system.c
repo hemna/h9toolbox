@@ -7,9 +7,10 @@
 static const unsigned *keys;
 static unsigned resets, reset_kind, reloads, queries, writes, busy, fail_save, tick, saw_module;
 static uint8_t ring[2048];
-static unsigned produced;
+static unsigned produced, region;
+static const char *band_label;
 static void identity(struct radio_system_identity *id)
-{ *id = (struct radio_system_identity){ .region=1, .base="V1.0.38", .hardware="V1.0.0", .ani="123" }; }
+{ *id = (struct radio_system_identity){ .region=region, .base="V1.0.38", .hardware="V1.0.0", .ani="123" }; }
 static int reload(void) { ++reloads; return 0; }
 static int reset(unsigned kind) { ++resets; reset_kind = kind; return 0; }
 static void query(void)
@@ -51,6 +52,7 @@ unsigned gfx_text(unsigned x,unsigned y,const char *s,unsigned max,unsigned scal
     unsigned n=0; while(n<max&&s[n])++n;
     assert(x+n*6*scale<=160 && y+8*scale<=128);
     saw_module |= !strcmp(s,"V1.0.15X");
+    if (!strcmp(s,"NORMAL") || !strcmp(s,"HAM") || !strcmp(s,"GMRS") || !strcmp(s,"UNKNOWN")) band_label=s;
     return x+n*6*scale;
 }
 void h9_lcd_window(unsigned x0,unsigned y0,unsigned x1,unsigned y1)
@@ -73,7 +75,11 @@ int main(void)
     assert(writes==2 && radio_apply_pending(&loader)==0 && reloads==1);
     fail_save=1; keys=confirm;
     assert(radio_system(&loader,RADIO_SYS_RESET_APRS)==RADIO_IO_ERROR && resets==5 && writes==2);
-    keys=cancel; assert(radio_system(&loader,RADIO_SYS_INFO)==0);
+    const char *bands[]={"NORMAL","HAM","GMRS","UNKNOWN"};
+    for (region=0; region<4; ++region) {
+        band_label=NULL; keys=cancel; assert(radio_system(&loader,RADIO_SYS_INFO)==0);
+        assert(band_label && !strcmp(band_label,bands[region]));
+    }
     const unsigned pages[]={H9_KEY_DOWN,H9_KEY_MENU,H9_KEY_UP,H9_KEY_BACK};
     keys=pages; assert(radio_system(&loader,RADIO_SYS_MANUAL)==0);
     assert(radio_system(&loader,RADIO_SYS_APRS_INFO)==0 && queries==1 && saw_module);

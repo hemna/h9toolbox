@@ -4,6 +4,7 @@
 #include "radio_settings_catalog.h"
 #include "radio_33cm.h"
 #include "radio_rx_options.h"
+#include "gnss_units.h"
 
 static unsigned char image[0x6100];
 static unsigned writes, fail_write, corrupt_write;
@@ -23,9 +24,27 @@ static int write_image(unsigned offset, const void *src, unsigned n)
 }
 static const struct radio_storage storage = { read_image, write_image };
 
+static const struct radio_setting *setting(const char *id)
+{
+    for (unsigned i = 0; i < RADIO_SETTING_COUNT; ++i)
+        if (!strcmp(radio_settings[i].id, id)) return &radio_settings[i];
+    assert(0);
+    return NULL;
+}
+
 int main(void)
 {
     assert(RADIO_SETTING_COUNT == 126);
+    const struct radio_setting *speed = setting("speedUnit");
+    assert(speed->offset == GNSS_SPEED_OFFSET && speed->choice_count == 4);
+    assert(speed->choices[GNSS_MPH].value == GNSS_MPH && !strcmp(speed->choices[GNSS_MPH].label, "MPH"));
+    const struct radio_setting *distance = setting("distanceUnit");
+    assert(!strcmp(distance->choices[1].label, "nautical miles") && distance->choices[1].value == 1);
+    assert(!strcmp(distance->choices[2].label, "statute miles") && distance->choices[2].value == 2);
+    const struct radio_setting *latitude = setting("fixedLatitude");
+    assert(!strcmp(latitude[1].id, "latitudeSide") && !strcmp(latitude[2].id, "fixedLongitude"));
+    assert(!strcmp(latitude[3].id, "longitudeSide"));
+    assert(latitude[0].offset == 0x3079 - 8 && latitude[2].offset == 0x3074 - 8);
     unsigned tx500 = 0;
     while (tx500 < RADIO_SETTING_COUNT && strcmp(radio_settings[tx500].id, "tx500")) ++tx500;
     assert(tx500 + 1 < RADIO_SETTING_COUNT);
@@ -47,11 +66,11 @@ int main(void)
         else if (radio_is_text(s)) assert(radio_set_text(&edit, "12AB#", s->length == 3 ? 3 : 5) == RADIO_OK);
         else assert(radio_adjust(&edit, 1) == RADIO_OK);
         assert(radio_save(&storage, &edit) == RADIO_OK);
-        assert(writes == 1);
+        assert(writes == 1 && edit.wrote);
         assert(radio_begin(&storage, s, &reloaded) == RADIO_OK);
         assert(!memcmp(reloaded.value, edit.value, s->length));
         assert(radio_value_label(&reloaded, value));
-        assert(radio_save(&storage, &reloaded) == RADIO_OK && writes == 1);
+        assert(radio_save(&storage, &reloaded) == RADIO_OK && writes == 1 && !reloaded.wrote);
         if (s->length == 1 && s->kind != RADIO_TEXT)
             assert((image[s->offset] & ~s->mask) == (0xa5 & ~s->mask));
         assert(image[s->offset - 1] == 0xa5 && image[s->offset + s->length] == 0xa5);

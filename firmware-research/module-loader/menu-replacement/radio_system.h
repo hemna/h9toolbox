@@ -17,6 +17,8 @@ int radio_system(const struct h9_api *, unsigned action);
 int radio_apply_pending(const struct h9_api *);
 typedef int (*radio_rf_action)(void *);
 int radio_with_rf(const struct h9_api *, radio_rf_action, void *);
+/* Call with the RF reservation held. */
+int radio_system_reload_settings(void);
 
 struct radio_system_identity { unsigned region; char base[16], hardware[16], ani[4]; };
 struct radio_system_platform {

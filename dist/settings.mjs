@@ -6,6 +6,9 @@ const steps = opt(['2.5 kHz', '5 kHz', '6.25 kHz', '10 kHz', '12.5 kHz', '25 kHz
 const colors = opt(['Blue', 'Red', 'Green', 'Yellow', 'Purple', 'Orange', 'Light blue', 'Cyan', 'Gray', 'Dark blue', 'Light green', 'Brown', 'Pink', 'Bright red', 'Green blue', 'Light gray', 'LG blue', 'LB blue']);
 const shortButtons = opt(['None', 'FM radio', 'GNSS switch', 'None (3)', 'Tone', 'Alarm', 'Weather', 'PTT2', 'OD PTT']);
 const longButtons = opt(['None', 'FM radio', 'GNSS switch', 'Cancel squelch', 'Tone', 'Alarm', 'Weather']);
+const pfScan = [9, 'Start Scan', 'Toolbox RC14+'];
+const pfShortButtons = [...shortButtons, pfScan];
+const pfLongButtons = [...longButtons, pfScan];
 const add = (section, id, label, offset, options, extra = {}) => ({ section, id, label, offset, type: 'select', options, ...extra });
 const bit = (section, id, label, offset, mask, shift = 0, options = yesNo) => add(section, id, label, offset, options, { mask, shift });
 const num = (section, id, label, offset, min, max, extra = {}) => ({ section, id, label, offset, type: 'number', min, max, ...extra });
@@ -65,11 +68,11 @@ export const SETTINGS = [
   str('Display & buttons','powerLine2','Power-on line 2',0x1c18,16),
   str('Display & buttons','powerLine3','Power-on line 3',0x1c28,16),
   add('Display & buttons','topShort','Top short press',0x0c98,shortButtons),
-  add('Display & buttons','pf1Short','PF1 short press',0x0c99,shortButtons),
-  add('Display & buttons','pf2Short','PF2 short press',0x0c9a,shortButtons),
+  add('Display & buttons','pf1Short','PF1 short press',0x0c99,pfShortButtons),
+  add('Display & buttons','pf2Short','PF2 short press',0x0c9a,pfShortButtons),
   add('Display & buttons','topLong','Top long press',0x0c9b,longButtons),
-  add('Display & buttons','pf1Long','PF1 long press',0x0c9c,longButtons),
-  add('Display & buttons','pf2Long','PF2 long press',0x0c9d,longButtons),
+  add('Display & buttons','pf1Long','PF1 long press',0x0c9c,pfLongButtons),
+  add('Display & buttons','pf2Long','PF2 long press',0x0c9d,pfLongButtons),
 
   add('Bluetooth','btOn','Bluetooth extended mode',0x1f29,yesNo),
   add('Bluetooth','btMode','Bluetooth role',0x1f2a,opt(['Receiver','Emitter'])),
@@ -98,7 +101,7 @@ export const SETTINGS = [
   add('GNSS','positionFormat','Coordinate format',0x306f,opt(['Degrees','Degrees + minutes','Degrees + minutes + seconds'])),
   add('GNSS','timeZone','Time zone',0x3070,opt(Array.from({length:25},(_,i)=>`UTC${i-12>=0?'+':''}${i-12}`))),
   add('GNSS','speedUnit','Speed unit',0x3071,opt(['km/h','knots','m/s'])),
-  add('GNSS','distanceUnit','Distance unit',0x3072,opt(['km','nautical miles','miles'])),
+  add('GNSS','distanceUnit','Distance unit',0x3072,opt(['km','nautical miles','statute miles'])),
   add('GNSS','altitudeUnit','Altitude unit',0x3073,opt(['meters','feet'])),
 
   add('APRS identity','aprsOn','APRS',0x3084,yesNo),

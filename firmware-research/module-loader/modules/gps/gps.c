@@ -16,6 +16,7 @@
 #include <stdint.h>
 
 #include "fix_store.h"
+#include "gnss_units.h"
 #include "app_theme.h"
 #include "h9mod.h"
 #include "key_ramp.h"
@@ -32,9 +33,15 @@
 #define GPS_TZ (*(const volatile uint8_t *)0xC1C6)
 #endif
 #define RING_MASK 2047u
+#if defined(H9_FLASH_HELPERS) || defined(GPS_HOST_TEST)
+#define GPS_SELECTABLE_UNITS
+#endif
 
 enum { NMEA = 100, SATS = 32, PAGES = 4, CYAN = 0x07ff };
 enum { BG = UI_BG, DIM = UI_DIM };
+/* The longest formatted row has three uint32 counters and these labels.
+ * Only the first screenful is drawn. */
+enum { COUNT_DIGITS = 10, LINE_BYTES = 3 * COUNT_DIGITS + sizeof("RMC GGA GSV") };
 
 struct sat { uint8_t id, con, elev, snr; uint16_t az; };
 
@@ -57,7 +64,7 @@ struct state {
     /* ui */
     unsigned page, drawn_ver, last_draw;
     int32_t saved_lat, saved_lon;
-    uint8_t saved;
+    uint8_t saved, speed_unit;
 };
 
 /* ---- text helpers ------------------------------------------------------- */
@@ -76,7 +83,7 @@ static char *num(char *d, uint32_t v, unsigned width)
 /* v with `frac` decimals ("12.3"), optional minus sign */
 static char *fixed(char *d, int32_t v, unsigned frac)
 {
-    uint32_t m = (uint32_t)(v < 0 ? -v : v), scale = 1;
+    uint32_t m = v < 0 ? 0u - (uint32_t)v : (uint32_t)v, scale = 1;
     for (unsigned i = 0; i < frac; i++) scale *= 10;
     if (v < 0) *d++ = '-';
     d = num(d, m / scale, 1);
@@ -90,9 +97,10 @@ static void pad(char *d, char *start, unsigned width)   /* blank to `width` so t
 }
 static void row(unsigned y, const char *s, uint16_t fg)
 {
-    char b[28];
-    char *d = put(b, s);
-    pad(d, b, 26);
+    char b[UI_CELLS + 1];
+    for (unsigned i = 0; i < UI_CELLS; i++) b[i] = *s ? *s++ : ' ';
+    if (*s) b[UI_CELLS - 1] = '>';
+    b[UI_CELLS] = 0;
     gfx_text(UI_LEFT, y, b, UI_CELLS, 1, fg, BG);
 }
 
@@ -125,6 +133,23 @@ static int coord(const char *f, unsigned deg_digits, char hemi, int32_t *out)
     else if (hemi == 'N' || hemi == 'E') *out = (int32_t)micro;
     else return 0;
     return 1;
+}
+
+static void read_position(struct state *st, char **fields)
+{
+    int32_t lat, lon;
+    if (coord(fields[0], 2, fields[1][0], &lat) && coord(fields[2], 3, fields[3][0], &lon)) {
+        st->lat = lat;
+        st->lon = lon;
+        st->valid = 1;
+        st->status = 'A';
+    }
+}
+
+static void six_digits(char dst[7], const char *src)
+{
+    for (unsigned i = 0; i < 6; i++)
+        dst[i] = *src >= '0' && *src <= '9' ? *src++ : '-';
 }
 
 static void gsv(struct state *st, char **f, unsigned n, char talker)
@@ -170,10 +195,10 @@ static void sentence(struct state *st)
         st->rmcs++;
         st->last_rmc = TICK;
         st->status = (uint8_t)f[1][0];
-        for (unsigned i = 0; i < 6; i++) { st->time[i] = f[0][i] ? f[0][i] : '-'; st->date[i] = f[8][i] ? f[8][i] : '-'; }
+        six_digits(st->time, f[0]);
+        six_digits(st->date, f[8]);
         if (f[1][0] == 'A') {
-            int32_t la, lo;
-            if (coord(f[2], 2, f[3][0], &la) && coord(f[4], 3, f[5][0], &lo)) { st->lat = la; st->lon = lo; st->valid = 1; }
+            read_position(st, f + 2);
             st->spd10 = val(f[6], 1);
             st->course = (unsigned)val(f[7], 0);
         }
@@ -183,10 +208,9 @@ static void sentence(struct state *st)
         st->used = (unsigned)val(f[6], 0);
         st->hdop10 = (unsigned)val(f[7], 1);
         if (st->quality) {   /* GGA carries position and time too (no date): useful when RMC is missing */
-            int32_t la, lo;
             st->alt10 = val(f[8], 1);
-            if (coord(f[1], 2, f[2][0], &la) && coord(f[3], 3, f[4][0], &lo)) { st->lat = la; st->lon = lo; st->valid = 1; st->status = 'A'; }
-            if (!st->rmcs) for (unsigned i = 0; i < 6; i++) st->time[i] = f[0][i] ? f[0][i] : '-';
+            read_position(st, f + 1);
+            if (!st->rmcs) six_digits(st->time, f[0]);
             st->last_rmc = TICK;
         }
     } else if (p[3] == 'G' && p[4] == 'S' && p[5] == 'V' && n >= 7) {
@@ -277,7 +301,7 @@ static void header(const struct state *st, uint32_t now)
 
 static void page_position(const struct state *st)
 {
-    char b[28], *d;
+    char b[LINE_BYTES], *d;
     if (!st->valid) { row(14, "NO POSITION YET", UI_ACCENT); row(25, "", UI_TEXT); row(36, "", UI_TEXT); }
     else {
         d = put(b, "LAT "); d = fixed(d, st->lat < 0 ? -st->lat : st->lat, 6); put(d, st->lat < 0 ? " S" : " N");
@@ -289,7 +313,24 @@ static void page_position(const struct state *st)
     }
     d = put(b, "ALT "); d = fixed(d, st->alt10, 1); d = put(d, " M  "); d = num(d, (uint32_t)(st->alt10 < 0 ? 0 : st->alt10) * 328u / 1000u, 1); put(d, " FT");
     row(47, b, UI_TEXT);
-    d = put(b, "SPD "); d = fixed(d, st->spd10 * 1852 / 1000, 1); d = put(d, " KMH  "); d = fixed(d, st->spd10 * 11508 / 10000, 1); put(d, " MPH");
+    static const unsigned per_knot[] = { 18520, 10000, 5144, 11508 }; /* scaled by 10000 */
+    static const char *const units[] = { " KMH", " KT", " M/S", " MPH" };
+#ifdef GPS_SELECTABLE_UNITS
+    unsigned unit = st->speed_unit <= GNSS_MPH ? st->speed_unit : GNSS_KMH;
+#else
+    const unsigned unit = GNSS_KMH; /* Classic menu displays both km/h and MPH. */
+#endif
+    unsigned knots10 = (unsigned)st->spd10;
+    d = put(b, "SPD ");
+    if (knots10 <= 99999) {
+        d = fixed(d, (knots10 * per_knot[unit] + 5000) / 10000, 1);
+        d = put(d, units[unit]);
+        if (unit == GNSS_KMH && knots10 <= 9999) { /* both readings fit the 26-cell row */
+            d = put(d, "  ");
+            d = fixed(d, (knots10 * per_knot[GNSS_MPH] + 5000) / 10000, 1);
+            put(d, units[GNSS_MPH]);
+        }
+    } else put(d, "--");
     row(58, b, UI_TEXT);
     static const char *const PT[16] = { "N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW" };
     d = put(b, "CRS "); d = num(d, st->course, 3); d = put(d, " "); put(d, PT[((st->course * 16u + 180u) / 360u) & 15]);
@@ -316,7 +357,7 @@ static void page_sky(const struct state *st)
         int r = (int)(90 - s->elev) * R / 90;
         gfx_fill((unsigned)(CX + sin_deg(s->az) * r / 1024) - 1, (unsigned)(CY - cos_deg(s->az) * r / 1024) - 1, 3, 3, snr_color(s->snr));
     }
-    char b[12], *d = put(b, "SATS ");
+    char b[sizeof("SATS ") + COUNT_DIGITS], *d = put(b, "SATS ");
     num(d, st->nsats, 1);
     gfx_text(108, 24, b, 10, 1, UI_TEXT, BG);
     d = put(b, "USED "); num(d, st->used, 1);
@@ -352,7 +393,7 @@ static void page_signals(const struct state *st)
 
 static void page_info(const struct state *st, uint32_t now)
 {
-    char b[28], *d;
+    char b[LINE_BYTES], *d;
     if (st->rmcs && st->time[0] != '-') {
         d = b;
         *d++ = st->time[0]; *d++ = st->time[1]; *d++ = ':'; *d++ = st->time[2]; *d++ = st->time[3]; *d++ = ':';
@@ -365,7 +406,7 @@ static void page_info(const struct state *st, uint32_t now)
     } else put(b, "DATE -");
     row(34, b, UI_TEXT);
     if (st->saved) {
-        d = put(b, "SAVED "); d = fixed(d, st->saved_lat, 3); *d++ = ' '; fixed(d, st->saved_lon, 3);
+        d = put(b, "SAVED "); d = fixed(d, st->saved_lat / 1000, 3); *d++ = ' '; fixed(d, st->saved_lon / 1000, 3);
     } else put(b, "SAVED FIX NONE");
     row(48, b, st->saved ? UI_TEXT : DIM);
     {   /* local time from the radio's Time zone setting (UTC-12..+12, option index at 0xC1C6) */
@@ -378,9 +419,9 @@ static void page_info(const struct state *st, uint32_t now)
         } else put(b, "");
         row(59, b, UI_TEXT);
     }
-    d = put(b, "RMC "); d = num(d, st->rmcs, 1); d = put(d, " GGA "); d = num(d, st->ggas, 1); d = put(d, " GSV "); num(d, st->gsvs, 1);
+    d = put(b, "RMC"); d = num(d, st->rmcs, 1); d = put(d, " GGA"); d = num(d, st->ggas, 1); d = put(d, " GSV"); num(d, st->gsvs, 1);
     row(71, b, UI_TEXT);
-    d = put(b, "SENTENCES "); d = num(d, st->lines, 1); d = put(d, "  LAST RMC ");
+    d = put(b, "TOTAL "); d = num(d, st->lines, 1); d = put(d, "  LAST RMC ");
     if (st->rmcs) { d = num(d, (now - st->last_rmc) / 100u, 1); put(d, "S"); } else put(d, "-");
     row(81, b, DIM);
     d = put(b, "STATUS "); *d++ = st->status ? (char)st->status : '-'; d = put(d, "  FRAME "); num(d, st->maxframe, 1);
@@ -409,17 +450,26 @@ static void draw(const struct state *st, uint32_t now, int full)
 unsigned module_main(const struct h9_api *api, unsigned self)
 {
     (void)self;
+#ifdef H9_FLASH_HELPERS
+    /* The loader clears this module's BSS on each launch. Keep the NMEA and
+     * satellite buffers off the radio task stack while the app draws. */
+    static struct state st;
+#else
     struct state st;
     uint8_t *z = (uint8_t *)&st;
     for (unsigned i = 0; i < sizeof st; i++) z[i] = 0;
+#endif
     st.keys.sample = st.keys.stable = h9_key();
+#ifdef GPS_SELECTABLE_UNITS
+    if (gnss_read_speed(&st.speed_unit)) st.speed_unit = GNSS_KMH;
+#endif
     st.saved = (uint8_t)fix_load_micro(api->read, &st.saved_lat, &st.saved_lon);
     gfx_fill(0, 0, H9_WIDTH, H9_HEIGHT, BG);
     unsigned dirty = 1;
     for (;;) {
         poll_ring(&st);
         unsigned k = h9_key_ramp(&st.keys, h9_key(), TICK, 1);
-        if (k == H9_KEY_BACK) return 0;
+        if (k == H9_KEY_BACK) { gfx_wait_release(); return 0; }
         if ((k == H9_KEY_MENU || k == H9_KEY_DOWN) && st.page < PAGES - 1) { st.page++; dirty = 1; }
         else if (k == H9_KEY_UP && st.page) { st.page--; dirty = 1; }
         uint32_t now = TICK;

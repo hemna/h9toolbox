@@ -303,6 +303,7 @@ static const struct radio_choice radio_choices_45[] = {
     { 6, "Weather" },
     { 7, "PTT2" },
     { 8, "OD PTT" },
+    { 9, "Start Scan" },
 };
 static const struct radio_choice radio_choices_46[] = {
     { 0, "None" },
@@ -314,6 +315,7 @@ static const struct radio_choice radio_choices_46[] = {
     { 6, "Weather" },
     { 7, "PTT2" },
     { 8, "OD PTT" },
+    { 9, "Start Scan" },
 };
 static const struct radio_choice radio_choices_47[] = {
     { 0, "None" },
@@ -332,6 +334,7 @@ static const struct radio_choice radio_choices_48[] = {
     { 4, "Tone" },
     { 5, "Alarm" },
     { 6, "Weather" },
+    { 9, "Start Scan" },
 };
 static const struct radio_choice radio_choices_49[] = {
     { 0, "None" },
@@ -341,6 +344,7 @@ static const struct radio_choice radio_choices_49[] = {
     { 4, "Tone" },
     { 5, "Alarm" },
     { 6, "Weather" },
+    { 9, "Start Scan" },
 };
 static const struct radio_choice radio_choices_50[] = {
     { 0, "Off" },
@@ -443,11 +447,12 @@ static const struct radio_choice radio_choices_64[] = {
     { 0, "km/h" },
     { 1, "knots" },
     { 2, "m/s" },
+    { 3, "MPH" },
 };
 static const struct radio_choice radio_choices_65[] = {
     { 0, "km" },
     { 1, "nautical miles" },
-    { 2, "miles" },
+    { 2, "statute miles" },
 };
 static const struct radio_choice radio_choices_66[] = {
     { 0, "meters" },
@@ -611,12 +616,12 @@ static const struct radio_choice radio_choices_101[] = {
     { 13, "D" },
 };
 static const struct radio_choice radio_choices_113[] = {
-    { 69, "East" },
-    { 87, "West" },
-};
-static const struct radio_choice radio_choices_115[] = {
     { 78, "North" },
     { 83, "South" },
+};
+static const struct radio_choice radio_choices_115[] = {
+    { 69, "East" },
+    { 87, "West" },
 };
 static const struct radio_choice radio_choices_121[] = {
     { 0, "Off" },
@@ -712,11 +717,11 @@ static const struct radio_setting radio_settings[] = {
     { "powerLine2", "Power-on line 2", 7184, 16, RADIO_TEXT, RADIO_GROUP_DISPLAY_BUTTONS, 255, 0, 0, 0, 0, 0, 0 },
     { "powerLine3", "Power-on line 3", 7200, 16, RADIO_TEXT, RADIO_GROUP_DISPLAY_BUTTONS, 255, 0, 0, 0, 0, 0, 0 },
     { "topShort", "Top short press", 3216, 1, RADIO_CHOICE, RADIO_GROUP_DISPLAY_BUTTONS, 255, 0, 0, 0, radio_choices_44, 9, 0 },
-    { "pf1Short", "PF1 short press", 3217, 1, RADIO_CHOICE, RADIO_GROUP_DISPLAY_BUTTONS, 255, 0, 0, 0, radio_choices_45, 9, 0 },
-    { "pf2Short", "PF2 short press", 3218, 1, RADIO_CHOICE, RADIO_GROUP_DISPLAY_BUTTONS, 255, 0, 0, 0, radio_choices_46, 9, 0 },
+    { "pf1Short", "PF1 short press", 3217, 1, RADIO_CHOICE, RADIO_GROUP_DISPLAY_BUTTONS, 255, 0, 0, 0, radio_choices_45, 10, 0 },
+    { "pf2Short", "PF2 short press", 3218, 1, RADIO_CHOICE, RADIO_GROUP_DISPLAY_BUTTONS, 255, 0, 0, 0, radio_choices_46, 10, 0 },
     { "topLong", "Top long press", 3219, 1, RADIO_CHOICE, RADIO_GROUP_DISPLAY_BUTTONS, 255, 0, 0, 0, radio_choices_47, 7, 0 },
-    { "pf1Long", "PF1 long press", 3220, 1, RADIO_CHOICE, RADIO_GROUP_DISPLAY_BUTTONS, 255, 0, 0, 0, radio_choices_48, 7, 0 },
-    { "pf2Long", "PF2 long press", 3221, 1, RADIO_CHOICE, RADIO_GROUP_DISPLAY_BUTTONS, 255, 0, 0, 0, radio_choices_49, 7, 0 },
+    { "pf1Long", "PF1 long press", 3220, 1, RADIO_CHOICE, RADIO_GROUP_DISPLAY_BUTTONS, 255, 0, 0, 0, radio_choices_48, 8, 0 },
+    { "pf2Long", "PF2 long press", 3221, 1, RADIO_CHOICE, RADIO_GROUP_DISPLAY_BUTTONS, 255, 0, 0, 0, radio_choices_49, 8, 0 },
     { "btOn", "Bluetooth extended mode", 7969, 1, RADIO_CHOICE, RADIO_GROUP_BLUETOOTH, 255, 0, 0, 0, radio_choices_50, 2, 0 },
     { "btMode", "Bluetooth role", 7970, 1, RADIO_CHOICE, RADIO_GROUP_BLUETOOTH, 255, 0, 0, 0, radio_choices_51, 2, 0 },
     { "btMic", "Bluetooth mic gain", 7971, 1, RADIO_CHOICE, RADIO_GROUP_BLUETOOTH, 255, 0, 0, 0, radio_choices_52, 5, 0 },
@@ -731,7 +736,7 @@ static const struct radio_setting radio_settings[] = {
     { "gnssOn", "GNSS", 12390, 1, RADIO_CHOICE, RADIO_GROUP_GNSS, 255, 0, 0, 0, radio_choices_61, 2, 0 },
     { "positionFormat", "Coordinate format", 12391, 1, RADIO_CHOICE, RADIO_GROUP_GNSS, 255, 0, 0, 0, radio_choices_62, 3, 0 },
     { "timeZone", "Time zone", 12392, 1, RADIO_CHOICE, RADIO_GROUP_GNSS, 255, 0, 0, 0, radio_choices_63, 25, 0 },
-    { "speedUnit", "Speed unit", 12393, 1, RADIO_CHOICE, RADIO_GROUP_GNSS, 255, 0, 0, 0, radio_choices_64, 3, 0 },
+    { "speedUnit", "Speed unit", 12393, 1, RADIO_CHOICE, RADIO_GROUP_GNSS, 255, 0, 0, 0, radio_choices_64, 4, 0 },
     { "distanceUnit", "Distance unit", 12394, 1, RADIO_CHOICE, RADIO_GROUP_GNSS, 255, 0, 0, 0, radio_choices_65, 3, 0 },
     { "altitudeUnit", "Altitude unit", 12395, 1, RADIO_CHOICE, RADIO_GROUP_GNSS, 255, 0, 0, 0, radio_choices_66, 2, 0 },
     { "aprsOn", "APRS", 12412, 1, RADIO_CHOICE, RADIO_GROUP_APRS_IDENTITY, 255, 0, 0, 0, radio_choices_67, 2, 0 },
@@ -779,10 +784,10 @@ static const struct radio_setting radio_settings[] = {
     { "dtmf8", "DTMF code 8", 6304, 16, RADIO_DTMF_TERMINATED, RADIO_GROUP_DTMF, 255, 0, 0, 0, 0, 0, 0 },
     { "botCode", "PTT ID start code", 6336, 16, RADIO_DTMF_LENGTH, RADIO_GROUP_DTMF, 255, 0, 0, 0, 0, 0, 0 },
     { "eotCode", "PTT ID end code", 6352, 16, RADIO_DTMF_LENGTH, RADIO_GROUP_DTMF, 255, 0, 0, 0, 0, 0, 0 },
-    { "fixedLongitude", "Fixed longitude", 12396, 4, RADIO_DEGREES, RADIO_GROUP_GNSS, 255, 0, 0, 180000000, 0, 0, 0 },
-    { "longitudeSide", "Longitude direction", 12400, 1, RADIO_CHOICE, RADIO_GROUP_GNSS, 255, 0, 0, 0, radio_choices_113, 2, 0 },
     { "fixedLatitude", "Fixed latitude", 12401, 4, RADIO_DEGREES, RADIO_GROUP_GNSS, 255, 0, 0, 90000000, 0, 0, 0 },
-    { "latitudeSide", "Latitude direction", 12405, 1, RADIO_CHOICE, RADIO_GROUP_GNSS, 255, 0, 0, 0, radio_choices_115, 2, 0 },
+    { "latitudeSide", "Latitude direction", 12405, 1, RADIO_CHOICE, RADIO_GROUP_GNSS, 255, 0, 0, 0, radio_choices_113, 2, 0 },
+    { "fixedLongitude", "Fixed longitude", 12396, 4, RADIO_DEGREES, RADIO_GROUP_GNSS, 255, 0, 0, 180000000, 0, 0, 0 },
+    { "longitudeSide", "Longitude direction", 12400, 1, RADIO_CHOICE, RADIO_GROUP_GNSS, 255, 0, 0, 0, radio_choices_115, 2, 0 },
     { "fixedAltitude", "Fixed altitude (m)", 12406, 4, RADIO_ALTITUDE, RADIO_GROUP_GNSS, 255, 0, -1000, 2147, 0, 0, 0 },
     { "calUhf", "UHF calibration (Hz)", 21220, 2, RADIO_SIGNED16, RADIO_GROUP_RADIO, 255, 0, -32768, 32767, 0, 0, 0 },
     { "calVhf", "VHF calibration (Hz)", 21222, 2, RADIO_SIGNED16, RADIO_GROUP_RADIO, 255, 0, -32768, 32767, 0, 0, 0 },
