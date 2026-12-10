@@ -38,6 +38,7 @@ let radioBackup = null;
 let baseline = null;
 let edited = null;
 let originalBackup = null;
+let restoreFile = null;
 let baselineLongNames = null;
 let editedLongNames = new Map();
 let backupSaved = false;
@@ -150,14 +151,27 @@ function refresh() {
   $('shareChannels').disabled = busy || creatingChannelShare || !edited;
   refreshIncomingShare();
   $('applySettings').disabled = busy || !edited;
-  $('riskAcknowledged').disabled = busy || !edited;
+  const awaitingComparison = Boolean(restoreFile && !restoreFile.compared);
+  $('riskAcknowledged').disabled = busy || !edited || awaitingComparison;
   const count = edited && baseline ? changedBlocks().length : 0;
   const longNames = pendingLongNames().filter(change => !change.implicit).length;
   const summaries = [count ? `${count} changed block${count === 1 ? '' : 's'}` : '',
     longNames ? `${longNames} long name${longNames === 1 ? '' : 's'}` : ''].filter(Boolean);
-  $('changeCount').textContent = summaries.join(' · ') || 'No changes';
+  $('changeCount').textContent = awaitingComparison ? 'Awaiting radio read' : summaries.join(' · ') || 'No changes';
+  $('restoreNote').hidden = !restoreFile;
+  if (restoreFile) {
+    const {name: filename, skipped} = restoreFile;
+    let note = awaitingComparison
+      ? 'Connect and read the radio to compare its current channels and settings with this backup.'
+      : `Compared ${filename} with the radio’s current backup.`;
+    if (skipped) note += ` Kept ${skipped} block${skipped === 1 ? '' : 's'} from the radio outside the writable regions.`;
+    $('restoreNote').textContent = note;
+  }
+  $('writeConfirmation').textContent = restoreFile
+    ? 'I confirm the backup came from this radio and I have reviewed the channels and settings to restore.'
+    : 'I have reviewed my channels and settings and am ready to write these changes to my radio.';
   $('write').disabled = busy || !connected || (usbSession && !sparseSerialWrites) ||
-    !$('riskAcknowledged').checked || (!count && !longNames);
+    awaitingComparison || !$('riskAcknowledged').checked || (!count && !longNames);
   $('radioMode').textContent = edited ? `${modeName(edited)} image` : 'No image';
   $('logoCard').hidden = !(toolbox && connected);
   $('toolboxNote').hidden = !toolbox;
@@ -492,7 +506,10 @@ async function readRadio() {
     $('progressBar').style.width = '100%';
     $('progressLabel').textContent = `100% · Read complete in ${formatDuration((performance.now() - began) / 1000)}`;
     validateImage(image);
-    if (edited) {
+    if (restoreFile && !restoreFile.compared) {
+      radioBackup = {image, names};
+      compareRestoreImage(radioBackup);
+    } else if (edited) {
       radioBackup = {image, names};
       status('Read complete. Your working image is still open. The connected radio backup is ready to save or use.');
     } else {
@@ -502,6 +519,7 @@ async function readRadio() {
   } finally { if (entered) await exitProgramming(); }
 }
 function useRadioImage({image, names}) {
+  restoreFile = null;
   baseline = image;
   edited = image.slice();
   originalBackup = image.slice();
@@ -517,7 +535,7 @@ function useRadioImage({image, names}) {
 }
 function useConnectedImage() {
   if (!radioBackup) return;
-  if ((changedBlocks().length || pendingLongNames().length) &&
+  if ((restoreFile || changedBlocks().length || pendingLongNames().length) &&
       !window.confirm('Replace your working image and its staged edits with the backup just read from the connected radio?')) return;
   useRadioImage(radioBackup);
   status('The backup from the connected radio is now your working image.');
@@ -732,6 +750,7 @@ async function openJson(event) {
     const configuration = document.formatVersion === 2;
     const parsed = importPortable(document, configuration ? edited : null, editedLongNames);
     if (!configuration) {
+      restoreFile = null;
       baseline = parsed.original;
       originalBackup = parsed.original.slice();
       baselineLongNames = parsed.baselineLongNames;
@@ -751,16 +770,21 @@ async function openBackup(event) {
   await work(async () => {
     const bytes = new Uint8Array(await file.arrayBuffer());
     validateImage(bytes);
+    restoreFile = {name: file.name, compared: false, skipped: 0};
     baseline = bytes;
     edited = bytes.slice();
     originalBackup = bytes.slice();
     baselineLongNames = null;
     editedLongNames = new Map();
     backupSaved = true;
+    selectedChannel = null;
+    $('editPanel').hidden = true;
+    $('search').value = '';
     $('riskAcknowledged').checked = false;
     renderChannels();
     renderSettings();
-    status(`Opened ${file.name}: TD-H9 ${modeName(bytes)}. Connect the same radio before writing.`);
+    if (connectedName()) await readRadio();
+    else status(`Opened ${file.name}: TD-H9 ${modeName(bytes)}. Connect the same radio to compare it with the backup.`);
   });
   event.target.value = '';
 }
@@ -1026,25 +1050,60 @@ function applySettings() {
     status(`${changed.length} setting${changed.length === 1 ? '' : 's'} updated in the image. Radio has not been changed.`);
   } catch (error) { $('settingsError').textContent = error.message; }
 }
-function changedBlocks() {
-  if (!baseline || !edited) return [];
+function changedBlocks(before = baseline, after = edited) {
+  if (!before || !after) return [];
   const changed = [];
   for (let address = 0; address < MEM_SIZE; address += BLOCK) {
-    if (!same(baseline.slice(address + 8, address + 8 + BLOCK), edited.slice(address + 8, address + 8 + BLOCK))) changed.push(address);
+    const start = address + 8;
+    if (!same(before.subarray(start, start + BLOCK), after.subarray(start, start + BLOCK))) changed.push(address);
   }
   return changed;
 }
+
+function writableBlock(address) {
+  return address < 0x1f80 || (address >= 0x3000 && address < MEM_SIZE);
+}
+
+function compareRestoreImage({image, names}) {
+  if (!same(image.subarray(0, 8), edited.subarray(0, 8))) {
+    throw new Error(`The backup is for TD-H9 ${modeName(edited)} mode, but the radio is in ${modeName(image)} mode. Restore has not been staged.`);
+  }
+  const skipped = changedBlocks(image, edited).filter(address => !writableBlock(address));
+  for (const address of skipped) {
+    const start = address + 8;
+    edited.set(image.subarray(start, start + BLOCK), start);
+  }
+  baseline = image;
+  originalBackup = image.slice();
+  baselineLongNames = names;
+  for (const [channel, name] of names ?? []) {
+    if (name && !editedLongNames.has(channel) && readChannel(edited, channel).valid) editedLongNames.set(channel, name);
+  }
+  radioBackup = null;
+  backupSaved = false;
+  restoreFile.compared = true;
+  restoreFile.skipped = skipped.length;
+  $('riskAcknowledged').checked = false;
+  renderChannels();
+  renderSettings();
+  const count = changedBlocks().length;
+  status(count || pendingLongNames().some(change => !change.implicit)
+    ? `Restore ready for review. ${count} image block${count === 1 ? '' : 's'} differ from the connected radio.`
+    : 'The backup already matches the radio in its writable regions.');
+}
+
 function pendingLongNames() {
   return baseline && edited ? longNameChanges(baselineLongNames, editedLongNames, baseline, edited) : [];
 }
 
 async function writeChanges() {
   await work(async () => {
+    if (restoreFile && !restoreFile.compared) throw new Error('Read the radio to compare it with the backup before writing.');
     if (!$('riskAcknowledged').checked || !baseline || !edited) throw new Error('Review your channels and settings and confirm you are ready to write first.');
     const addresses = changedBlocks();
     const names = pendingLongNames();
     if (!addresses.length && !names.length) return;
-    if (addresses.some(a => !(a < 0x1f80 || (a >= 0x3000 && a < 0x3140)))) throw new Error('An edit touches an unsupported radio memory region.');
+    if (addresses.some(address => !writableBlock(address))) throw new Error('An edit touches an unsupported radio memory region.');
     let entered = false;
     let writes = 0;
     try {

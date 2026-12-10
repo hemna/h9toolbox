@@ -6663,3 +6663,25 @@ The module occupies 4,390 bytes of the app slot and its package SHA-256 is `1fee
 - Host tests exercise actual KISS dispatch, mode changes, late PTT release, stock opening squelch, expiry at 200 ticks across clock rollover, and restoration. The paired image passed stock-based firmware validation. Actual modem input audio, RF reception, speaker behavior and current draw still need a TD-H9. Compare RC14 and RC15 at SQL 4 with the same timed weak reply, then repeat with 4:1 saver. Keep the separate APRS modem version and RF setup fixed.
 - Release packaging verified all eight RC15 firmware pairs against the package, decoded-image and far-payload hashes in the [release registry](module-loader/releases/0.1.10-rc.15/builds.json). The Full pair matches the original bench hashes above. Of the 27 optional apps, About is the only changed binary from the RC14 catalog. About v1.5 recognizes RC15 and the host tests cover all eight option combinations.
 - For the new report of a white screen exiting the main menu, disassembly of the packaged RC14 Full and local RC15 Full confirms that both select home view 0, restore its callback, and tail-call the native repaint. The displaced-view bug found in v0.1.6 therefore already has its correction in these builds. The screenshot does not identify the installed version, prior app, key timing or whether the display recovered. An LCD-off callback queued during the synchronous menu is a separate timeout hypothesis. There is no on-radio reproduction of this report here.
+
+## 2026-12-10 Programmer restore from a saved .img
+
+- A stock V1.0.38 USB-C report showed about 30 memories on the radio and
+  158 in an older image. Opening the file replaced both the comparison
+  baseline and the working image. The resulting "No changes" came from
+  comparing the file with itself. Opening a file did not close the
+  connection. Stock USB-C reads are supported and sparse writes use
+  Bluetooth. The screenshots did not establish a USB disconnect.
+- The Programmer now reads the radio to compare when an .img is opened
+  online, or when a radio is connected after an offline open. It saves the
+  fresh read as the pre-restore backup. The review shows differences in
+  the existing writable clone ranges, checks the radio mode, and counts
+  differences outside those ranges. Before writing it rechecks affected
+  blocks against the live baseline and verifies each write by readback.
+- A Chromium test used a simulated stock radio with 32 channels and a HAM
+  backup with 158. It verified 100 changed blocks over Bluetooth, including
+  settings, and checked that an out-of-range byte and the downloadable
+  pre-restore backup were preserved. An offline open survived changing
+  from stock USB to Bluetooth. A mismatched mode and a concurrent radio
+  settings edit each blocked all writes. Physical radio verification
+  remains pending.

@@ -86,10 +86,10 @@
           <section class="guide-slide" aria-labelledby="backup-title" hidden>
             <p class="guide-count">Step 2 of 5</p>
             <div class="card-head"><h2 id="backup-title" tabindex="-1">Read &amp; back up</h2><span id="radioMode" class="chip">No image</span></div>
-            <p class="subtext">The programmer reads your radio when it connects. Save a copy of the original, or open a saved backup to work offline.</p>
+            <p class="subtext">Save a backup of your radio, or open a saved image to edit offline or restore to the same radio.</p>
             <div class="controls backup-actions">
               <div class="option-help"><button id="save" class="button ghost" type="button" disabled>Save original .img</button><button class="info-button" type="button" aria-label="About Save original image" aria-describedby="help-save" aria-expanded="false"></button><span class="tooltip-text" id="help-save" role="tooltip">Downloads an untouched CHIRP-compatible image. Use a JSON archive to include channel long names.</span></div>
-              <div class="option-help"><label class="button ghost file-label">Open .img or JSON<input id="openFile" type="file" accept=".img,.json,application/octet-stream,application/json"></label><button class="info-button" type="button" aria-label="About Open image or JSON" aria-describedby="help-open" aria-expanded="false"></button><span class="tooltip-text" id="help-open" role="tooltip">Open a full .img backup or an H9 Toolbox JSON file. A config JSON needs a radio read or .img loaded first; a lossless archive can open by itself.</span></div>
+              <div class="option-help"><label class="button ghost file-label">Open .img or JSON<input id="openFile" type="file" accept=".img,.json,application/octet-stream,application/json"></label><button class="info-button" type="button" aria-label="About Open image or JSON" aria-describedby="help-open" aria-expanded="false"></button><span class="tooltip-text" id="help-open" role="tooltip">An .img opens offline for editing. When you connect the radio, the Programmer compares its current data with the .img. A config JSON needs a radio read or .img first. A lossless JSON archive can open by itself.</span></div>
               <button id="read" class="button ghost" type="button" disabled hidden>Read radio again</button>
             </div>
             <section class="connected-backup" id="connectedBackup" hidden>
@@ -182,9 +182,10 @@
             <p class="guide-count">Step 5 of 5</p>
             <div class="card-head"><h2 id="write-title" tabindex="-1">Write changes</h2><span class="chip warn" id="changeCount">No changes</span></div>
             <p class="subtext">The app checks changed blocks and long names against the backup before writing them, then reads them back to verify.</p>
+            <p class="fine" id="restoreNote" hidden></p>
             <p class="fine" id="writeDisconnected">Connect the same radio to write your edits. You can return to Read &amp; back up to export them.</p>
             <p class="fine" id="usbWriteUnavailable" hidden>This firmware supports USB-C backups. Switch to Bluetooth to write changes.</p>
-            <label class="confirm"><input id="riskAcknowledged" type="checkbox" disabled><span>I have reviewed my channels and settings and am ready to write these changes to my radio.</span></label>
+            <label class="confirm"><input id="riskAcknowledged" type="checkbox" disabled><span id="writeConfirmation">I have reviewed my channels and settings and am ready to write these changes to my radio.</span></label>
             <div class="controls"><button id="write" class="button write-button" disabled>Write changed blocks</button></div>
             <details class="guide-help" id="logoCard" hidden>
               <summary>Boot logo</summary>
@@ -218,6 +219,6 @@
     </main>
     <footer><div class="footer-links">H9 Toolbox <span>Independent TD-H9 programming tool · <a href="https://github.com/melidosian/h9toolbox" target="_blank" rel="noopener noreferrer">GitHub repository</a> · <a href="https://chirpmyradio.com/issues/12216" target="_blank" rel="noopener noreferrer">Protocol reference</a></span></div><p class="ai-disclosure"><strong>AI disclosure:</strong> H9 Toolbox was entirely and responsibly AI generated under human direction. Save an untouched backup and review your settings before writing.<br><strong>Analytics:</strong> Google Analytics measures visits and site interactions on h9toolbox.com. H9 Toolbox does not send radio images, channels, or settings to Analytics.</p></footer>
   </div>
-  <script type="module" src="../app.js?v=gmrs-simplex"></script>
+  <script type="module" src="../app.js?v=img-restore"></script>
 </body>
 </html>
