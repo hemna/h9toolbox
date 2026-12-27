@@ -366,6 +366,8 @@ static uint8_t apply_vfo(void *context, struct h9_control_vfo *v)
      * be validated leaves pin_ready clear and stays locked. */
     if ((!CONTROL->pin_ready || CONTROL->pin.length) && !h9_ops_unlocked(&CONTROL->ops))
         return H9_CONTROL_LOCKED;
+    /* Stock's transmit-state bits: a SET must not retune under an active PTT. */
+    if (TX_FLAG || (h9_ble_rf_read(0x30) & 0x4000)) return H9_CONTROL_TX_ACTIVE;
     struct h9_control_vfo now;
     now.side = v->side;
     if (!read_vfo(context, &now)) return H9_CONTROL_WRITE_FAILED;

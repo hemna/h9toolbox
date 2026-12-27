@@ -24,7 +24,7 @@ def branch(loader, op, address, target):
 
 
 def apply(app, loader, toolchain, out, transfer_submit, clone_reader, *, direct=False):
-    start, end = loader.BLE_KISS_CODE_END, loader.BLE_KISS_MODEM_SPILL_END
+    start, end = loader.BLE_KISS_MODEM_SPILL_START, loader.BLE_KISS_MODEM_SPILL_END
     origin = loader.IMAGE_BASE + start
     if any(app[start:end]):
         raise ValueError("The screenshot window overlaps another main-flash payload")

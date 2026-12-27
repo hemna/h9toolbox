@@ -184,6 +184,10 @@ static void test_refusals(void)
            H9_CONTROL_HANDLED);
     expect_code("CTCSS outside the range", H9_CONTROL_BAD_TONE);
 
+    assert(h9_control_command(&io, p, set(p, 0, 14652000u, 14652000u, 0x06a0, 0xffff, 0, 0)) ==
+           H9_CONTROL_HANDLED);
+    expect_code("CTCSS with a non-BCD digit", H9_CONTROL_BAD_TONE);
+
     assert(h9_control_command(&io, p, set(p, 0, 14652000u, 14652000u, 0xffff, 0x8028, 0, 0)) ==
            H9_CONTROL_HANDLED);
     expect_code("DCS digit that is not octal", H9_CONTROL_BAD_TONE);
@@ -231,6 +235,11 @@ static void test_authority(void)
     assert(h9_control_command(&io, p, set(p, 0, 14652000u, 0, 0xffff, 0xffff, 0, 0)) ==
            H9_CONTROL_HANDLED);
     expect_code("satellite tracker armed", H9_CONTROL_TRACKING);
+
+    radio.code = H9_CONTROL_TX_ACTIVE;
+    assert(h9_control_command(&io, p, set(p, 0, 14652000u, 0, 0xffff, 0xffff, 0, 0)) ==
+           H9_CONTROL_HANDLED);
+    expect_code("transmitting", H9_CONTROL_TX_ACTIVE);
 }
 
 /* A reply that cannot be queued must not be reported as applied. */

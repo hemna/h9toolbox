@@ -26,6 +26,7 @@ enum {
     H9_CONTROL_LOCKED = 0x85,
     H9_CONTROL_WRITE_FAILED = 0x86,
     H9_CONTROL_TRACKING = 0x87,
+    H9_CONTROL_TX_ACTIVE = 0x88,
 };
 
 /* One VFO as the radio stores it. Frequencies and the offset are 10 Hz units;

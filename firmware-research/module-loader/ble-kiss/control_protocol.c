@@ -35,7 +35,9 @@ static int tone_ok(uint16_t tone)
     /* A BCD digit above nine sets its own bit 3 plus bit 2 or 1; the octal
      * digits of a DCS code must clear bit 3, and only bit 15 may be set. */
     if (tone & 0x8000u) return !(tone & 0x3888u);
-    return !((tone & 0x8888u) & (tone & 0x6666u)) && tone >= 0x0500 && tone <= 0x3000;
+    for (unsigned i = 0; i < 4; ++i)
+        if (((tone >> (4u * i)) & 15u) > 9) return 0;
+    return tone >= 0x0500 && tone <= 0x3000;
 }
 
 /* Fill v from the request and return the refusal code, or zero when valid. */

@@ -71,7 +71,7 @@ An empty TX field (`FF FF FF FF`) means simplex: the radio stores TX = RX and
 direction 0. `result`: `00` applied, `81` bad side, `82` bad frequency (not
 BCD, outside 18-600 MHz, not a multiple of 10 Hz), `83` bad tone, `84` bad
 direction or offset, `85` locked, `86` write or verify failed, `87` satellite
-tracker armed.
+tracker armed, `88` transmitting.
 
 A SET reply carries only its result code, never a record: echoing the request
 back on a refusal would let a client read a rejected frequency as if the radio
@@ -165,6 +165,8 @@ the PIN rules are identical, and USB is physically at the radio.
   open.
 - An armed satellite tracker rewrites the VFO and restores the user's
   frequencies at pass end. SET replies `87` while it is armed.
+- While the radio is transmitting (`TX_FLAG` set or RF register `0x30` bit 14
+  set), SET replies `88` without writing flash or refreshing the RF.
 - A running beacon will refuse to transmit after a QSY until it is re-armed
   (`beacon_tx.c` `vfo_refusal` compares the side's TX word with its config).
   Documented, not blocked: the beacon status shows the refusal.

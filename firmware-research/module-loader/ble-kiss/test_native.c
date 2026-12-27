@@ -411,9 +411,19 @@ static void test_control(void)
     vfo_fields(fields, 0, 14760000u, 14700000u, 0x0670, 0x0670, 1, 60000u);
     expect_record(fields, sizeof fields);
 
+    /* A SET during transmission is refused without touching flash or RF. */
+    unsigned kept = refreshes, kept_redraws = redraws;
+    TX_FLAG = 1;
+    stored_writes = writes;
+    control_frame(payload, set_payload(payload, 0, 14500000u, 0, 0xffff, 0xffff, 0, 0));
+    advance(4);
+    TX_FLAG = 0;
+    assert(writes == stored_writes && refreshes == kept && redraws == kept_redraws);
+    assert(h9_control_f10_read(partition + A, &value) && value == 14760000u);
+    expect_code(H9_CONTROL_TX_ACTIVE);
+
     /* An armed satellite tracker owns both VFOs. */
     W(0x2B8B4u) = 0x54525343u;
-    unsigned kept = refreshes;
     control_frame(payload, set_payload(payload, 1, 14652000u, 0, 0xffff, 0xffff, 0, 0));
     advance(4);
     assert(refreshes == kept);
